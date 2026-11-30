@@ -3,16 +3,15 @@ using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
 using System.Collections.Concurrent;
-using System.Numerics;
 
 namespace RCT3D.Render.Rides;
 
 internal abstract class RideDefinition(RCTRideType rideType)
 {
-    protected RideSupportStyle SupportStyle;
-    protected ITrackStationBuilder? StationBuilder;
+    protected RideSupportStyle SupportStyle = RideSupportStyle.None;
     protected RidePlatformSurfaceType PlatformSurface = RidePlatformSurfaceType.Wood;
     protected RidePlatformRailingType PlatformRailing = RidePlatformRailingType.Chained;
+    protected ITrackStationBuilder? StationBuilder;
 
     /// <summary>
     /// The vertical offset in world-space for the tracks generation.

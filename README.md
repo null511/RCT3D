@@ -2,6 +2,8 @@
 
 RCT3DViewer is an experimental real-time 3D viewer for RollerCoaster Tycoon 1/2 park terrain. It uses OpenRCT2 to load park files and extract map surface data, then renders the terrain with Vulkan.
 
+[RCT3D Discord](https://discord.gg/NSc9axJVY7) | [OpenRCT2](https://openrct2.org/)
+
 ## Repository layout
 
 - `AssetExtractor` — Utility for extracting RCT sprites. 
