@@ -138,7 +138,7 @@ internal sealed class ParkSceneController(
                         .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
                         .Select(vehicle => RideVehicleDefinitions.Resolve(vehicle)).Distinct()
                         .Select(VehicleModel.Load).ToArray(),
-                    RideEntrances: rideEntranceExitMeshBuilder.Build(snapshot.RideEntranceData, snapshot.TrackData),
+                    RideEntrances: rideEntranceExitMeshBuilder.Build(snapshot.TrackData),
                     RideEntranceModels: rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height));
             });
 

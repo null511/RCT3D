@@ -12,9 +12,8 @@ internal sealed class SingleRailRollerCoaster : RideDefinition
 
     public SingleRailRollerCoaster() : base(RCTRideType.SingleRailRollerCoaster)
     {
-        //SmoothMovement = true;
+        SmoothMovement = true;
         CenterlineHeightOffset = 0.3f;
-        //CarVerticalOffset = 1.4f;
 
         SupportStyle = RideSupportStyle.MetalTubes;
 

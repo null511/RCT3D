@@ -9,8 +9,6 @@ namespace RCT3D.Render.Rides.Entrances;
 internal sealed class RideEntranceExitMeshBuilder(int mapWidth, int mapHeight)
 {
     private static readonly TrackRailSpecularData Specular = new(250, 0);
-    private static readonly TrackRgba8 EntranceColor = new(0, 255, 0, 255);
-    private static readonly TrackRgba8 ExitColor = new(255, 0, 0, 255);
     private static readonly TrackRgba8 ShopColor = new(0, 0, 255, 255);
 
     private readonly record struct PlaceholderBox(int TileX, int TileY, byte BaseHeight, byte ClearanceHeight, TrackRgba8 Color);
@@ -18,22 +16,10 @@ internal sealed class RideEntranceExitMeshBuilder(int mapWidth, int mapHeight)
     private readonly Dictionary<RenderRegionCoordinate, List<PlaceholderBox>> boxesByRegion = new();
 
 
-    public RideEntranceExitMeshData Build(ReadOnlySpan<RCTRideEntranceData> entrances, ReadOnlySpan<RCTTrackElementData> tracks)
+    public RideEntranceExitMeshData Build(ReadOnlySpan<RCTTrackElementData> tracks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(mapWidth);
         ArgumentOutOfRangeException.ThrowIfNegative(mapHeight);
-
-        foreach (ref readonly var entrance in entrances) {
-            if (RideEntranceModelBuilder.HasModel(entrance)) continue;
-
-            var color = entrance.EntranceType switch {
-                RCTRideEntranceType.Entrance => EntranceColor,
-                RCTRideEntranceType.Exit => ExitColor,
-                _ => throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance type {(byte)entrance.EntranceType}.")
-            };
-
-            AddPlaceholder(new(entrance.TileX, entrance.TileY, entrance.BaseHeight, entrance.ClearanceHeight, color));
-        }
 
         foreach (ref readonly var track in tracks) {
             if (track.IsShopOrFacility == 0) continue;

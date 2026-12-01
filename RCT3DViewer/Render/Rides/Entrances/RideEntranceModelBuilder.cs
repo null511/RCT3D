@@ -9,9 +9,9 @@ namespace RCT3D.Render.Rides.Entrances;
 internal sealed class RideEntranceModelBuilder
 {
     private static readonly Dictionary<(uint StationId, RCTRideEntranceType Type), string> modelPaths = new();
-
-    public static bool HasModel(in RCTRideEntranceData entrance) =>
-        modelPaths.ContainsKey((entrance.StationObjectIdHash, entrance.EntranceType));
+    private static readonly uint plainStationId = TerrainMaterialLibrary.HashObjectId("rct2.station.plain");
+    private static readonly uint noEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noentrance");
+    private static readonly uint noPlatformNoEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noplatformnoentrance");
 
 
     static RideEntranceModelBuilder()
@@ -32,9 +32,16 @@ internal sealed class RideEntranceModelBuilder
         var missingStyles = 0;
 
         foreach (ref readonly var entrance in entrances) {
+            if (entrance.EntranceType is not (RCTRideEntranceType.Entrance or RCTRideEntranceType.Exit))
+                throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance type {(byte)entrance.EntranceType}.");
+
+            if (entrance.StationObjectIdHash == noEntranceStationId || entrance.StationObjectIdHash == noPlatformNoEntranceStationId)
+                continue;
+
             if (entrance.StationObjectIdHash == 0) missingStyles++;
-            if (!modelPaths.TryGetValue((entrance.StationObjectIdHash, entrance.EntranceType), out var relativePath)) continue;
-            
+            if (!modelPaths.TryGetValue((entrance.StationObjectIdHash, entrance.EntranceType), out var relativePath))
+                relativePath = modelPaths[(plainStationId, entrance.EntranceType)];
+
             if ((uint)entrance.TileX >= (uint)mapWidth || (uint)entrance.TileY >= (uint)mapHeight)
                 throw new InvalidDataException($"OpenRCT2 returned a ride entrance or exit outside the {mapWidth}x{mapHeight} map.");
             
@@ -66,7 +73,7 @@ internal sealed class RideEntranceModelBuilder
         }
 
         if (missingStyles > 0)
-            Log.Warning("Station style unavailable for {Count} ride entrances or exits; retaining placeholders", missingStyles);
+            Log.Warning("Station style unavailable for {Count} ride entrances or exits; using plain models", missingStyles);
 
         return models.Values.SelectMany(batches => batches).Select(batch => new RideEntranceModelBatch(
             batch.Mesh,

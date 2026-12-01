@@ -3,7 +3,10 @@
     {
       "model": "Dinghies/model.glb",
       "localOffset": -1.1,
-      "cameraOffset": 0.8
+      "cameraOffsets": [
+        [ 0.0, 0.8,  0.0 ],
+        [ 0.0, 0.8, -0.4 ]
+      ]
     }
   ]
 }

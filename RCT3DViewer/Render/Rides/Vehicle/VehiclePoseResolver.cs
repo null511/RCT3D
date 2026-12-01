@@ -103,11 +103,19 @@ internal sealed class VehiclePoseResolver
             position += Vector3.TransformNormal(new Vector3(0.0f, definition.LocalOffset, 0.0f), rotation);
             var lookAhead = snapshots.Current.LookAhead;
             var lookAheadOffset = GetLookAheadOffset(current, definition, lookAhead);
-            if (canInterpolate && lookAheadOffset.HasValue
-                && snapshots.Previous?.LookAhead is { } previousLookAhead
-                && previousLookAhead.NativeDistance == lookAhead!.NativeDistance
-                && GetLookAheadOffset(previous, definition, previousLookAhead) is { } previousOffset) {
-                lookAheadOffset = Vector3.Lerp(previousOffset, lookAheadOffset.Value, amount);
+            var previousLookAhead = snapshots.Previous?.LookAhead;
+            var previousOffset = canInterpolate && previousLookAhead?.NativeDistance == lookAhead?.NativeDistance
+                ? GetLookAheadOffset(previous, definition, previousLookAhead) : null;
+            if (lookAheadOffset.HasValue && previousOffset.HasValue)
+                lookAheadOffset = Vector3.Lerp(previousOffset.Value, lookAheadOffset.Value, amount);
+
+            var previousSmoothOffset = Vector3.Zero;
+            if (centerlineResolved && lookAheadOffset.HasValue
+                && TryGetSmoothedLookAheadOffset(current, definition, lookAhead!, tryGetCenterlinePose, out var smoothOffset)
+                && (!previousOffset.HasValue
+                    || TryGetSmoothedLookAheadOffset(previous, definition, previousLookAhead!, tryGetCenterlinePose, out previousSmoothOffset))) {
+                lookAheadOffset = previousOffset.HasValue
+                    ? Vector3.Lerp(previousSmoothOffset, smoothOffset, amount) : smoothOffset;
             }
 
             poses[current.EntityId] = new VehiclePose(
@@ -152,6 +160,37 @@ internal sealed class VehiclePoseResolver
         return target - ToWorldPosition(vehicle)
             + Vector3.TransformNormal(localOffset, targetRotation) - Vector3.TransformNormal(localOffset, sourceRotation);
     }
+
+    private static bool TryGetSmoothedLookAheadOffset(
+        in RCTVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot lookAhead,
+        TryGetCenterlinePoseDelegate tryGetCenterlinePose, out Vector3 offset)
+    {
+        offset = default;
+        var start = ToTrackVehicle(lookAhead.Start);
+        var end = ToTrackVehicle(lookAhead.End);
+        if (!tryGetCenterlinePose(vehicle, vehicle, 1.0f, out var source, out var sourceFrame)
+            || !tryGetCenterlinePose(start, start, 1.0f, out _, out _)
+            || !tryGetCenterlinePose(start, end, lookAhead.Amount, out var target, out var targetFrame))
+            return false;
+
+        var swing = Matrix4x4.CreateRotationZ(vehicle.SwingPosition * (MathF.Tau / 65536.0f));
+        var localOffset = new Vector3(0.0f, definition.LocalOffset, 0.0f);
+        offset = target - source
+            + Vector3.TransformNormal(localOffset, swing * targetFrame.ToRotation())
+            - Vector3.TransformNormal(localOffset, swing * sourceFrame.ToRotation());
+        return true;
+    }
+
+    private static RCTVehicleData ToTrackVehicle(in RCTVehiclePathSample sample) => new() {
+        RideId = sample.RideId,
+        TrackLocationX = sample.TrackLocationX,
+        TrackLocationY = sample.TrackLocationY,
+        TrackLocationZ = sample.TrackLocationZ,
+        TrackProgress = sample.TrackProgress,
+        TrackProgressTotal = sample.TrackProgressTotal,
+        TrackTypeAndDirection = sample.TrackTypeAndDirection,
+        TrackSubposition = sample.TrackSubposition,
+    };
 
     private static Vector3 ToWorldPosition(in RCTVehicleData vehicle) => new(
         vehicle.X * (WorldUnits.TileSize / 32.0f),

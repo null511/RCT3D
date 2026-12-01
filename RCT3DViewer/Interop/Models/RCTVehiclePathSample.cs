@@ -14,4 +14,10 @@ public struct RCTVehiclePathSample
     public ushort RideId;
     public byte Orientation;
     public byte TrackSubposition;
+    public int TrackLocationX;
+    public int TrackLocationY;
+    public int TrackLocationZ;
+    public ushort TrackProgress;
+    public ushort TrackProgressTotal;
+    public ushort TrackTypeAndDirection;
 }

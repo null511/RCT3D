@@ -7,7 +7,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 47;
+    private const uint ExpectedAbiVersion = 48;
     private const int ExpectedTrackElementDataSize = 36;
     private const int ExpectedPeepDataSize = 26;
 
@@ -202,8 +202,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
                 throw new InvalidOperationException("RCTPaletteEntry must be 4 bytes to match the OpenRCT2 adapter ABI.");
 
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
-            if (Marshal.SizeOf<RCTVehiclePathSample>() != 28)
-                throw new InvalidOperationException("RCTVehiclePathSample must be 28 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RCTVehiclePathSample>() != 48
+                || Marshal.OffsetOf<RCTVehiclePathSample>(nameof(RCTVehiclePathSample.TrackLocationX)).ToInt32() != 28)
+                throw new InvalidOperationException("RCTVehiclePathSample must match the 48-byte OpenRCT2 adapter ABI layout.");
 
             _loadPark = Bind<LoadParkDelegate>("rct3d_openrct2_load_park");
             _getMapDimensions = Bind<GetMapDimensionsDelegate>("rct3d_openrct2_get_map_dimensions");
