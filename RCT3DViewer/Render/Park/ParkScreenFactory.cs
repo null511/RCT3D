@@ -5,6 +5,7 @@ using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
+using RCT3D.Render.UI;
 using RCT3D.Simulation;
 
 namespace RCT3D.Render.Park;

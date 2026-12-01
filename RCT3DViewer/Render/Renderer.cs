@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using RCT3D.Configuration;
 using RCT3D.Render.Park;
+using RCT3D.Render.UI;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;

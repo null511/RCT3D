@@ -65,7 +65,7 @@ $env:RCT3D_PARK = 'D:\Parks\MyPark.park'
 
 Startup reads `RCT3D_` environment variables; `config.ini` is no longer loaded. Graphics Options are shared between Menu and Park and remain persisted separately in `graphics-options.json`.
 
-Park loading displays progress in Menu and switches to **Park** only after successful scene upload. **Park > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
+Park loading displays progress in Menu and switches to **Park** only after successful scene upload. The Park toolbar's **File > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
 
 ## Infrastructure ownership
 
@@ -192,15 +192,26 @@ With `OPENRCT2_BIN` configured, run from the AssetExtractor directory:
 
 This requires the installed OpenRCT2 `data\object\rct2\station\rct2.station.plain.parkobj` and an RCT2 installation configured in OpenRCT2 so it can resolve the object's `g1.dat` images. It exports eight PNGs to `OUTPUT_DIR\station\plain`: `entrance-0.png` through `entrance-3.png` and `exit-0.png` through `exit-3.png`. Each combines the front and back layers at their original drawing offsets. `sprite_offsets.json` records composite offsets and source indices and offsets. Colours are not remapped; scrolling ride-name text and supports are drawn separately by OpenRCT2. Reruns replace only the named outputs. Missing data, incompatible object metadata, or export failures return a nonzero exit code.
 
+## Park UI sprites
+
+The Park screen can use sprites extracted from your own RCT2 and OpenRCT2 installations. Install the AssetExtractor requirements, then run from the `AssetExtractor` directory (adjust the paths):
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-ui --ui-openrct2 "C:\Program Files\OpenRCT2\openrct2.exe" --ui-g1 "D:\Games\RollerCoaster Tycoon 2\Data\g1.dat" --ui-g2 "C:\Program Files\OpenRCT2\data\g2.dat" --ui-output "$env:LOCALAPPDATA\RCT3DViewer\ui-sprites"
+```
+
+Use OpenRCT2 data compatible with the repository's pinned OpenRCT2 version. On Linux, pass the installed OpenRCT2 executable and data paths and the .NET local application data path (normally `~/.local/share/RCT3DViewer/ui-sprites`) as `--ui-output`. The command produces `ui-sprites.png` and `ui-sprites.json`; restart the viewer after extraction. Re-run extraction after updates so the atlas includes the green-remapped g1 View toolbar sprite. The extracted assets stay in the per-user directory and are not part of release packages. Missing or invalid assets are reported on entering a park, with text-based controls and weather as a fallback. Pause and File use the RCT2 light-blue remap; View uses the matching dark-green remap.
+
 ## Controls
 
 - Hold the right mouse button and move the mouse to look around.
 - `W`, `A`, `S`, `D` to fly.
 - `Space` to move up; `Left Ctrl` to move down.
-- `F9` toggles simulation pause; `F3` toggles the debug overlay.
+- `F9` or the Park toolbar's Pause button toggles simulation pause; `F3` toggles the debug overlay.
 - `P` toggles Peep Mode; `E` interacts with a ride entrance in Peep Mode.
 - While riding, look is limited to 90° left or right and 89° up or down relative to the vehicle.
-- Use **Park > Return to Menu** to unload the park. Park controls are inactive in Menu and while typing in UI fields.
+- Use the Park toolbar's **File** menu to load, return to Menu or exit; use **View** for Wireframe, Peep Mode, Graphics Options, Debug and Debug track paths. The View icon is separated from the blue Pause/File group and uses the RCT dark-green remap; its dropdown is anchored under the icon. There is no save command. Park controls are inactive in Menu and while typing in UI fields.
+- The bottom status panels show live park funds, guest count and trend, rating, date, and weather, including the next weather when the game would show it. Funds and guests are centered. The date uses the embedded OpenRCT2 configuration in `%LOCALAPPDATA%\\RCT3DViewer\\openrct2\\config.ini` (Linux: `~/.local/share/RCT3DViewer/openrct2/config.ini`) and OpenRCT2's localized date formatter. Edit that separate viewer config to change date order; the main game's config is not used. Temperature remains in Celsius and funds in pounds. Clicking the date/weather panel opens Sky settings. The default ImGui font has limited glyph coverage, so languages outside its supported glyph range may render date characters as missing glyphs.
 
 ## Current scope
 

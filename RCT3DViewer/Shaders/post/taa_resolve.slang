@@ -58,7 +58,7 @@ void main(ComputeInput input) {
         float4 clipPosLast = mul(float4(viewPosition, 1.0), temporalUniforms.currentViewToPreviousClip);
         clipPosLast.xyz /= clipPosLast.w;
 
-        float2        uv_prev = clipPosLast.xy;
+        float2 uv_prev = clipPosLast.xy;
         uv_prev = uv_prev * 0.5 + 0.5;
 
         float4 motion = vehicleMotion.Load(int3(input.globalPos, 0));
@@ -97,7 +97,8 @@ void main(ComputeInput input) {
         float3 clamped = clamp(colorFinal, color_min, color_max);
         if (!all(clamped == colorFinal)) {
             colorFinal = clamped;
-            mixRate *= 0.5;
+            // mixRate *= 0.5;
+            mixRate = 0.0;
         }
 
         if (sceneUniforms.frameCounter == 0) {

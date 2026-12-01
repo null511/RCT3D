@@ -18,6 +18,7 @@ public sealed class SimulationBridge : IDisposable
     private bool parkLoaded;
     private bool isPaused;
     private float gameTimeOfDayHours;
+    private ParkStatusSnapshot? parkStatus;
     private VehicleSnapshotPair? vehicleSnapshots;
     private RCTVehiclePathSample[] vehiclePathSamples = [];
     private PeepSnapshot? peepSnapshot;
@@ -29,6 +30,7 @@ public sealed class SimulationBridge : IDisposable
     public PeepSnapshot? Peep => Volatile.Read(ref peepSnapshot);
     public float? GameTimeOfDayHours => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref gameTimeOfDayHours) : null;
     public bool? IsPaused => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref isPaused) : null;
+    public ParkStatusSnapshot? ParkStatus => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref parkStatus) : null;
     public Exception? SimulationFailure => Volatile.Read(ref simulationFailure);
 
     public float RideCameraLookAheadDistanceNative {
@@ -66,6 +68,7 @@ public sealed class SimulationBridge : IDisposable
                 try {
                     reportProgress("Loading park file...");
                     Volatile.Write(ref parkLoaded, false);
+                    Volatile.Write(ref parkStatus, null);
                     Volatile.Write(ref vehicleSnapshots, null);
                     Volatile.Write(ref vehiclePathSamples, []);
                     Volatile.Write(ref peepSnapshot, null);
@@ -126,6 +129,8 @@ public sealed class SimulationBridge : IDisposable
 
                     Volatile.Write(ref isPaused, openRCT2.GetPauseState());
                     Volatile.Write(ref gameTimeOfDayHours, openRCT2.GetTimeOfDayHours());
+                    var status = openRCT2.GetParkStatus(out var dateText);
+                    Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                     Volatile.Write(ref vehicleSnapshots, new VehicleSnapshotPair(null, ReadVehicleSnapshot(openRCT2)));
                     reportProgress("Reading native vehicle paths...");
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
@@ -335,6 +340,8 @@ public sealed class SimulationBridge : IDisposable
                         openRCT2.AdvanceSimulation();
 
                         Volatile.Write(ref gameTimeOfDayHours, openRCT2.GetTimeOfDayHours());
+                        var status = openRCT2.GetParkStatus(out var dateText);
+                        Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                         PublishVehicleSnapshot(openRCT2);
                         PublishPeepSnapshot(openRCT2);
                         nextUpdate += updateInterval;

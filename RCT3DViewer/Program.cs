@@ -4,6 +4,7 @@ using RCT3D.Configuration;
 using RCT3D.Interop;
 using RCT3D.Render;
 using RCT3D.Render.Park;
+using RCT3D.Render.UI;
 using Serilog;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;

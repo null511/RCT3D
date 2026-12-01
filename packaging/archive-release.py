@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / 'RCT3DViewer'
 OPENRCT2 = ROOT / 'OpenRCT2'
 BUILD_ONLY_SUFFIXES = {'.pdb', '.exp', '.lib'}
-FORBIDDEN_NAMES = {'openrct2-data', 'g1.dat', 'csg1.dat', 'csg1i.dat', 'openrct2.exe', 'openrct2'}
+FORBIDDEN_NAMES = {'openrct2-data', 'g1.dat', 'csg1.dat', 'csg1i.dat', 'openrct2.exe', 'openrct2',
+                   'ui-sprites.png', 'ui-sprites.json'}
 RUNTIME_LIBRARIES = {'system.private.corelib.dll'} | {
     filename
     for library in ('coreclr', 'clrjit', 'hostfxr', 'hostpolicy')

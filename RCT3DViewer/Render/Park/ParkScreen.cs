@@ -1,4 +1,5 @@
 using RCT3D.Configuration;
+using RCT3D.Render.UI;
 using Silk.NET.Input;
 using Silk.NET.Vulkan;
 
@@ -16,6 +17,7 @@ internal sealed class ParkScreen : IViewerScreen
     private readonly PeepModeController peepMode;
 
     private ParkInputController? input;
+    private UiSpriteAtlas? uiSprites;
     private (uint Resolution, float Radius)? pendingShadows;
     private bool isDisposed;
 
@@ -51,6 +53,9 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Activate(IInputContext inputContext, ImGuiVulkanRenderer imgui)
     {
+        uiSprites = imgui.UiSprites;
+        if (imgui.UiSpriteError is { } error)
+            ui.ShowUiSpriteError(error);
         input = new ParkInputController(inputContext, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug);
     }
 
@@ -82,7 +87,7 @@ internal sealed class ParkScreen : IViewerScreen
         var tileY = (int)MathF.Floor(camera.Position.Z / WorldUnits.TileSize);
         var sections = frameRenderer.SectionMetrics;
 
-        ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused,
+        ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused, scene.ParkStatus, uiSprites,
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,
             frameRenderer.ShadowVisibilityMetrics, scene.GetTrackElementsAtTile(tileX, tileY),
             scene.TogglePause, peepMode.IsEnabled, peepMode.StatusMessage,

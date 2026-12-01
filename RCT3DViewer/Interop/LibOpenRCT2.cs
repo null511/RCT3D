@@ -7,7 +7,8 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 48;
+    private const uint ExpectedAbiVersion = 50;
+    private const int DateTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 36;
     private const int ExpectedPeepDataSize = 26;
 
@@ -15,7 +16,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate uint GetAbiVersionDelegate();
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int InitializeDelegate(byte* openRCT2Path, byte* rct2Path, byte* rct1Path, out IntPtr context);
+    private delegate int InitializeDelegate(byte* openRCT2Path, byte* rct2Path, byte* rct1Path, byte* userDataPath, out IntPtr context);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int LoadParkDelegate(IntPtr context, byte* parkPath);
@@ -67,6 +68,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetTimeOfDayHoursDelegate(IntPtr context, float* hours);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GetParkStatusDelegate(IntPtr context, RCTParkStatus* output, byte* dateText, uint capacity, out uint length);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetVehicleCountDelegate(IntPtr context, out ulong count);
@@ -127,6 +131,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly PauseStateDelegate _getPauseState;
     private readonly PauseStateDelegate _togglePause;
     private readonly GetTimeOfDayHoursDelegate _getTimeOfDayHours;
+    private readonly GetParkStatusDelegate _getParkStatus;
     private readonly GetVehicleCountDelegate _getVehicleCount;
     private readonly CopyVehicleDataDelegate _copyVehicleData;
     private readonly GetVehicleCountDelegate _getVehiclePathSampleCount;
@@ -200,6 +205,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
             if (Marshal.SizeOf<RCTPaletteEntry>() != 4)
                 throw new InvalidOperationException("RCTPaletteEntry must be 4 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RCTParkStatus>() != 36)
+                throw new InvalidOperationException("RCTParkStatus must be 36 bytes to match the OpenRCT2 adapter ABI.");
 
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
             if (Marshal.SizeOf<RCTVehiclePathSample>() != 48
@@ -224,6 +231,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _getPauseState = Bind<PauseStateDelegate>("rct3d_openrct2_get_pause_state");
             _togglePause = Bind<PauseStateDelegate>("rct3d_openrct2_toggle_pause");
             _getTimeOfDayHours = Bind<GetTimeOfDayHoursDelegate>("rct3d_openrct2_get_time_of_day_hours");
+            _getParkStatus = Bind<GetParkStatusDelegate>("rct3d_openrct2_get_park_status");
             _getVehicleCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_vehicle_count");
             _copyVehicleData = Bind<CopyVehicleDataDelegate>("rct3d_openrct2_copy_vehicle_data");
             _getVehiclePathSampleCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_vehicle_path_sample_count");
@@ -242,11 +250,18 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             var openRCT2PathUtf8 = Encoding.UTF8.GetBytes(openRCT2Path + '\0');
             var rct2PathUtf8 = Encoding.UTF8.GetBytes(rct2Path + '\0');
             var rct1PathUtf8 = Encoding.UTF8.GetBytes(rct1Path + '\0');
+            var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localData))
+                throw new InvalidOperationException("Cannot locate the viewer's local application data directory for OpenRCT2 configuration.");
+            var userDataPath = Path.Combine(localData, "RCT3DViewer", "openrct2");
+            Directory.CreateDirectory(userDataPath);
+            var userDataPathUtf8 = Encoding.UTF8.GetBytes(userDataPath + '\0');
 
             fixed (byte* openRCT2PathPointer = openRCT2PathUtf8)
             fixed (byte* rct2PathPointer = rct2PathUtf8)
-            fixed (byte* rct1PathPointer = rct1PathUtf8) {
-                var status = initialize(openRCT2PathPointer, rct2PathPointer, rct1PathPointer, out var context);
+            fixed (byte* rct1PathPointer = rct1PathUtf8)
+            fixed (byte* userDataPathPointer = userDataPathUtf8) {
+                var status = initialize(openRCT2PathPointer, rct2PathPointer, rct1PathPointer, userDataPathPointer, out var context);
                 ThrowIfFailed(status);
                 _context = context;
             }
@@ -388,6 +403,22 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         var hours = 0.0f;
         ThrowIfFailed(_getTimeOfDayHours(_context, &hours));
         return hours;
+    }
+
+    public RCTParkStatus GetParkStatus(out string dateText)
+    {
+        RCTParkStatus status = default;
+        byte* buffer = stackalloc byte[DateTextCapacity];
+        ThrowIfFailed(_getParkStatus(_context, &status, buffer, DateTextCapacity, out var length));
+        if (length == 0 || length >= DateTextCapacity || buffer[length] != 0)
+            throw new InvalidOperationException("OpenRCT2 returned an invalid localized park date length.");
+        try {
+            dateText = new UTF8Encoding(false, true).GetString(new ReadOnlySpan<byte>(buffer, (int)length));
+        }
+        catch (DecoderFallbackException ex) {
+            throw new InvalidOperationException("OpenRCT2 returned an invalid UTF-8 localized park date.", ex);
+        }
+        return status;
     }
 
     public ulong GetVehicleCount()

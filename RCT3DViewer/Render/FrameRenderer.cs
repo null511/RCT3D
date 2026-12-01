@@ -6,6 +6,7 @@ using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Shaders;
 using RCT3D.Render.Terrain;
+using RCT3D.Render.UI;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using System.Numerics;

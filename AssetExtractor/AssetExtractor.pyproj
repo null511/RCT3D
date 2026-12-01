@@ -26,6 +26,7 @@
     <Compile Include="exporter.py" />
     <Compile Include="exporters\Paths.py" />
     <Compile Include="exporters\Terrain.py" />
+    <Compile Include="exporters\UiSprites.py" />
     <Compile Include="exporters\__init__.py" />
     <Compile Include="main.py" />
     <Compile Include="exporters\RideStations.py" />

@@ -9,6 +9,8 @@ Runtime prerequisites
 
 Runtime loader behavior
 - The viewer loads the platform-specific adapter next to its executable, unless `RCT3D_OPENRCT2_DLL` specifies a different compatible adapter. A stock OpenRCT2 library is not a substitute for the viewer adapter.
+- Optional RCT2/OpenRCT2 UI sprites are extracted by the user into the local application data `RCT3DViewer\\ui-sprites` directory, never bundled with a release. Re-run extraction after viewer updates to include new icons such as the g1 View toolbar sprite. See the README for extraction and fallback details.
+- Embedded OpenRCT2 configuration is isolated under `%LOCALAPPDATA%\\RCT3DViewer\\openrct2\\config.ini` on Windows and `~/.local/share/RCT3DViewer/openrct2/config.ini` on Linux. Park HUD date order and localization use this embedded configuration, not the standalone game's settings. The default ImGui font may not include every configured language's glyphs.
 
 Development notes
 - Source builds require the .NET 10 SDK. On Linux, build only the pinned submodule's shared `libopenrct2` target with the options in `.github/workflows/release.yml`, then pass the resulting `.so` as `OpenRCT2AdapterDll` with `BuildNativeAdapter=false` when publishing `linux-x64`.

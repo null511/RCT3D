@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ImGuiNET;
+using RCT3D.Render.UI;
 using Silk.NET.Vulkan;
 using Buffer = Silk.NET.Vulkan.Buffer;
 
@@ -25,6 +26,11 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
     private DeviceMemory _fontMemory;
     private ImageView _fontView;
     private Sampler _fontSampler;
+    private Image _spriteImage;
+    private DeviceMemory _spriteMemory;
+    private ImageView _spriteView;
+    private Sampler _spriteSampler;
+    private DescriptorSet _spriteDescriptorSet;
     private Buffer[] _vertexBuffers = Array.Empty<Buffer>();
     private DeviceMemory[] _vertexMemories = Array.Empty<DeviceMemory>();
     private ulong[] _vertexCapacities = Array.Empty<ulong>();
@@ -35,6 +41,8 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
 
     public bool WantCaptureMouse => ImGui.GetIO().WantCaptureMouse;
     public bool WantCaptureKeyboard => ImGui.GetIO().WantCaptureKeyboard;
+    public UiSpriteAtlas? UiSprites { get; private set; }
+    public string? UiSpriteError { get; private set; }
 
 
     public ImGuiVulkanRenderer(Vk vk, PhysicalDevice physicalDevice, Device device, Queue queue, RenderPass renderPass, CommandPool commandPool, string shaderDirectory, int swapchainImageCount)
@@ -51,11 +59,17 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
         ImGui.StyleColorsDark();
         ImGui.GetIO().BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
 
-        CreateDescriptorResources();
-        CreatePipeline();
-        CreateFontTexture();
-
-        ResizeBuffers(swapchainImageCount);
+        try {
+            CreateDescriptorResources();
+            CreatePipeline();
+            CreateFontTexture();
+            LoadUiSprites();
+            ResizeBuffers(swapchainImageCount);
+        }
+        catch {
+            Dispose();
+            throw;
+        }
     }
 
     public void ResizeBuffers(int imageCount)
@@ -126,6 +140,10 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
                     Extent = new Extent2D((uint)(right - left), (uint)(bottom - top))
                 };
 
+                var texture = drawCommand.TextureId == (IntPtr)1 ? _descriptorSet
+                    : drawCommand.TextureId == (IntPtr)2 && UiSprites is not null ? _spriteDescriptorSet
+                    : throw new InvalidOperationException($"Unknown ImGui texture ID {drawCommand.TextureId}.");
+                _vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, _pipelineLayout, 0, 1, in texture, 0, null);
                 _vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
                 _vk.CmdDrawIndexed(commandBuffer, drawCommand.ElemCount, 1, globalIndexOffset + drawCommand.IdxOffset, checked((int)(globalVertexOffset + drawCommand.VtxOffset)), 0);
             }
@@ -183,18 +201,18 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
         var poolSizes = new[] {
             new DescriptorPoolSize {
                 Type = DescriptorType.SampledImage,
-                DescriptorCount = 1,
+                DescriptorCount = 2,
             },
             new DescriptorPoolSize {
                 Type = DescriptorType.Sampler,
-                DescriptorCount = 1,
+                DescriptorCount = 2,
             },
         };
 
         fixed (DescriptorPoolSize* poolPointer = poolSizes) {
             var poolInfo = new DescriptorPoolCreateInfo {
                 SType = StructureType.DescriptorPoolCreateInfo,
-                MaxSets = 1,
+                MaxSets = 2,
                 PoolSizeCount = (uint)poolSizes.Length,
                 PPoolSizes = poolPointer,
             };
@@ -410,7 +428,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
             
             Check(_vk.AllocateMemory(_device, in allocation, null, out _fontMemory), "allocate ImGui font image memory");
             Check(_vk.BindImageMemory(_device, _fontImage, _fontMemory, 0), "bind ImGui font image memory");
-            UploadFontImage(staging, (uint)width, (uint)height);
+            UploadImage(staging, _fontImage, (uint)width, (uint)height);
         }
         finally {
             _vk.DestroyBuffer(_device, staging, null);
@@ -479,7 +497,79 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
         fonts.ClearTexData();
     }
 
-    private void UploadFontImage(Buffer staging, uint width, uint height)
+    private void LoadUiSprites()
+    {
+        UiSpriteAtlas atlas;
+        try {
+            atlas = UiSpriteAtlas.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+            or KeyNotFoundException or InvalidOperationException or ArgumentException or FormatException or OverflowException) {
+            UiSpriteError = $"Could not load UI sprites from {UiSpriteAtlas.DirectoryPath}: {ex.Message}. Extract them as described in the README and restart.";
+            return;
+        }
+
+        var byteCount = checked((ulong)atlas.Pixels.Length);
+        CreateBuffer(byteCount, BufferUsageFlags.TransferSrcBit, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit, out var staging, out var stagingMemory);
+        try {
+            void* mapped;
+            Check(_vk.MapMemory(_device, stagingMemory, 0, byteCount, 0, &mapped), "map UI sprite staging memory");
+            fixed (byte* pixels = atlas.Pixels)
+                System.Buffer.MemoryCopy(pixels, mapped, (long)byteCount, (long)byteCount);
+            _vk.UnmapMemory(_device, stagingMemory);
+
+            var imageInfo = new ImageCreateInfo {
+                SType = StructureType.ImageCreateInfo, ImageType = ImageType.Type2D, Format = Format.R8G8B8A8Unorm,
+                Extent = new Extent3D((uint)atlas.Width, (uint)atlas.Height, 1), MipLevels = 1, ArrayLayers = 1,
+                Samples = SampleCountFlags.Count1Bit, Tiling = ImageTiling.Optimal,
+                Usage = ImageUsageFlags.TransferDstBit | ImageUsageFlags.SampledBit, SharingMode = SharingMode.Exclusive,
+                InitialLayout = ImageLayout.Undefined,
+            };
+            Check(_vk.CreateImage(_device, in imageInfo, null, out _spriteImage), "create UI sprite image");
+            _vk.GetImageMemoryRequirements(_device, _spriteImage, out var requirements);
+            var allocation = new MemoryAllocateInfo {
+                SType = StructureType.MemoryAllocateInfo, AllocationSize = requirements.Size,
+                MemoryTypeIndex = FindMemoryType(requirements.MemoryTypeBits, MemoryPropertyFlags.DeviceLocalBit),
+            };
+            Check(_vk.AllocateMemory(_device, in allocation, null, out _spriteMemory), "allocate UI sprite memory");
+            Check(_vk.BindImageMemory(_device, _spriteImage, _spriteMemory, 0), "bind UI sprite image");
+            UploadImage(staging, _spriteImage, (uint)atlas.Width, (uint)atlas.Height);
+        }
+        finally {
+            _vk.DestroyBuffer(_device, staging, null);
+            _vk.FreeMemory(_device, stagingMemory, null);
+        }
+        var view = new ImageViewCreateInfo {
+            SType = StructureType.ImageViewCreateInfo, Image = _spriteImage, ViewType = ImageViewType.Type2D,
+            Format = Format.R8G8B8A8Unorm, SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1),
+        };
+        Check(_vk.CreateImageView(_device, in view, null, out _spriteView), "create UI sprite image view");
+        var sampler = new SamplerCreateInfo {
+            SType = StructureType.SamplerCreateInfo, MagFilter = Filter.Nearest, MinFilter = Filter.Nearest,
+            MipmapMode = SamplerMipmapMode.Nearest, AddressModeU = SamplerAddressMode.ClampToEdge,
+            AddressModeV = SamplerAddressMode.ClampToEdge, AddressModeW = SamplerAddressMode.ClampToEdge,
+            MaxAnisotropy = 1,
+        };
+        Check(_vk.CreateSampler(_device, in sampler, null, out _spriteSampler), "create UI sprite sampler");
+        var layout = _descriptorSetLayout;
+        var allocate = new DescriptorSetAllocateInfo {
+            SType = StructureType.DescriptorSetAllocateInfo, DescriptorPool = _descriptorPool,
+            DescriptorSetCount = 1, PSetLayouts = &layout,
+        };
+        Check(_vk.AllocateDescriptorSets(_device, in allocate, out _spriteDescriptorSet), "allocate UI sprite descriptor");
+        var imageDescriptor = new DescriptorImageInfo { ImageView = _spriteView, ImageLayout = ImageLayout.ShaderReadOnlyOptimal };
+        var samplerDescriptor = new DescriptorImageInfo { Sampler = _spriteSampler };
+        var writes = stackalloc WriteDescriptorSet[2];
+        writes[0] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = _spriteDescriptorSet,
+            DstBinding = 0, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &imageDescriptor };
+        writes[1] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = _spriteDescriptorSet,
+            DstBinding = 1, DescriptorCount = 1, DescriptorType = DescriptorType.Sampler, PImageInfo = &samplerDescriptor };
+        _vk.UpdateDescriptorSets(_device, 2, writes, 0, null);
+        atlas.TextureId = (IntPtr)2;
+        UiSprites = atlas;
+    }
+
+    private void UploadImage(Buffer staging, Image image, uint width, uint height)
     {
         var allocate = new CommandBufferAllocateInfo {
             SType = StructureType.CommandBufferAllocateInfo,
@@ -504,7 +594,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
                 NewLayout = ImageLayout.TransferDstOptimal,
                 SrcQueueFamilyIndex = Vk.QueueFamilyIgnored,
                 DstQueueFamilyIndex = Vk.QueueFamilyIgnored,
-                Image = _fontImage,
+                Image = image,
                 SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1),
                 DstAccessMask = AccessFlags.TransferWriteBit,
             };
@@ -516,7 +606,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
                 ImageExtent = new Extent3D(width, height, 1),
             };
             
-            _vk.CmdCopyBufferToImage(commandBuffer, staging, _fontImage, ImageLayout.TransferDstOptimal, 1, &region);
+            _vk.CmdCopyBufferToImage(commandBuffer, staging, image, ImageLayout.TransferDstOptimal, 1, &region);
 
             var toShader = new ImageMemoryBarrier {
                 SType = StructureType.ImageMemoryBarrier,
@@ -524,7 +614,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
                 NewLayout = ImageLayout.ShaderReadOnlyOptimal,
                 SrcQueueFamilyIndex = Vk.QueueFamilyIgnored,
                 DstQueueFamilyIndex = Vk.QueueFamilyIgnored,
-                Image = _fontImage,
+                Image = image,
                 SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1),
                 SrcAccessMask = AccessFlags.TransferWriteBit,
                 DstAccessMask = AccessFlags.ShaderReadBit
@@ -683,6 +773,10 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
         if (_pipeline.Handle != 0) _vk.DestroyPipeline(_device, _pipeline, null);
         if (_pipelineLayout.Handle != 0) _vk.DestroyPipelineLayout(_device, _pipelineLayout, null);
         if (_descriptorPool.Handle != 0) _vk.DestroyDescriptorPool(_device, _descriptorPool, null);
+        if (_spriteSampler.Handle != 0) _vk.DestroySampler(_device, _spriteSampler, null);
+        if (_spriteView.Handle != 0) _vk.DestroyImageView(_device, _spriteView, null);
+        if (_spriteImage.Handle != 0) _vk.DestroyImage(_device, _spriteImage, null);
+        if (_spriteMemory.Handle != 0) _vk.FreeMemory(_device, _spriteMemory, null);
         if (_fontSampler.Handle != 0) _vk.DestroySampler(_device, _fontSampler, null);
         if (_fontView.Handle != 0) _vk.DestroyImageView(_device, _fontView, null);
         if (_fontImage.Handle != 0) _vk.DestroyImage(_device, _fontImage, null);

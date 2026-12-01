@@ -29,7 +29,7 @@ internal sealed record ImportedModelMaterial(
     ImportedModelTexture? OcclusionTexture = null,
     ImportedModelTexture? MetallicRoughnessTexture = null,
     ImportedModelTexture? DisplacementTexture = null,
-    float MetallicFactor = 1.0f,
+    float MetallicFactor = 0.0f,
     float RoughnessFactor = 1.0f,
     float NormalScale = 1.0f,
     float OcclusionStrength = 1.0f,

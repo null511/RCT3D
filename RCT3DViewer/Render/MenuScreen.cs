@@ -2,6 +2,7 @@ using ImGuiNET;
 using Microsoft.Extensions.Logging;
 using NativeFileDialogSharp;
 using RCT3D.Configuration;
+using RCT3D.Render.UI;
 using Silk.NET.Vulkan;
 
 namespace RCT3D.Render;

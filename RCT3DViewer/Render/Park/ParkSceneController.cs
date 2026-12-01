@@ -8,6 +8,7 @@ using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
+using RCT3D.Render.UI;
 using RCT3D.Simulation;
 using Serilog;
 using System.Diagnostics;
@@ -61,6 +62,7 @@ internal sealed class ParkSceneController(
     internal SimulationBridge Simulation => simulation;
     public float? GameTimeOfDayHours => simulation.GameTimeOfDayHours;
     public bool? IsPaused => simulation.IsPaused;
+    public ParkStatusSnapshot? ParkStatus => simulation.ParkStatus;
     public bool IsReady { get; private set; }
     public string? LoadError { get; private set; }
 
