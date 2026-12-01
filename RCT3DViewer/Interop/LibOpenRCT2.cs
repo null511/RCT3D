@@ -7,7 +7,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 46;
+    private const uint ExpectedAbiVersion = 47;
     private const int ExpectedTrackElementDataSize = 36;
     private const int ExpectedPeepDataSize = 26;
 
@@ -172,8 +172,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             if (version != ExpectedAbiVersion)
                 throw new InvalidOperationException($"Unsupported OpenRCT2 adapter ABI version {version}; expected {ExpectedAbiVersion}. Loaded library: '{_libraryPath}'.");
             
-            if (Marshal.SizeOf<RCTTileSurfaceData>() != 20)
-                throw new InvalidOperationException("RCTTileSurfaceData must be 20 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RCTTileSurfaceData>() != 20
+                || Marshal.OffsetOf<RCTTileSurfaceData>(nameof(RCTTileSurfaceData.SurfacePaletteIndex)).ToInt32() != 18)
+                throw new InvalidOperationException("RCTTileSurfaceData must be 20 bytes with SurfacePaletteIndex at offset 18 to match the OpenRCT2 adapter ABI.");
             
             if (Marshal.SizeOf<RCTTilePathData>() != 29)
                 throw new InvalidOperationException("RCTTilePathData must be 29 bytes to match the OpenRCT2 adapter ABI.");

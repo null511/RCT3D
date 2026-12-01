@@ -1,0 +1,6 @@
+texture-size: 64
+height:
+  scale: 0
+normal:
+  noise: 10
+model: block/grass_block

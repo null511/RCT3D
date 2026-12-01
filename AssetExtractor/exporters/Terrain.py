@@ -84,6 +84,24 @@ class Terrain:
                     print(f" [!] Terrain surface {Terrain.WILDFLOWERS} failed: {error}", file=sys.stderr)
                     success = False
 
+                for group, object_id, images, index in (
+                    ("rct2", "rct2.terrain_surface.grid", ["$LGX:images.dat[0..0]", "$G1[2257..2313]"], 2272),
+                    ("official", "openrct2.terrain_surface.void", ["$LGX:images.dat[0..57]"], 16),
+                ):
+                    try:
+                        object_path = Terrain.validate_surface_object(group, object_id, images, False, recolourable=True)
+                        sprite_file = g1
+                        name = object_id.rsplit(".", 1)[-1]
+                        if name == "void":
+                            sprite_file = os.path.join(staging, "void.dat")
+                            with zipfile.ZipFile(object_path) as archive, open(sprite_file, "wb") as destination:
+                                destination.write(archive.read("images.dat"))
+                        if not Terrain.export_surface(sprite_file, index, name, staging, output_dir, grayscale=True):
+                            success = False
+                    except (OSError, ValueError, RuntimeError, KeyError, zipfile.BadZipFile) as error:
+                        print(f" [!] Terrain surface {object_id} failed: {error}", file=sys.stderr)
+                        success = False
+
                 if success:
                     print("\nComplete.")
                 else:
@@ -94,7 +112,7 @@ class Terrain:
             return False
 
     @staticmethod
-    def validate_surface_object(group, object_id, images, smoothing):
+    def validate_surface_object(group, object_id, images, smoothing, recolourable=False):
         object_path = os.path.join(os.path.dirname(configuration.OPENRCT2_BIN), "data", "object", group,
                                    "terrain_surface", f"{object_id}.parkobj")
         with zipfile.ZipFile(object_path) as archive, archive.open("object.json") as source:
@@ -102,7 +120,7 @@ class Terrain:
         if not isinstance(metadata, dict) or metadata.get("id") != object_id or metadata.get("objectType") != "terrain_surface":
             raise ValueError(f"Unexpected terrain surface object metadata: {object_path}")
         properties = metadata.get("properties")
-        if (not isinstance(properties, dict) or properties.get("hasPrimaryColour", False)
+        if (not isinstance(properties, dict) or properties.get("hasPrimaryColour", False) != recolourable
                 or properties.get("colour") is not None
                 or bool(properties.get("smoothWithSelf") or properties.get("smoothWithOther")) != smoothing
                 or metadata.get("images") != images):
@@ -113,7 +131,7 @@ class Terrain:
         return object_path
 
     @staticmethod
-    def export_surface(sprite_file, index, name, staging, output_dir):
+    def export_surface(sprite_file, index, name, staging, output_dir, grayscale=False):
         raw_png = os.path.join(staging, f"{name}-raw.png")
         staged_png = os.path.join(staging, f"{name}.png")
         try:
@@ -121,6 +139,20 @@ class Terrain:
             with Image.open(raw_png) as source:
                 if source.size != (64, 63):
                     raise ValueError(f"Expected a 64x63 terrain sprite, got {source.size}")
+                if grayscale:
+                    if source.mode != "P" or source.getpalette() is None:
+                        raise ValueError("Expected an indexed terrain sprite with a palette")
+                    palette = source.getpalette()
+                    for _, colour_index in source.getcolors():
+                        if 243 <= colour_index <= 254:
+                            # Twelve primary shades, darkest to brightest, independent of preview colour.
+                            value = round((colour_index - 242) * 255 / 12)
+                            palette[colour_index * 3:colour_index * 3 + 3] = [value] * 3
+                        elif colour_index != source.info.get("transparency", 0):
+                            red, green, blue = palette[colour_index * 3:colour_index * 3 + 3]
+                            if red != green or green != blue:
+                                raise ValueError(f"Unexpected fixed coloured pixel at palette index {colour_index}")
+                    source.putpalette(palette)
                 isometric_to_square(source, staged_png)
             os.replace(staged_png, os.path.join(output_dir, f"{name}.png"))
             return True

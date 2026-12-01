@@ -1,4 +1,5 @@
 import lib.uniforms;
+import lib.colors;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -11,6 +12,7 @@ struct VertexInput {
 	float3 normal : NORMAL;
 	float2 texCoord : TEXCOORD0;
 	float materialId : TEXCOORD1;
+	float4 tint : COLOR0;
 };
 
 struct VertexStageOutput {
@@ -19,6 +21,7 @@ struct VertexStageOutput {
     float3 normal : NORMAL;
 	float2 texCoord : TEXCOORD0;
 	nointerpolation uint materialId : TEXCOORD1;
+	nointerpolation float3 tint : COLOR0;
 };
 
 struct GBufferOutput {
@@ -41,6 +44,7 @@ VertexStageOutput vertexMain(VertexInput input)
     output.normal = input.normal;
 	output.texCoord = input.texCoord;
     output.materialId = (uint)input.materialId;
+    output.tint = srgbToLinear(input.tint.rgb);
 
     output.position.xy += (sceneUniforms.taa_jitter / sceneUniforms.renderDimensions) * (2.0 * output.position.w);
 
@@ -52,6 +56,7 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 {
     float3 layer = float3(input.texCoord, input.materialId);
     float4 albedo = terrainTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
+    albedo.rgb *= input.tint;
     float4 normalMap = terrainNormalTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
     float4 specularMap = terrainSpecularTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
 

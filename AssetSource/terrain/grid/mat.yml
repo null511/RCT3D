@@ -1,0 +1,7 @@
+texture-size: 64
+height:
+  scale: 0
+normal:
+  method: sobel-low
+  noise: 0.8
+tint-color: '#4B0082'

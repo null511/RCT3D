@@ -86,8 +86,12 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     private int _flatEdgesSkipped;
 
 
+    private static readonly uint gridIdHash = TerrainMaterialLibrary.HashObjectId("rct2.terrain_surface.grid");
+    private static readonly uint voidIdHash = TerrainMaterialLibrary.HashObjectId("openrct2.terrain_surface.void");
+
     public TerrainMeshBuildData Build(
-        ReadOnlySpan<RCTTileSurfaceData> surfaces, int width, int height, float skirtFloor, TunnelLayout? tunnels = null)
+        ReadOnlySpan<RCTTileSurfaceData> surfaces, int width, int height, float skirtFloor,
+        ReadOnlySpan<RCTPaletteEntry> palette, TunnelLayout? tunnels = null)
     {
         _vertices.Clear();
         _indices.Clear();
@@ -128,7 +132,8 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
 
                 var sidingMaterialId = GetSidingLayer(surface);
                 var terrainFirstIndex = _indices.Count;
-                AddTerrainTile(x, y, width, height, surfaces, north, east, south, west, materialId);
+                var tint = GetSurfaceTint(surface, palette, materialId);
+                AddTerrainTile(x, y, width, height, surfaces, north, east, south, west, materialId, tint);
                 if (tunnels is not null)
                     ClipSurfaceOpenings(terrainFirstIndex, tunnels.GetSurfaceOpenings(x, y));
                 if (tunnels is not null) {
@@ -210,9 +215,20 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
         return materials.GetSidingLayer(surface.TerrainEdgeIdHash);
     }
 
+    private uint GetSurfaceTint(RCTTileSurfaceData surface, ReadOnlySpan<RCTPaletteEntry> palette, uint materialId)
+    {
+        if (materialId == materials.FallbackLayer
+            || (surface.TerrainSurfaceIdHash != gridIdHash && surface.TerrainSurfaceIdHash != voidIdHash))
+            return uint.MaxValue;
+        if (surface.SurfacePaletteIndex >= palette.Length)
+            throw new InvalidDataException($"OpenRCT2 returned invalid surface palette index {surface.SurfacePaletteIndex}.");
+        var entry = palette[surface.SurfacePaletteIndex];
+        return (uint)(entry.Red | entry.Green << 8 | entry.Blue << 16) | 0xFF000000u;
+    }
+
     private void AddTerrainTile(
         int x, int y, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces,
-        float north, float east, float south, float west, uint materialId)
+        float north, float east, float south, float west, uint materialId, uint tint)
     {
         var flipDiagonal = ShouldFlipDiagonal(north, east, south, west);
         if (CanUseSimpleQuad(x, y, width, height, surfaces, north, east, south, west, out var faceNormal)) {
@@ -227,7 +243,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
             foreach (var coordinate in quadCoordinates) {
                 var point = CreateTerrainPoint(x, y, coordinate.X, coordinate.Y, north, east, south, west, flipDiagonal);
                 _vertices.Add(new TerrainVertex(
-                    point, faceNormal, new Vector2(x + coordinate.X, y + coordinate.Y), materialId));
+                    point, faceNormal, new Vector2(x + coordinate.X, y + coordinate.Y), materialId, tint));
             }
 
             if (flipDiagonal) {
@@ -304,7 +320,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
             var normal = GetInterpolatedNormal(
                 baseNormal, diagonalNormal, x, y, width, height, surfaces, north, east, south, west, u, v, flipDiagonal);
 
-            _vertices.Add(new TerrainVertex(point, normal, new Vector2(x + u, y + v), materialId));
+            _vertices.Add(new TerrainVertex(point, normal, new Vector2(x + u, y + v), materialId, tint));
         }
 
         var tileIndices = flipDiagonal ? flippedTileTriangleIndices : tileTriangleIndices;
@@ -367,7 +383,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
                 result.Add(new TerrainVertex(Vector3.Lerp(previous.Position, current.Position, amount),
                     Vector3.Lerp(previous.Normal, current.Normal, amount),
                     Vector2.Lerp(previous.TextureCoordinate, current.TextureCoordinate, amount),
-                    (uint)current.MaterialId));
+                    (uint)current.MaterialId, current.Tint));
             }
             if (currentInside) result.Add(current);
             previous = current;

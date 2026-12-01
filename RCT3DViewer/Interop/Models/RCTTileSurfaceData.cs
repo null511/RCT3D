@@ -16,6 +16,6 @@ public struct RCTTileSurfaceData
     public ushort WaterHeight;
     public byte GrassState;
     public byte CanGrowGrass;
-    public byte Reserved0;
+    public byte SurfacePaletteIndex;
     public byte Reserved1;
 }

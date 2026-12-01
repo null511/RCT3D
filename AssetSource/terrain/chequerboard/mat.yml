@@ -1,0 +1,9 @@
+texture-size: 64
+height:
+  scale: 0
+normal:
+  strength: 3
+  method: sobel-high
+  noise: 0.5
+smooth:
+  shift: 0.4159

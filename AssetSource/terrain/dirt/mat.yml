@@ -1,0 +1,7 @@
+texture-size: 64
+height:
+  scale: 0
+normal:
+  strength: 1.2
+  method: sobel3
+  noise: 8

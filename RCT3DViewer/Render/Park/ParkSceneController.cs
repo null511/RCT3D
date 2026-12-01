@@ -118,7 +118,7 @@ internal sealed class ParkSceneController(
 
                 var tunnelLayout = tunnelLayoutBuilder.Build(occupancy, terrainSkirtFloor);
 
-                var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, tunnelLayout);
+                var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, snapshot.PaletteData, tunnelLayout);
 
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
                 var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(resources.PathMaterials!, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
