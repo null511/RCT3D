@@ -13,13 +13,18 @@ RCT3DViewer is an experimental real-time 3D viewer for RollerCoaster Tycoon 1/2 
 
 ## Requirements
 
-- .NET 10 SDK.
-- Git with submodule support.
+- For source builds: .NET 10 SDK and Git with submodule support.
 - Vulkan-capable graphics hardware and a Vulkan runtime/driver.
-- The OpenRCT2 adapter DLL at `OpenRCT2\bin\x64\libopenrct2.dll` for the currently configured Windows build. The application project copies it to the application output as `libopenrct2.dll`.
 - Valid OpenRCT2, RollerCoaster Tycoon 1, and RollerCoaster Tycoon 2 data directories, plus a park file supported by OpenRCT2, to enter the Park screen. Menu does not require game data or native initialization.
 
-The renderer uses Silk.NET Vulkan and Slang shaders. During the application build, `ShaderCompiler` compiles `.slang` sources to SPIR-V and the project copies terrain textures and OpenRCT2 runtime data into the output directory.
+The renderer uses Silk.NET Vulkan and Slang shaders. The build compiles `.slang` sources to SPIR-V and includes the viewer assets and native adapter. OpenRCT2 and RCT1/RCT2 data are not bundled.
+
+## Run a release
+
+- **Windows x64:** Extract `RCT3DViewer-<version>-windows-x64.zip` and run `RCT3D-Viewer.exe` from the extracted folder.
+- **Ubuntu 24.04 x64:** Extract `RCT3DViewer-<version>-linux-x64.tar.gz` with `tar -xzf`, then run `./RCT3D-Viewer` from the extracted folder. See the [native prerequisites](docs/README-integration.md) for Ubuntu packages.
+
+Install the [x64 .NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) for your operating system before launching. The SDK is not required. Keep the extracted files together: both archives include the viewer's native adapter, but not the .NET runtime, an installer, GPU drivers, or game data. Configure `OPENRCT2_DATA` to point to the data directory from a compatible full OpenRCT2 installation, and set the RCT1/RCT2 paths before loading a park. The data directory contains the `object` subdirectory; do not point at the OpenRCT2 executable or substitute its shared library.
 
 ## Get the source
 
@@ -43,7 +48,7 @@ The entry point accepts these environment variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `RCT3D_OPENRCT2_DLL` | Full path to the OpenRCT2 adapter DLL. Defaults to `libopenrct2.dll` in the application output directory. |
+| `RCT3D_OPENRCT2_DLL` | Full path to the viewer-compatible OpenRCT2 adapter. Defaults to `libopenrct2.dll` on Windows or `libopenrct2.so` on Linux beside the viewer. |
 | `RCT3D_OPENRCT2_DATA` | OpenRCT2 data directory, including its `object` subdirectory. |
 | `RCT3D_RCT1_PATH` | RollerCoaster Tycoon 1 installation directory. |
 | `RCT3D_RCT2_PATH` | RollerCoaster Tycoon 2 installation directory. |
@@ -52,7 +57,7 @@ The entry point accepts these environment variables:
 For example, set paths in PowerShell before launching:
 
 ```powershell
-$env:RCT3D_OPENRCT2_DATA = 'D:\RCT3DViewer\RCT3DViewer\bin\Release\net10.0\openrct2-data'
+$env:RCT3D_OPENRCT2_DATA = 'D:\Games\OpenRCT2\data'
 $env:RCT3D_RCT1_PATH = 'D:\Games\RollerCoaster Tycoon Deluxe'
 $env:RCT3D_RCT2_PATH = 'D:\Games\RollerCoaster Tycoon 2'
 $env:RCT3D_PARK = 'D:\Parks\MyPark.park'
@@ -77,11 +82,19 @@ MSBuild .\RCT3DViewer\RCT3D-Viewer.csproj /restore /p:Configuration=Release
 dotnet run --project .\RCT3DViewer\RCT3D-Viewer.csproj --configuration Release --no-build
 ```
 
-The application build compiles Slang shaders, builds only the base OpenRCT2 `libopenrct2.vcxproj` target, and copies the adapter, runtime data, and terrain textures to the application output directory. It does not build the full OpenRCT2 solution. The DLL must include the viewer adapter's ABI 47 exports (including the per-tile surface palette index). Alternatively, set `OpenRCT2AdapterDll` to an ABI-compatible adapter DLL path:
+The Windows application build compiles Slang shaders, builds only the base OpenRCT2 `libopenrct2.vcxproj` target, and copies the adapter and viewer assets to the output directory. It does not build the full OpenRCT2 solution. To use a prebuilt adapter with the ABI expected by the current viewer, skip the native build and supply the library path:
 
 ```powershell
-MSBuild .\RCT3DViewer\RCT3D-Viewer.csproj /restore /p:Configuration=Release /p:OpenRCT2AdapterDll="D:\path\to\libopenrct2.dll"
+MSBuild .\RCT3DViewer\RCT3D-Viewer.csproj /restore /p:Configuration=Release /p:BuildNativeAdapter=false /p:OpenRCT2AdapterDll="D:\path\to\libopenrct2.dll"
 ```
+
+## Prepare a draft release
+
+Both release jobs use `packaging/archive-release.py` to validate the published files, collect license notices, and build the platform archive without modifying the publish directory. The script uses Python's standard library and runs on the target operating system.
+
+In GitHub Actions, manually run **Package release** against the desired ref with a numeric version such as `0.1.0`. Leave `build_only` enabled (the default) to download and inspect the `release-assets` artifact without creating a tag or draft. After validating both archives, run with `build_only` disabled and a version whose tag (`v0.1.0`, for example) and release do not already exist. Both builds must pass before the workflow creates a draft with the binary archives, matching source archives, and `SHA256SUMS`. The repository must allow the release job's `GITHUB_TOKEN` to create the tag and draft.
+
+Before publishing the draft, verify the checksums, launch and load a park from both extracted archives, and record the OpenRCT2 data version used. Review applicable licenses, redistribution rights, and corresponding-source obligations. Nothing publishes automatically. If drafting fails after the tag or draft was created, inspect the partial state; remove only that draft and tag before retrying the same version, or use a new version. The workflow never overwrites existing releases or tags.
 
 ## Ride vehicle models
 
@@ -191,4 +204,4 @@ This requires the installed OpenRCT2 `data\object\rct2\station\rct2.station.plai
 
 ## Current scope
 
-The viewer currently focuses on loading a park through the OpenRCT2 adapter and rendering its terrain with terrain-surface materials. It is an active development project; other park elements and a polished cross-platform packaging workflow are not yet documented as supported. The project file currently packages a Windows `.dll`, so Linux/macOS native packaging requires additional configuration even though the renderer is based on Vulkan and Silk.NET.
+The viewer is experimental. Release archives target Windows x64 and Ubuntu 24.04 x64; other platforms are outside the current release workflow.

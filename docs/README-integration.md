@@ -1,25 +1,17 @@
 RCT3DViewer - External Native Dependencies & Setup
 ===============================================
 
-This document lists the native prerequisites and recommended setup steps to get the RCT3DViewer running across platforms. The managed code scaffolds a simulation bridge (libopenrct2), a Slang shader compile step and a Vulkan renderer; the native artifacts must be provided separately.
+Release archives include precompiled Slang shaders and the viewer-specific OpenRCT2 adapter (`libopenrct2.dll` on Windows x64, `libopenrct2.so` on Ubuntu 24.04 x64). Install the x64 .NET 10 Runtime separately; the archives do not include it, the OpenRCT2 application, or game data. Set the viewer's `OPENRCT2_DATA` to the data directory from a compatible full OpenRCT2 installation and configure the RCT1/RCT2 paths separately.
 
-Required native components
-- libopenrct2 (custom fork with small C-compatible wrapper exports)
-  - Provide platform builds: libopenrct2.dll (Windows), libopenrct2.so (Linux), libopenrct2.dylib (macOS)
-  - Place binaries into the application output folder (e.g. bin/Debug/net9.0/) or a system search path.
-
-- Slang runtime / slangc
-  - The project includes a ShaderCompiler tool that uses Slangc.NET to compile Slang sources at build time. Ensure Slangc runtime is available to Slangc.NET according to its docs.
-
-- Vulkan loader and ICD
-  - Windows: install the latest GPU driver providing Vulkan support.
-  - macOS: install MoltenVK and ensure a MoltenVK dylib is discoverable by the app or installed system-wide. Alternatively use LunarG SDK.
+Runtime prerequisites
+- Windows: install a Vulkan-capable GPU driver.
+- Ubuntu 24.04: use a graphical session with a Vulkan-capable GPU driver and `libvulkan1`. The adapter uses the distribution's `libzip4t64`, `libpng16-16t64`, `zlib1g`, `libzstd1`, `libssl3t64`, `libcurl4t64`, `libicu74`, `libfreetype6` and `libfontconfig1`; use the corresponding Ubuntu runtime packages, not development packages. Desktop dependencies include `libgtk-3-0t64` for file dialogs and X11 (`libx11-6`, `libxrandr2`, `libxinerama1`, `libxcursor1`, `libxi6`) or Wayland (`libwayland-client0`, `libwayland-cursor0`, `libwayland-egl1`, `libxkbcommon0`) libraries. Linux runner validation checks linked dependencies; it does not exercise the desktop or GPU.
 
 Runtime loader behavior
-- The managed NativeLoader will search the application's base directory for candidate file names (libopenrct2.dll/.so/.dylib) and then fall back to the system loader.
+- The viewer loads the platform-specific adapter next to its executable, unless `RCT3D_OPENRCT2_DLL` specifies a different compatible adapter. A stock OpenRCT2 library is not a substitute for the viewer adapter.
 
 Development notes
-- The project currently targets .NET 10 in the repository. For strict compatibility with the Core Project Goal you may prefer to retarget to net9.0 or net8.0; this is optional but recommended for parity with some native interop toolchains.
+- Source builds require the .NET 10 SDK. On Linux, build only the pinned submodule's shared `libopenrct2` target with the options in `.github/workflows/release.yml`, then pass the resulting `.so` as `OpenRCT2AdapterDll` with `BuildNativeAdapter=false` when publishing `linux-x64`.
 - The SimulationBridge exposes a FillSurfaceData(Span<T>) method so callers can reuse pinned buffers and avoid allocations during per-frame updates.
 - The ShaderCompiler project compiles Slang shaders at build time into SPIR-V blobs saved into the project's output Shaders/ folder.
 - ShadowUniforms exports four per-cascade shadowViewProjection matrices and separate shadowProjection matrices (including Vulkan Y flip and texel snapping), followed by cascadeSplits. Keep the C# and Slang uniform layouts synchronized.

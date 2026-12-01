@@ -15,7 +15,6 @@
     <OpenRCT2AdapterDll Condition="'$(OpenRCT2AdapterDll)' == ''">$(MSBuildProjectDirectory)\..\OpenRCT2\bin\x64\$(OpenRCT2LibraryName)</OpenRCT2AdapterDll>
     <OpenRCT2AdapterPdb>$([System.IO.Path]::ChangeExtension('$(OpenRCT2AdapterDll)', '.pdb'))</OpenRCT2AdapterPdb>
     <BuildNativeAdapter Condition="'$(BuildNativeAdapter)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">true</BuildNativeAdapter>
-    <!--<OpenRCT2RuntimeDataDirectory Condition="'$(OpenRCT2RuntimeDataDirectory)' == ''">$(MSBuildProjectDirectory)\..\OpenRCT2\bin-adapter\data</OpenRCT2RuntimeDataDirectory>-->
   </PropertyGroup>
 
   <ItemGroup>
@@ -39,16 +38,17 @@
 
   <Target Name="CompileShadersAtBuildTime" BeforeTargets="AssignTargetPaths">
     <Message Importance="High" Text="Executing Build-Time Shader Compilation via ShaderCompiler project..." />
-    <MSBuild Projects="../ShaderCompiler/ShaderCompiler.csproj" Targets="Build" />
-
     <PropertyGroup>
-      <CompiledShadersDir>$(IntermediateOutputPath)Shaders</CompiledShadersDir>
+      <CompiledShadersDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'Shaders'))</CompiledShadersDir>
+      <ShaderCompilerProject>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'ShaderCompiler', 'ShaderCompiler.csproj'))</ShaderCompilerProject>
+      <ShaderSourceDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Shaders'))</ShaderSourceDir>
     </PropertyGroup>
 
-    <Exec Command="dotnet run -c Debug -- ../RCT3DViewer/Shaders &quot;$(MSBuildProjectDirectory)\$(CompiledShadersDir)&quot;" WorkingDirectory="../ShaderCompiler" ContinueOnError="WarnAndContinue" />
+    <RemoveDir Directories="$(CompiledShadersDir)" />
+    <Exec Command="dotnet run --project &quot;$(ShaderCompilerProject)&quot; --configuration $(Configuration) --no-launch-profile -- &quot;$(ShaderSourceDir)&quot; &quot;$(CompiledShadersDir)&quot;" />
 
     <ItemGroup>
-      <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*" />
+      <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*.spv" />
       <None Include="@(CompiledShaderFiles)" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
@@ -67,6 +67,7 @@
     <UpToDateCheckOutput Include="$(OpenRCT2AdapterDll)" Set="OpenRCT2Adapter" />
     <None Include="$(OpenRCT2AdapterDll)" Link="$(OpenRCT2LibraryName)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
     <None Include="$(OpenRCT2AdapterPdb)" Link="libopenrct2.pdb" Condition="Exists('$(OpenRCT2AdapterPdb)')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -75,35 +76,12 @@
     <None Update="$([System.IO.Path]::ChangeExtension('$(OpenRCT2AdapterDll)', '.pdb'))" TargetPath="libopenrct2.pdb" />
     <Content Include="Assets\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
     <None Update="Rides\Vehicles\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>
-
-  <!--<Target Name="CopyOpenRCT2RuntimeData" BeforeTargets="AssignTargetPaths">
-    <ItemGroup>
-      <Content Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\language\**\*" Link="openrct2-data\language\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-      <Content Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\scenario_patches\**\*" Link="openrct2-data\scenario_patches\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-      <Content Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\shaders\**\*" Link="openrct2-data\shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-      <Content Include="$(OpenRCT2RuntimeDataDirectory)\**\*" Link="openrct2-data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
-  </Target>-->
-
-  <!--<Target Name="CopyOpenRCT2RuntimeData" AfterTargets="Build">
-    <ItemGroup>
-      <OpenRCT2Language Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\language\**\*" />
-      <OpenRCT2ScenarioPatches Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\scenario_patches\**\*" />
-      <OpenRCT2Shaders Include="$(MSBuildProjectDirectory)\..\OpenRCT2\data\shaders\**\*" />
-      <OpenRCT2Objects Include="$(MSBuildProjectDirectory)\..\OpenRCT2\bin-adapter\data\object\**\*" />
-      <OpenRCT2Sequences Include="$(MSBuildProjectDirectory)\..\OpenRCT2\bin-adapter\data\sequence\**\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(OpenRCT2Language)" DestinationFiles="@(OpenRCT2Language->'$(OutDir)openrct2-data\language\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(OpenRCT2ScenarioPatches)" DestinationFiles="@(OpenRCT2ScenarioPatches->'$(OutDir)openrct2-data\scenario_patches\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(OpenRCT2Shaders)" DestinationFiles="@(OpenRCT2Shaders->'$(OutDir)openrct2-data\shaders\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(OpenRCT2Objects)" DestinationFiles="@(OpenRCT2Objects->'$(OutDir)openrct2-data\object\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(OpenRCT2Sequences)" DestinationFiles="@(OpenRCT2Sequences->'$(OutDir)openrct2-data\sequence\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>-->
 
 </Project>
