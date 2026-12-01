@@ -25,6 +25,7 @@ struct GBufferOutput {
 	float4 albedo : SV_Target0;
 	float4 normals : SV_Target1;
 	float4 specular : SV_Target2;
+	float4 motion : SV_Target3;
 };
 
 [shader("vertex")]
@@ -55,5 +56,6 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 	output.normals.xy = octohedral::encode(normal);
 	output.normals.zw = octohedral::encode(normal);
 	output.specular = float4(input.specularData, 0.0, 1.0);
+	output.motion = 0.0;
 	return output;
 }

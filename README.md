@@ -19,6 +19,8 @@ RCT3DViewer is an experimental real-time 3D viewer for RollerCoaster Tycoon 1/2 
 
 The renderer uses Silk.NET Vulkan and Slang shaders. The build compiles `.slang` sources to SPIR-V and includes the viewer assets and native adapter. OpenRCT2 and RCT1/RCT2 data are not bundled.
 
+TAA uses object motion only for visible vehicle pixels. Every non-vehicle fragment that wins the G-buffer depth test writes a zero motion marker, so opaque scenery uses camera-only reprojection even if a vehicle was drawn behind it first. Discarded alpha-cutout fragments do not overwrite the motion attachment, preserving vehicle motion through visible gaps.
+
 ## Run a release
 
 - **Windows x64:** Extract `RCT3DViewer-<version>-windows-x64.zip` and run `RCT3D-Viewer.exe` from the extracted folder.

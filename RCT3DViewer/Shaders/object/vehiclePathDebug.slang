@@ -18,6 +18,7 @@ struct GBufferOutput {
 	float4 albedo : SV_Target0;
 	float4 normals : SV_Target1;
 	float4 specular : SV_Target2;
+	float4 motion : SV_Target3;
 };
 
 [shader("vertex")]
@@ -38,5 +39,6 @@ GBufferOutput fragmentMain(VertexOutput input)
 	// Negative encoded normal marks diagnostic pixels as unlit in the composite pass.
 	output.normals = float4(-1.0, 0.5, 0.5, 0.5);
 	output.specular = float4(1.0, 0.0, 0.0, 1.0);
+	output.motion = 0.0;
 	return output;
 }

@@ -245,12 +245,11 @@ internal sealed unsafe class TerrainGraphicsResources(
             MaxDepthBounds = 1.0f
         };
 
+        // Every depth-winning G-buffer fragment must replace the motion marker, even for static geometry.
         var colorBlendAttachments = Enumerable.Repeat(new PipelineColorBlendAttachmentState {
             ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
             BlendEnable = false,
         }, checked((int)colorAttachmentCount)).ToArray();
-        if (colorAttachmentCount > 3 && !useVehicleMotion)
-            colorBlendAttachments[3].ColorWriteMask = ColorComponentFlags.None;
         
         var colorBlending = new PipelineColorBlendStateCreateInfo {
             SType = StructureType.PipelineColorBlendStateCreateInfo,
