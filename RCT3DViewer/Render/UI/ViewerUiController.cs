@@ -20,6 +20,7 @@ internal sealed class ViewerUiController
     private bool _isParkLoading;
     private bool _showSkyModal;
     private bool _showGraphicsOptions;
+    private bool _showDebugPanel;
     private bool _showDebug;
     private bool _debugTrackPaths;
     private bool _showParkLoadError;
@@ -37,6 +38,7 @@ internal sealed class ViewerUiController
     private bool _wireframeEnabled;
     private bool _taaEnabled;
     private int _debugView;
+    private bool _performanceOverlay;
     private float _fieldOfView;
     private float _lookAheadDistance;
     private float _sharpening;
@@ -109,6 +111,7 @@ internal sealed class ViewerUiController
 
         _taaEnabled = settings.TaaEnabled;
         _debugView = settings.DebugView;
+        _performanceOverlay = settings.PerformanceOverlay;
         _fieldOfView = settings.FieldOfView;
         _lookAheadDistance = settings.LookAheadDistance;
         _sharpening = settings.Sharpening;
@@ -133,6 +136,7 @@ internal sealed class ViewerUiController
     {
         _taaEnabled = _appliedGraphicsOptions.TaaEnabled;
         _debugView = _appliedGraphicsOptions.DebugView;
+        _performanceOverlay = _appliedGraphicsOptions.PerformanceOverlay;
         _fieldOfView = _appliedGraphicsOptions.FieldOfView;
         applyFieldOfView(_fieldOfView);
         _lookAheadDistance = _appliedGraphicsOptions.LookAheadDistance;
@@ -170,6 +174,7 @@ internal sealed class ViewerUiController
     private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
         TaaEnabled = _taaEnabled,
         DebugView = _debugView,
+        PerformanceOverlay = _performanceOverlay,
         FieldOfView = _fieldOfView,
         LookAheadDistance = _lookAheadDistance,
         Sharpening = _sharpening,
@@ -182,7 +187,7 @@ internal sealed class ViewerUiController
         ShadowRadius = _shadowRadius
     };
 
-    public void ToggleDebug() => _showDebug = !_showDebug;
+    public void ToggleDebug() => _showDebugPanel = !_showDebugPanel;
 
     public void ShowUiSpriteError(string error)
     {
@@ -195,6 +200,7 @@ internal sealed class ViewerUiController
     {
         CancelGraphicsOptionsEdit(applyFieldOfView);
         _showGraphicsOptions = false;
+        _showDebugPanel = false;
         _showDebug = false;
         _showSkyModal = false;
         _showUiSpriteError = false;
@@ -274,6 +280,7 @@ internal sealed class ViewerUiController
         }
 
         var viewport = ImGui.GetMainViewport();
+        var toolbarMax = viewport.Pos;
         ImGui.SetNextWindowPos(viewport.Pos, ImGuiCond.Always);
         var toolbarFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoBackground;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -313,15 +320,13 @@ internal sealed class ViewerUiController
                 ImGui.OpenPopup("Park view menu");
             var viewButtonMin = ImGui.GetItemRectMin();
             var viewButtonMax = ImGui.GetItemRectMax();
+            toolbarMax = viewButtonMax;
             ImGui.SetNextWindowPos(new Vector2(viewButtonMin.X, viewButtonMax.Y), ImGuiCond.Appearing);
             ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.17f, 0.30f, 0.13f, 0.88f));
             if (ImGui.BeginPopup("Park view menu")) {
                 AnchorToolbarPopup(viewButtonMin, viewButtonMax);
                 if (ImGui.MenuItem("Peep Mode", "P", peepModeEnabled))
                     togglePeepMode();
-                if (ImGui.MenuItem("Wireframe", string.Empty, _wireframeEnabled, wireframeAvailable))
-                    _wireframeEnabled = !_wireframeEnabled;
-                ImGui.MenuItem("Debug track paths", string.Empty, ref _debugTrackPaths);
                 ImGui.Separator();
                 var graphicsOptionsWereOpen = _showGraphicsOptions;
                 ImGui.MenuItem("Graphics Options", string.Empty, ref _showGraphicsOptions);
@@ -329,7 +334,7 @@ internal sealed class ViewerUiController
                     BeginGraphicsOptionsEdit();
                 else if (graphicsOptionsWereOpen && !_showGraphicsOptions)
                     CancelGraphicsOptionsEdit(applyFieldOfView);
-                ImGui.MenuItem("Debug Options", string.Empty, ref _showDebug);
+                ImGui.MenuItem("Debug Options", "F3", ref _showDebugPanel);
                 ImGui.EndPopup();
             }
             ImGui.PopStyleColor();
@@ -354,7 +359,13 @@ internal sealed class ViewerUiController
             }
         }
         ImGui.End();
-        ParkStatusHud.Draw(parkStatus, _fpsText, sprites, () => _showSkyModal = true);
+        var (hudTop, hudBottom) = ParkStatusHud.Draw(parkStatus, _fpsText, _performanceOverlay, sprites, () => _showSkyModal = true);
+        if (_showDebugPanel) {
+            if (toolbarMax.X > viewport.Pos.X + Math.Max(0.0f, viewport.Size.X - 240.0f))
+                hudTop = Math.Max(hudTop, toolbarMax.Y);
+            DrawDebugPanel(hudTop, hudBottom, wireframeAvailable);
+        }
+
         if (_showUiSpriteError) {
             if (ImGui.Begin("UI sprite assets", ref _showUiSpriteError, ImGuiWindowFlags.AlwaysAutoResize)) {
                 ImGui.TextWrapped(_uiSpriteError ?? string.Empty);
@@ -420,6 +431,7 @@ internal sealed class ViewerUiController
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref _taaEnabled);
                 ImGui.Combo("Debug View", ref _debugView, DebugViewOptions, DebugViewOptions.Length);
+                ImGui.Checkbox("Performance Overlay", ref _performanceOverlay);
                 if (ImGui.SliderFloat("FOV", ref _fieldOfView, 30.0f, 120.0f, "%.0f°"))
                     applyFieldOfView(_fieldOfView);
                 ImGui.SliderFloat("Look-Ahead Distance", ref _lookAheadDistance, 0.0f, 12.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
@@ -462,6 +474,29 @@ internal sealed class ViewerUiController
 
         if (_isParkLoading)
             DrawParkLoadingPanel();
+    }
+
+    private void DrawDebugPanel(float top, float bottom, bool wireframeAvailable)
+    {
+        var viewport = ImGui.GetMainViewport();
+        var height = Math.Max(0.0f, bottom - top);
+        if (height <= 0.0f || viewport.Size.X <= 0.0f)
+            return;
+
+        ImGui.SetNextWindowPos(new Vector2(viewport.Pos.X + viewport.Size.X, top), ImGuiCond.Always, new Vector2(1.0f, 0.0f));
+        ImGui.SetNextWindowSize(new Vector2(Math.Min(240.0f, viewport.Size.X), height), ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, new Vector2(1.0f, 1.0f));
+        var flags = ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
+            | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.HorizontalScrollbar;
+        if (ImGui.Begin("Debug Options", ref _showDebugPanel, flags)) {
+            ImGui.Checkbox("Debug overlay", ref _showDebug);
+            ImGui.BeginDisabled(!wireframeAvailable);
+            ImGui.Checkbox("Wireframe", ref _wireframeEnabled);
+            ImGui.EndDisabled();
+            ImGui.Checkbox("Debug track paths", ref _debugTrackPaths);
+        }
+        ImGui.End();
+        ImGui.PopStyleVar();
     }
 
     private static void DrawPeepModeOverlay(bool enabled, string? status)

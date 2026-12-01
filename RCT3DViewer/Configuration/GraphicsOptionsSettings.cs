@@ -4,6 +4,7 @@ internal sealed record GraphicsOptionsSettings
 {
     public bool TaaEnabled { get; init; } = false;
     public int DebugView { get; init; } = 0;
+    public bool PerformanceOverlay { get; init; } = false;
     public float FieldOfView { get; init; } = 45.0f;
     public float LookAheadDistance { get; init; } = 4.0f;
     public float Sharpening { get; init; } = 0.5f;

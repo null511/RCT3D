@@ -48,16 +48,21 @@ internal static class ParkStatusHud
         ImGui.Dummy(bounds);
     }
 
-    public static void Draw(ParkStatusSnapshot? snapshot, string fps, UiSpriteAtlas? atlas, Action openSkyWindow)
+    public static (float Top, float Bottom) Draw(ParkStatusSnapshot? snapshot, string fps, bool showPerformanceOverlay, UiSpriteAtlas? atlas, Action openSkyWindow)
     {
         var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + new Vector2(viewport.Size.X - 5, 5), ImGuiCond.Always, new Vector2(1, 0));
-        ImGui.SetNextWindowBgAlpha(0.75f);
-        if (ImGui.Begin("Frame statistics", PanelFlags))
-            ImGui.TextUnformatted(fps);
-        ImGui.End();
+        var top = viewport.Pos.Y;
+        if (showPerformanceOverlay) {
+            ImGui.SetNextWindowPos(viewport.Pos + new Vector2(viewport.Size.X - 5, 5), ImGuiCond.Always, new Vector2(1, 0));
+            ImGui.SetNextWindowBgAlpha(0.75f);
+            if (ImGui.Begin("Frame statistics", PanelFlags))
+                ImGui.TextUnformatted(fps);
+            top = Math.Min(viewport.Pos.Y + viewport.Size.Y, ImGui.GetWindowPos().Y + ImGui.GetWindowSize().Y + 5.0f);
+            ImGui.End();
+        }
 
-        if (snapshot is null) return;
+        var bottom = viewport.Pos.Y + viewport.Size.Y;
+        if (snapshot is null) return (top, bottom);
         var status = snapshot.Status;
         if ((uint)status.Month >= GameMonthCount || status.Day < 1 || status.Day > 31
             || status.Weather >= Weather.Length || status.NextWeather >= Weather.Length || status.GuestChange > 2)
@@ -122,7 +127,9 @@ internal static class ParkStatusHud
             if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                 openSkyWindow();
         }
+        bottom = Math.Max(viewport.Pos.Y, ImGui.GetWindowPos().Y - 5.0f);
         ImGui.End();
         ImGui.PopStyleColor();
+        return (top, bottom);
     }
 }

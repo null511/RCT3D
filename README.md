@@ -209,10 +209,11 @@ Use OpenRCT2 data compatible with the repository's pinned OpenRCT2 version. On L
 - Hold the right mouse button and move the mouse to look around.
 - `W`, `A`, `S`, `D` to fly.
 - `Space` to move up; `Left Ctrl` to move down.
-- `F9` or the Park toolbar's Pause button toggles simulation pause; `F3` toggles the debug overlay.
+- `F9` or the Park toolbar's Pause button toggles simulation pause; `F3` toggles the Debug Options panel.
 - `P` toggles Peep Mode; `E` interacts with a ride entrance in Peep Mode.
 - While riding, look is limited to 90° left or right and 89° up or down relative to the vehicle.
-- Use the Park toolbar's **File** menu to load, return to Menu or exit; use **View** for Wireframe, Peep Mode, Graphics Options, Debug and Debug track paths. The View icon is separated from the blue Pause/File group and uses the RCT dark-green remap; its dropdown is anchored under the icon. There is no save command. Park controls are inactive in Menu and while typing in UI fields.
+- Use the Park toolbar's **File** menu to load, return to Menu or exit; use **View** for Peep Mode, Graphics Options and Debug Options. The right-side Debug Options panel controls the debug overlay, Wireframe and Debug track paths; closing the panel leaves those options enabled or disabled as selected. The View icon is separated from the blue Pause/File group and uses the RCT dark-green remap; its dropdown is anchored under the icon. There is no save command. Park controls are inactive in Menu and while typing in UI fields.
+- **Graphics Options** includes a Performance Overlay checkbox for FPS and frame time. It is off by default and previews immediately; Apply saves the setting, while Cancel or closing the window restores the previously applied setting.
 - The bottom status panels show live park funds, guest count and trend, rating, date, and weather, including the next weather when the game would show it. Funds and guests are centered. The date uses the embedded OpenRCT2 configuration in `%LOCALAPPDATA%\\RCT3DViewer\\openrct2\\config.ini` (Linux: `~/.local/share/RCT3DViewer/openrct2/config.ini`) and OpenRCT2's localized date formatter. Edit that separate viewer config to change date order; the main game's config is not used. Temperature remains in Celsius and funds in pounds. Clicking the date/weather panel opens Sky settings. The default ImGui font has limited glyph coverage, so languages outside its supported glyph range may render date characters as missing glyphs.
 
 ## Current scope
