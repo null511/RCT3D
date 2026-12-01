@@ -8,6 +8,9 @@ internal sealed class VehicleRenderer
 {
     private readonly Dictionary<RideVehicleCarDefinition, ModelBatch> models = new();
     private readonly Dictionary<RenderRegionCoordinate, AxisAlignedBounds> regions = new();
+    private readonly Dictionary<ushort, VehicleTransformHistory> previousTransforms = new();
+    private readonly Dictionary<ushort, VehicleTransformHistory> submittedTransforms = new();
+    private bool motionHistoryTaaEnabled;
 
     public IReadOnlyDictionary<RenderRegionCoordinate, AxisAlignedBounds> Regions => regions;
     public bool HasModel(RideVehicleCarDefinition definition) => models.ContainsKey(definition);
@@ -15,10 +18,49 @@ internal sealed class VehicleRenderer
 
     public ModelBatch AddModel(VehicleModel model)
     {
-        var batch = new ModelBatch(model);
+        var batch = new ModelBatch(model, this);
         models.Add(model.Definition, batch);
         return batch;
     }
+
+    public void BeginMotionFrame(bool taaEnabled)
+    {
+        if (motionHistoryTaaEnabled != taaEnabled)
+            ClearMotionHistory();
+
+        motionHistoryTaaEnabled = taaEnabled;
+        submittedTransforms.Clear();
+    }
+
+    public void CommitMotionFrame()
+    {
+        previousTransforms.Clear();
+        if (!motionHistoryTaaEnabled) return;
+
+        foreach (var (entityId, transform) in submittedTransforms)
+            previousTransforms.Add(entityId, transform);
+    }
+
+    public void ClearMotionHistory()
+    {
+        previousTransforms.Clear();
+        submittedTransforms.Clear();
+    }
+
+    private bool TryGetPreviousTransform(VehiclePose pose, out Matrix4x4 transform)
+    {
+        if (previousTransforms.TryGetValue(pose.EntityId, out var previous)
+            && previous.RideId == pose.RideId && previous.Definition == pose.Definition) {
+            transform = previous.Transform;
+            return true;
+        }
+
+        transform = default;
+        return false;
+    }
+
+    private void StageSubmittedTransform(VehiclePose pose, Matrix4x4 transform) =>
+        submittedTransforms[pose.EntityId] = new VehicleTransformHistory(pose.RideId, pose.Definition, transform);
 
     public void PrepareRegions(Dictionary<ushort, VehiclePose> poses, int mapWidth, int mapHeight)
     {
@@ -66,10 +108,14 @@ internal sealed class VehicleRenderer
     public void Clear()
     {
         ClearInstances();
+        ClearMotionHistory();
         models.Clear();
     }
 
-    public sealed class ModelBatch(VehicleModel model)
+    private readonly record struct VehicleTransformHistory(
+        ushort RideId, RideVehicleCarDefinition Definition, Matrix4x4 Transform);
+
+    public sealed class ModelBatch(VehicleModel model, VehicleRenderer owner)
     {
         private readonly Dictionary<RenderRegionCoordinate, RegionBuilder> regions = new();
         private readonly List<RegionBuilder> activeRegions = new();
@@ -120,14 +166,24 @@ internal sealed class VehicleRenderer
                 regionBatches[batchIndex++] = new ModelRegionRange(
                     region.Coordinate, region.Bounds, (uint)firstInstance, (uint)region.Poses.Count);
 
+                var renderRegion = renderRegions[region.Coordinate];
                 foreach (var pose in region.Poses) {
                     var bodyColor = palette[pose.BodyPaletteIndex];
                     var trimColor = palette[pose.TrimPaletteIndex];
+                    var transform = pose.Rotation * Matrix4x4.CreateTranslation(pose.Position);
+                    var previousTransform = transform;
+                    var hasPreviousTransform = owner.motionHistoryTaaEnabled
+                        && owner.TryGetPreviousTransform(pose, out previousTransform);
 
-                    instances[firstInstance++] = new ModelInstance(pose.Rotation * Matrix4x4.CreateTranslation(pose.Position)) {
+                    instances[firstInstance++] = new ModelInstance(transform) {
+                        PreviousTransform = previousTransform,
+                        MotionHistoryValid = hasPreviousTransform ? 1.0f : 0.0f,
                         ColorBody = new Vector4(bodyColor.Red / 255.0f, bodyColor.Green / 255.0f, bodyColor.Blue / 255.0f, 1.0f),
                         ColorTrim = new Vector4(trimColor.Red / 255.0f, trimColor.Green / 255.0f, trimColor.Blue / 255.0f, 1.0f)
                     };
+
+                    if (owner.motionHistoryTaaEnabled && renderRegion.CameraVisible && renderRegion.RidesInRange)
+                        owner.StageSubmittedTransform(pose, transform);
                 }
             }
         }

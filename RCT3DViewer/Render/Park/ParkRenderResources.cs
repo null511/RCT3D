@@ -19,15 +19,10 @@ internal sealed unsafe class ParkRenderResources : IDisposable
 
     public VulkanRenderResources SharedResources { get; }
     public VulkanDeviceContext? DeviceContext => SharedResources.DeviceContext;
-    //public SwapchainResources? SwapchainResources => SharedResources.SwapchainResources;
     public CommandPool CommandPool => SharedResources.CommandPool;
     public Vk? Vk => SharedResources.Vk;
     public Device LogicalDevice => SharedResources.LogicalDevice;
     public Queue GraphicsQueue => SharedResources.GraphicsQueue;
-    //public uint GraphicsQueueFamilyIndex => SharedResources.GraphicsQueueFamilyIndex;
-    //public SwapchainKHR Swapchain => SharedResources.Swapchain;
-    //public Image[] SwapchainImages => SharedResources.SwapchainImages;
-    //public Framebuffer[] Framebuffers => SharedResources.Framebuffers;
     public Extent2D SwapchainExtent => SharedResources.SwapchainExtent;
     public RenderPass RenderPass => SharedResources.RenderPass;
     public DeferredRenderTargets? DeferredTargets { get; private set; }
@@ -55,7 +50,6 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources { get; } = new();
     public List<ModelGraphicsResources> RideEntranceModelResources { get; } = new();
     public PipelineLayout PipelineLayout => TerrainGraphicsResources?.PipelineLayout ?? default;
-    //public Pipeline GraphicsPipeline => TerrainGraphicsResources?.Pipeline ?? default;
     public DescriptorSet TerrainDescriptorSet => TerrainGraphicsResources?.DescriptorSet ?? default;
     public Buffer VertexBuffer => TerrainGraphicsResources?.VertexBuffer ?? default;
     public Buffer IndexBuffer => TerrainGraphicsResources?.IndexBuffer ?? default;
@@ -99,18 +93,18 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         UniformBufferResources = new UniformBufferResources(DeviceContext!, MaxFramesInFlight);
         DeferredPassResources = new DeferredPassResources(DeviceContext!, RenderPass, DeferredTargets, SkyTargets, UniformBufferResources);
         TerrainGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout, MaterialTextureArrayData.From(TerrainMaterials),
-            shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 3);
+            shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 4);
         TerrainGraphicsResources.CreatePipeline();
         PathGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout, MaterialTextureArrayData.From(PathMaterials),
-            shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 3);
+            shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 4);
         PathGraphicsResources.CreatePipeline();
         PathRailingGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout,
             MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true,
-            colorAttachmentCount: 3, useTrackVertexColor: true);
+            colorAttachmentCount: 4, useTrackVertexColor: true);
         PathRailingGraphicsResources.CreatePipeline();
         PathSupportGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout,
             MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true,
-            colorAttachmentCount: 3, useTrackVertexColor: true);
+            colorAttachmentCount: 4, useTrackVertexColor: true);
         PathSupportGraphicsResources.CreatePipeline();
         WaterGraphicsResources = new WaterGraphicsResources(DeviceContext!, DeferredTargets.WaterRenderPass, UniformBufferResources.DescriptorSetLayout, SkyTargets, DeferredTargets.ShadowTargets!);
         WaterGraphicsResources.CreatePipeline();
@@ -126,8 +120,10 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public void CreatePathSurfaceGraphicsResources(PathSurfaceMaterials materials, PathSurfaceMeshData mesh)
     {
         ClearPathSurfaceGraphicsResources();
+
         var surfaceResources = new PathSurfaceGraphicsResources(materials, DeviceContext!, DeferredTargets!.GBufferRenderPass,
-            DeferredTargets.ShadowTargets!.RenderPass, UniformBufferResources!.DescriptorSetLayout, CommandPool);
+            DeferredTargets.ShadowTargets!.RenderPass, UniformBufferResources!.DescriptorSetLayout, CommandPool, colorAttachmentCount: 4);
+
         try {
             surfaceResources.UploadMesh(mesh.Vertices, mesh.Indices);
             PathSurfaceGraphicsResources = surfaceResources;
@@ -151,7 +147,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
 
         var supportResources = new TerrainGraphicsResources(
             DeviceContext!, DeferredTargets!.GBufferRenderPass, UniformBufferResources!.DescriptorSetLayout, MaterialTextureArrayData.From(TerrainMaterials!),
-            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 3,
+            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 4,
             useTrackVertexColor: true);
 
         try {
@@ -172,7 +168,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
 
         var entranceResources = new TerrainGraphicsResources(
             DeviceContext!, DeferredTargets!.GBufferRenderPass, UniformBufferResources!.DescriptorSetLayout, MaterialTextureArrayData.From(TerrainMaterials!),
-            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 3,
+            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 4,
             useTrackVertexColor: true);
 
         try {
@@ -193,7 +189,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
 
         var trackResources = new TerrainGraphicsResources(
             DeviceContext!, DeferredTargets!.GBufferRenderPass, UniformBufferResources!.DescriptorSetLayout, MaterialTextureArrayData.From(TerrainMaterials!),
-            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 3,
+            shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true, colorAttachmentCount: 4,
             useTrackVertexColor: true);
 
         try {
@@ -215,7 +211,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         var lineResources = new TerrainGraphicsResources(
             DeviceContext!, DeferredTargets!.GBufferRenderPass, UniformBufferResources!.DescriptorSetLayout,
             MaterialTextureArrayData.From(TerrainMaterials!),
-            shaderNameOverride: Path.Combine("object", "vehiclePathDebug"), colorAttachmentCount: 3,
+            shaderNameOverride: Path.Combine("object", "vehiclePathDebug"), colorAttachmentCount: 4,
             useTrackVertexColor: true, topology: PrimitiveTopology.LineList);
 
         try {

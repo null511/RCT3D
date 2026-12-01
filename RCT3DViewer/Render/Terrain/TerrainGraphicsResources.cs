@@ -19,13 +19,19 @@ internal sealed unsafe class TerrainGraphicsResources(
     bool useInstances = false,
     string shaderNameOverride = "",
     bool createWireframePipeline = false,
-    uint colorAttachmentCount = 1,
+    uint colorAttachmentCount = 4,
     bool useTrackVertexColor = false,
     DescriptorSetLayout sharedModelMaterialDescriptorSetLayout = default,
     DescriptorSetLayout sharedModelSamplerDescriptorSetLayout = default,
     PrimitiveTopology topology = PrimitiveTopology.TriangleList,
-    int instanceBufferCount = 1) : IDisposable
+    int instanceBufferCount = 1,
+    bool useVehicleMotion = false) : IDisposable
 {
+    private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
+    private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
+    private readonly InstanceBufferResources[] _instanceBuffers = Enumerable.Range(0, instanceBufferCount)
+        .Select(_ => new InstanceBufferResources()).ToArray();
+
     private CommandPool _commandPool;
     private DescriptorSetLayout _descriptorSetLayout;
     private DescriptorPool _descriptorPool;
@@ -43,11 +49,7 @@ internal sealed unsafe class TerrainGraphicsResources(
     private DeviceMemory _vertexBufferMemory;
     private Buffer _indexBuffer;
     private DeviceMemory _indexBufferMemory;
-    private readonly InstanceBufferResources[] _instanceBuffers = Enumerable.Range(0, instanceBufferCount)
-        .Select(_ => new InstanceBufferResources()).ToArray();
     private int _currentInstanceBuffer;
-    private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
-    private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -173,6 +175,25 @@ internal sealed unsafe class TerrainGraphicsResources(
                 Format = Format.R32G32B32A32Sfloat,
                 Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTrim))
             });
+
+            if (useVehicleMotion) {
+                var previousMatrixOffset = checked((uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.PreviousTransform)).ToInt64());
+                for (uint row = 0; row < 4; row++) {
+                    attributeDescriptions.Add(new VertexInputAttributeDescription {
+                        Binding = 1,
+                        Location = 9 + row,
+                        Format = Format.R32G32B32A32Sfloat,
+                        Offset = previousMatrixOffset + row * (uint)Marshal.SizeOf<Vector4>()
+                    });
+                }
+
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 13,
+                    Format = Format.R32Sfloat,
+                    Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.MotionHistoryValid))
+                });
+            }
         }
 
         var vertexInputInfo = new PipelineVertexInputStateCreateInfo {
@@ -228,6 +249,8 @@ internal sealed unsafe class TerrainGraphicsResources(
             ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
             BlendEnable = false,
         }, checked((int)colorAttachmentCount)).ToArray();
+        if (colorAttachmentCount > 3 && !useVehicleMotion)
+            colorBlendAttachments[3].ColorWriteMask = ColorComponentFlags.None;
         
         var colorBlending = new PipelineColorBlendStateCreateInfo {
             SType = StructureType.PipelineColorBlendStateCreateInfo,

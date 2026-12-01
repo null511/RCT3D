@@ -1,6 +1,6 @@
-﻿using System.Numerics;
+﻿using Silk.NET.Maths;
+using System.Numerics;
 using System.Runtime.InteropServices;
-using Silk.NET.Maths;
 
 namespace RCT3D.Render.Buffers;
 
@@ -15,4 +15,5 @@ public struct SceneUniforms
     public float MipBias;
     public uint DebugView;
     public uint ShadowMappingEnabled;
+    public uint TaaEnabled;
 }

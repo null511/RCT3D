@@ -35,7 +35,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 
 
     public PathSurfaceGraphicsResources(PathSurfaceMaterials materials, VulkanDeviceContext context, RenderPass renderPass,
-        RenderPass shadowRenderPass, DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint colorAttachmentCount = 3)
+        RenderPass shadowRenderPass, DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint colorAttachmentCount = 4)
     {
         ArgumentNullException.ThrowIfNull(materials);
         ArgumentNullException.ThrowIfNull(context);

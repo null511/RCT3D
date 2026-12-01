@@ -14,6 +14,11 @@ namespace RCT3D.Render;
 
 internal sealed unsafe class FrameRenderer(ParkRenderResources resources, ViewerUiController ui, FlightCamera camera)
 {
+    private readonly List<ParkRenderRegion> visibleWaterRegions = new();
+    private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
+    private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> regionsByCoordinate = new();
+    private readonly RegionQuadtree regionQuadtree = new();
+
     private uint frameCounter;
     private Vector3 cameraPositionLast;
     private Matrix4x4 viewRotationLast = Matrix4x4.Identity;
@@ -29,11 +34,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private Vector3 cameraPositionCurrent;
     private Matrix4x4 viewRotationCurrent = Matrix4x4.Identity;
     private Matrix4x4 projectionCurrent = Matrix4x4.Identity;
-    private readonly List<ParkRenderRegion> visibleWaterRegions = new();
-    private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
-    private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> regionsByCoordinate = new();
+    private Matrix4x4 viewProjectionLast = Matrix4x4.Identity;
+    private Matrix4x4 viewProjectionCurrent = Matrix4x4.Identity;
     private ParkRenderRegion[]? cachedParkRegions;
-    private readonly RegionQuadtree regionQuadtree = new();
 
     private Vk Vk => resources.Vk!;
     public (int Visible, int Total) SectionMetrics { get; private set; }
@@ -68,8 +71,10 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         var view = camera.GetViewMatrix();
         var projection = camera.GetProjectionMatrix(aspect);
         var viewProjection = view * projection;
+
         if (!Matrix4x4.Invert(projection, out var projectionInverse))
             throw new InvalidOperationException("The camera projection matrix is not invertible.");
+
         if (!Matrix4x4.Invert(view, out var viewInverse))
             throw new InvalidOperationException("The camera view matrix is not invertible.");
 
@@ -82,8 +87,10 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         var previousViewRotation = frameCounter == 0 ? viewRotation : viewRotationLast;
         var previousProjection = frameCounter == 0 ? projection : projectionLast;
         var previousCameraPosition = frameCounter == 0 ? cameraPosition : cameraPositionLast;
+
         if (!Matrix4x4.Invert(viewRotation, out var inverseViewRotation))
             throw new InvalidOperationException("The camera view rotation matrix is not invertible.");
+
         var previousCameraDeltaInView = Vector3.TransformNormal(previousCameraPosition - cameraPosition, viewRotation);
         var currentViewToPreviousView = Matrix4x4.CreateTranslation(-previousCameraDeltaInView)
             * inverseViewRotation
@@ -91,28 +98,36 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         var currentViewToPreviousClip = currentViewToPreviousView * previousProjection;
         var (shadowViewProjections, shadowProjections, cascadeSplits) = CreateShadowViewProjections(camera, aspect, sunDirection, ui.ShadowRadius,
             ui.ShadowResolution);
+
         Span<ViewFrustum> shadowFrusta = stackalloc ViewFrustum[(int)ShadowRenderTargets.CascadeCount];
+
         if (ui.ShadowMappingEnabled) {
             for (var cascade = 0; cascade < shadowFrusta.Length; cascade++)
                 shadowFrusta[cascade] = ViewFrustum.FromViewProjection(shadowViewProjections[cascade]);
         }
+
         var viewFrustum = ViewFrustum.FromViewProjection(viewProjection);
         regionQuadtree.EnsureTopology(parkRegions);
         regionQuadtree.Refit();
+
         foreach (var region in parkRegions) {
             region.CameraVisible = false;
             region.ShadowVisible = false;
             region.ShadowVisibilityMask = 0;
         }
+
         CameraVisibilityMetrics = regionQuadtree.Query(in viewFrustum);
         Array.Clear(ShadowVisibilityMetrics);
+
         if (ui.ShadowMappingEnabled) {
             for (var cascade = 0; cascade < shadowFrusta.Length; cascade++)
                 ShadowVisibilityMetrics[cascade] = regionQuadtree.Query(in shadowFrusta[cascade], cascade);
         }
+
         var ridesDistance = ui.RidesRenderDistance;
         var supportsDistance = ui.SupportsRenderDistance;
         var sceneryDistance = ui.SceneryRenderDistance;
+
         foreach (var region in parkRegions) {
             var distanceSquared = region.HasBounds
                 ? Vector3.DistanceSquared(cameraPosition, region.Bounds.Center)
@@ -123,6 +138,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             region.VehicleInstancesVisible = region.HasDynamicBounds && region.RidesInRange
                 && (region.CameraVisible || region.ShadowVisibilityMask != 0);
         }
+
         EnsureRegionLookup(parkRegions);
         updateVehicleInstances(currentFrame);
 
@@ -140,6 +156,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         var taaJitter = ui.TaaEnabled ? GetR2Jitter(taaFrameIndex + 1) : Vector2.Zero;
         TemporalUniforms temporalUniforms = new() {
             CurrentViewToPreviousClip = currentViewToPreviousClip,
+            PreviousViewProjection = frameCounter == 0 ? viewProjection : viewProjectionLast,
         };
 
         SceneUniforms sceneUniforms = new() {
@@ -151,12 +168,14 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             MipBias = ui.MipBias,
             DebugView = ui.DebugView,
             ShadowMappingEnabled = ui.ShadowMappingEnabled ? 1u : 0u,
+            TaaEnabled = ui.TaaEnabled ? 1u : 0u,
         };
 
         ShadowUniforms shadowUniforms = new() {
             CascadeSplits = cascadeSplits,
             Resolution = ui.ShadowResolution,
         };
+
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {
             shadowUniforms.ShadowViewProjection[cascade] = shadowViewProjections[cascade];
             shadowUniforms.ShadowProjection[cascade] = shadowProjections[cascade];
@@ -190,7 +209,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
             PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
 
-        var clearValues = stackalloc ClearValue[4];
+        var clearValues = stackalloc ClearValue[5];
         clearValues[0] = new ClearValue {
             Color = new ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f),
         };
@@ -201,6 +220,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             Color = new ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f),
         };
         clearValues[3] = new ClearValue {
+            Color = new ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f),
+        };
+        clearValues[4] = new ClearValue {
             DepthStencil = new ClearDepthStencilValue {
                 Depth = 1.0f,
                 Stencil = 0,
@@ -212,7 +234,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             RenderPass = deferredTargets.GBufferRenderPass,
             Framebuffer = deferredTargets.GBufferFramebuffer,
             RenderArea = new Rect2D(new Offset2D(0, 0), extent),
-            ClearValueCount = 4,
+            ClearValueCount = 5,
             PClearValues = clearValues
         };
 
@@ -516,6 +538,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         cameraPositionCurrent = cameraPosition;
         viewRotationCurrent = viewRotation;
         projectionCurrent = projection;
+        viewProjectionCurrent = viewProjection;
     }
 
     public void DrawPresentation(CommandBuffer commandBuffer, uint currentFrame)
@@ -529,6 +552,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         cameraPositionLast = cameraPositionCurrent;
         viewRotationLast = viewRotationCurrent;
         projectionLast = projectionCurrent;
+        viewProjectionLast = viewProjectionCurrent;
         frameCounter = frameCounter == uint.MaxValue ? 1u : frameCounter + 1u;
         taaFrameIndex++;
         taaHistoryValid = ui.TaaEnabled;
@@ -659,10 +683,12 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         };
 
         Vk.CmdBeginRenderPass(commandBuffer, in beginInfo, SubpassContents.Inline);
+
         if (!renderGeometry) {
             Vk.CmdEndRenderPass(commandBuffer);
             return;
         }
+
         var viewport = new Viewport {
             X = 0.0f,
             Y = 0.0f,
@@ -671,10 +697,12 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             MinDepth = 0.0f,
             MaxDepth = 1.0f
         };
+
         var scissor = new Rect2D {
             Offset = new Offset2D(0, 0),
             Extent = targets.Extent
         };
+
         Vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
         var shadowDescriptorSets = stackalloc DescriptorSet[3];

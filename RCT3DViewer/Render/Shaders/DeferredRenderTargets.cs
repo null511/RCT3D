@@ -17,6 +17,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public ImageView AlbedoView { get; private set; }
     public ImageView NormalsView { get; private set; }
     public ImageView SpecularView { get; private set; }
+    public ImageView VehicleMotionView { get; private set; }
     public ImageView DepthView => _depthView;
     public Image SceneOutputImage { get; private set; }
     public ImageView SceneOutputView { get; private set; }
@@ -60,8 +61,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     {
         _context.Api.GetPhysicalDeviceProperties(_context.PhysicalDevice, out var properties);
 
-        if (properties.Limits.MaxColorAttachments < 3)
-            throw new NotSupportedException("The selected Vulkan device supports fewer than three simultaneous color attachments.");
+        if (properties.Limits.MaxColorAttachments < 4)
+            throw new NotSupportedException("The selected Vulkan device supports fewer than four simultaneous color attachments.");
 
         ValidateColorFormat(Format.R8G8B8A8Unorm);
         ValidateColorFormat(Format.R8G8B8A8Srgb);
@@ -110,6 +111,9 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
         var specular = CreateColorImage(Format.R8G8B8A8Unorm);
         SpecularView = specular.View;
+
+        var vehicleMotion = CreateColorImage(Format.R16G16B16A16Sfloat);
+        VehicleMotionView = vehicleMotion.View;
 
         var scene = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
         SceneOutputImage = scene.Image;
@@ -249,16 +253,18 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
             ColorAttachment(Format.R8G8B8A8Srgb, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal),
             ColorAttachment(Format.R16G16B16A16Sfloat, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal),
             ColorAttachment(Format.R8G8B8A8Unorm, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal),
+            ColorAttachment(Format.R16G16B16A16Sfloat, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal),
             DepthAttachment(ImageLayout.Undefined, ImageLayout.DepthStencilReadOnlyOptimal, storeOp: AttachmentStoreOp.Store)
         };
 
         var colorReferences = new[] {
             new AttachmentReference(0, ImageLayout.ColorAttachmentOptimal),
             new AttachmentReference(1, ImageLayout.ColorAttachmentOptimal),
-            new AttachmentReference(2, ImageLayout.ColorAttachmentOptimal)
+            new AttachmentReference(2, ImageLayout.ColorAttachmentOptimal),
+            new AttachmentReference(3, ImageLayout.ColorAttachmentOptimal)
         };
 
-        var depthReference = new AttachmentReference(3, ImageLayout.DepthStencilAttachmentOptimal);
+        var depthReference = new AttachmentReference(4, ImageLayout.DepthStencilAttachmentOptimal);
 
         var dependencies = new[] {
             new SubpassDependency {
@@ -355,7 +361,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
     private void CreateFramebuffers()
     {
-        GBufferFramebuffer = CreateFramebuffer(GBufferRenderPass, new[] { AlbedoView, NormalsView, SpecularView, _depthView });
+        GBufferFramebuffer = CreateFramebuffer(GBufferRenderPass, new[] { AlbedoView, NormalsView, SpecularView, VehicleMotionView, _depthView });
         WaterFramebuffer = CreateFramebuffer(WaterRenderPass, new[] { WaterStagingView, _depthView });
     }
 
@@ -479,6 +485,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         AlbedoView = default;
         NormalsView = default;
         SpecularView = default;
+        VehicleMotionView = default;
         SceneOutputView = default;
         SceneOutputImage = default;
         WaterStagingView = default;

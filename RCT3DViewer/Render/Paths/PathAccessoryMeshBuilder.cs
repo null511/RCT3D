@@ -189,6 +189,8 @@ internal sealed record ModelRegionBatch(
 internal struct ModelInstance(Matrix4x4 transform)
 {
     public Matrix4x4 Transform = transform;
+    public Matrix4x4 PreviousTransform = transform;
+    public float MotionHistoryValid;
     public Vector4 ColorBody = Vector4.One;
     public Vector4 ColorTrim = Vector4.One;
 }

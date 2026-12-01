@@ -78,7 +78,9 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
 
             for (var i = 0; i < colors.Length; i++) {
                 colors[i] = new PipelineColorBlendAttachmentState {
-                    ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
+                    ColorWriteMask = !shadow && i == 3
+                        ? ColorComponentFlags.None
+                        : ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
                 };
             }
             

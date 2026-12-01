@@ -15,8 +15,9 @@ struct ComputeInput {
 [[vk::binding(0, 1)]] Texture2D<float4> sceneOutput;
 [[vk::binding(1, 1)]] Texture2D<float4> taaHistory;
 [[vk::binding(2, 1)]] Texture2D<float> defer_depth;
-[[vk::binding(3, 1)]] SamplerState linearSampler;
-[[vk::binding(4, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> resolvedOutput;
+[[vk::binding(3, 1)]] Texture2D<float4> vehicleMotion;
+[[vk::binding(4, 1)]] SamplerState linearSampler;
+[[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> resolvedOutput;
 
 //extern static const float TAA_RejectionStrength = 0.1;
 extern static const int TAA_MaxAccumFrames = 16;
@@ -57,12 +58,21 @@ void main(ComputeInput input) {
         float4 clipPosLast = mul(float4(viewPosition, 1.0), temporalUniforms.currentViewToPreviousClip);
         clipPosLast.xyz /= clipPosLast.w;
 
-        float2 uv_prev = clipPosLast.xy;
+        float2        uv_prev = clipPosLast.xy;
         uv_prev = uv_prev * 0.5 + 0.5;
+
+        float4 motion = vehicleMotion.Load(int3(input.globalPos, 0));
+        bool isVehiclePixel = motion.z > 0.5;
+        bool hasVehicleHistory = motion.w > 0.5;
+        if (isVehiclePixel && hasVehicleHistory) {
+            float2 currentUv = (float2(input.globalPos) + 0.5) / float2(sceneUniforms.renderDimensions);
+            uv_prev = currentUv + motion.xy;
+        }
 
         float4 lastColor = taaHistory.SampleLevel(linearSampler, uv_prev, 0);
 
         float mixRate = clamp(lastColor.a, 0.0, TAA_MaxAccumFrames);
+        if (isVehiclePixel && !hasVehicleHistory) mixRate = 0.0;
         if (!all(saturate(uv_prev) == uv_prev)) mixRate = 0.0;
 
         if (sceneUniforms.frameCounter == 0) {

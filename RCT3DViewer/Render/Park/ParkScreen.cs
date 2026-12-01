@@ -101,12 +101,18 @@ internal sealed class ParkScreen : IViewerScreen
     public void DrawPresentation(CommandBuffer commandBuffer, uint currentFrame) =>
         frameRenderer.DrawPresentation(commandBuffer, currentFrame);
 
-    public void FrameSubmitted() => frameRenderer.FrameSubmitted();
+    public void FrameSubmitted()
+    {
+        scene.FrameSubmitted();
+        frameRenderer.FrameSubmitted();
+    }
 
     public void Resize(bool extentChanged)
     {
         resources.RecreateSwapchain();
         frameRenderer.ResetForSwapchain(extentChanged);
+        if (extentChanged)
+            scene.InvalidateVehicleMotionHistory();
     }
 
     public void Dispose()

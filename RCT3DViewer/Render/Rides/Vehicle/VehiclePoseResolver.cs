@@ -10,6 +10,7 @@ internal readonly record struct VehiclePose(
     ushort RideId, Vector3 Position, Matrix4x4 Rotation, byte BodyPaletteIndex, byte TrimPaletteIndex,
     RideVehicleCarDefinition Definition, bool IsVisible)
 {
+    public ushort EntityId { get; init; }
     public Vector3? LookAheadOffset { get; init; }
     public float LookAheadDistanceNative { get; init; }
     public float BodyYawRadians { get; init; }
@@ -111,6 +112,7 @@ internal sealed class VehiclePoseResolver
 
             poses[current.EntityId] = new VehiclePose(
                 current.RideId, position, rotation, current.BodyPaletteIndex, current.TrimPaletteIndex, definition, definition.ShouldRender(current)) {
+                EntityId = current.EntityId,
                 LookAheadOffset = lookAheadOffset,
                 LookAheadDistanceNative = lookAhead?.NativeDistance ?? 0.0f,
                 BodyYawRadians = bodyYaw

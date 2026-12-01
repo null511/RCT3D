@@ -547,6 +547,7 @@ internal sealed class ParkSceneController(
 
     public void UpdateVehicleInstances(uint currentFrame)
     {
+        vehicleRenderer.BeginMotionFrame(ui.TaaEnabled);
         foreach (var (model, meshes) in resources.VehicleGraphicsResources) {
             model.BuildInstances(renderRegionsByCoordinate, vehiclePalette);
             foreach (var mesh in meshes) {
@@ -557,8 +558,13 @@ internal sealed class ParkSceneController(
         }
     }
 
+    public void FrameSubmitted() => vehicleRenderer.CommitMotionFrame();
+
+    public void InvalidateVehicleMotionHistory() => vehicleRenderer.ClearMotionHistory();
+
     private void ResetVehicleState()
     {
+        vehicleRenderer.ClearMotionHistory();
         foreach (var vehicleRegion in vehicleRenderer.Regions.Keys) {
             if (renderRegionsByCoordinate.TryGetValue(vehicleRegion, out var region))
                 region.ClearDynamicContents();

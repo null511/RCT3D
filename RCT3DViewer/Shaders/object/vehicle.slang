@@ -4,6 +4,7 @@ import lib.normals;
 import lib.octohedral;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
+[[vk::binding(1, 0)]] ConstantBuffer<TemporalUniforms> temporalUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 
 [[vk::binding(0, 1)]] Texture2D<float4> modelTextures[1024];
@@ -27,6 +28,11 @@ struct VertexInput {
 	[[vk::location(6)]] float4 transformRow3;
 	[[vk::location(7)]] float4 colorBody;
 	[[vk::location(8)]] float4 colorTrim;
+	[[vk::location(9)]] float4 previousTransformRow0;
+	[[vk::location(10)]] float4 previousTransformRow1;
+	[[vk::location(11)]] float4 previousTransformRow2;
+	[[vk::location(12)]] float4 previousTransformRow3;
+	[[vk::location(13)]] float motionHistoryValid;
 };
 
 struct VertexStageOutput {
@@ -36,12 +42,15 @@ struct VertexStageOutput {
 	float3 worldPosition : TEXCOORD1;
 	nointerpolation float3 colorBody : COLOR0;
 	nointerpolation float3 colorTrim : COLOR1;
+	float4 previousClipPosition : TEXCOORD2;
+	nointerpolation float motionHistoryValid : TEXCOORD3;
 };
 
 struct GBufferOutput {
 	float4 albedo : SV_Target0;
 	float4 normals : SV_Target1;
 	float4 specular : SV_Target2;
+	float4 motion : SV_Target3;
 };
 
 [shader("vertex")]
@@ -57,6 +66,19 @@ VertexStageOutput vertexMain(VertexInput input) {
 
 	VertexStageOutput output;
 	output.position = mul(worldPosition, cameraUniforms.viewProjection);
+	output.previousClipPosition = 0.0;
+	output.motionHistoryValid = 0.0;
+
+	if (sceneUniforms.taaEnabled != 0) {
+		float4 previousWorldPosition = input.position.x * input.previousTransformRow0
+			+ input.position.y * input.previousTransformRow1
+			+ input.position.z * input.previousTransformRow2
+			+ input.previousTransformRow3;
+
+		output.previousClipPosition = mul(previousWorldPosition, temporalUniforms.previousViewProjection);
+		output.motionHistoryValid = input.motionHistoryValid;
+	}
+
 	output.worldPosition = worldPosition.xyz;
 	output.normal = normalize(worldNormal);
 	output.texCoord = input.texCoord;
@@ -94,5 +116,20 @@ GBufferOutput fragmentMain(VertexStageOutput input) {
 	output.normals.xy = octohedral::encode(geoNormal);
 	output.normals.zw = octohedral::encode(texNormal);
 	output.specular = specularMap;
+
+	if (sceneUniforms.taaEnabled != 0) {
+		bool previousPositionValid = input.previousClipPosition.w > 0.0;
+
+		float2 previousUv = 0.0;
+		if (previousPositionValid)
+			previousUv = input.previousClipPosition.xy / input.previousClipPosition.w * 0.5 + 0.5;
+
+		// SV_Position includes raster jitter; motion is measured between unjittered positions.
+		float2 currentUv = (input.position.xy - sceneUniforms.taa_jitter) / float2(sceneUniforms.renderDimensions);
+		output.motion = float4(previousUv - currentUv, 1.0, previousPositionValid ? input.motionHistoryValid : 0.0);
+	} else {
+		output.motion = 0.0;
+	}
+
 	return output;
 }

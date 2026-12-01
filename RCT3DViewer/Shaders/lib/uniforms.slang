@@ -11,6 +11,7 @@ struct CameraUniforms {
 
 struct TemporalUniforms {
 	float4x4 currentViewToPreviousClip;
+	float4x4 previousViewProjection;
 };
 
 struct SceneUniforms {
@@ -20,8 +21,9 @@ struct SceneUniforms {
 	uint frameCounter;
 	float taa_sharpen;
     float mipBias;
-    DebugView debugView;
+	DebugView debugView;
 	uint shadowMappingEnabled;
+	uint taaEnabled;
 };
 
 struct ShadowUniforms {

@@ -82,16 +82,16 @@ internal sealed class DeferredPassResources : IDisposable
 
             taaResolve = new ComputePassResources(context, "post/taa_resolve", uniformBuffers.DescriptorSetLayout,
                 new[] {
-                    new[] { targets.SceneOutputView, targets.TaaHistoryView, targets.DepthView },
-                    new[] { targets.SceneOutputView, targets.SceneOutputView, targets.DepthView }
+                    new[] { targets.SceneOutputView, targets.TaaHistoryView, targets.DepthView, targets.VehicleMotionView },
+                    new[] { targets.SceneOutputView, targets.SceneOutputView, targets.DepthView, targets.VehicleMotionView }
                 },
                 new[] {
                     new[] { targets.TaaResolveView },
                     new[] { targets.TaaResolveView }
                 },
                 new[] {
-                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal },
-                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal }
+                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal },
+                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal }
                 });
 
             taaSharpen = new ComputePassResources(context, "post/taa_sharpen", uniformBuffers.DescriptorSetLayout,

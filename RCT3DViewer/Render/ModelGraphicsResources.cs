@@ -11,6 +11,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     private readonly TerrainGraphicsResources _graphicsResources;
     private readonly ModelTextureHeap _textureHeap;
     private readonly uint _baseTextureIndex;
+
     private ModelRegionRange[] regionBatches = [];
     private int regionBatchCount;
 
@@ -31,6 +32,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     {
         _context = context;
         _textureHeap = textureHeap;
+
         var packedMaterial = ModelMaterialLibrary.FromImportedMaterial(material);
         _baseTextureIndex = textureHeap.AddMaterial(packedMaterial);
 
@@ -42,10 +44,11 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
             useInstances: true,
             shaderNameOverride: Path.Combine("object", isVehicle ? "vehicle" : "model"),
             createWireframePipeline: createWireframePipeline,
-            colorAttachmentCount: 3u,
+            colorAttachmentCount: 4u,
             sharedModelMaterialDescriptorSetLayout: textureHeap.DescriptorSetLayout,
             sharedModelSamplerDescriptorSetLayout: textureHeap.SamplerDescriptorSetLayout,
-            instanceBufferCount: instanceBufferCount);
+            instanceBufferCount: instanceBufferCount,
+            useVehicleMotion: isVehicle);
     }
 
     public void CreatePipeline() => _graphicsResources.CreatePipeline();
@@ -55,6 +58,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     public void UploadMesh(ImportedModelMesh mesh)
     {
         var vertices = new ModelVertex[mesh.Vertices.Length];
+
         for (var index = 0; index < vertices.Length; index++) {
             var vertex = mesh.Vertices[index];
             vertices[index] = new ModelVertex(vertex.Position, vertex.Normal, vertex.TextureCoordinate);
@@ -72,11 +76,11 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
         var instances = new ModelInstance[totalInstances];
         var uploadedRegions = new ModelRegionRange[regions.Length];
         var firstInstance = 0;
+
         for (var i = 0; i < regions.Length; i++) {
             var region = regions[i];
             region.Instances.CopyTo(instances, firstInstance);
-            uploadedRegions[i] = new ModelRegionRange(
-                region.Region, region.Bounds, checked((uint)firstInstance), region.InstanceCount);
+            uploadedRegions[i] = new ModelRegionRange(region.Region, region.Bounds, checked((uint)firstInstance), region.InstanceCount);
             firstInstance += region.Instances.Length;
         }
 
@@ -100,12 +104,12 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
 
     public void DrawInstanced(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, ModelRegionRange region, ref bool descriptorsBound, bool wireframe = false)
     {
-        if (IndexCount == 0 || region.InstanceCount == 0)
-            return;
+        if (IndexCount == 0 || region.InstanceCount == 0) return;
 
         var vk = _context.Api;
         var pipeline = wireframe && WireframePipeline.Handle != 0 ? WireframePipeline : Pipeline;
         vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
+
         if (!descriptorsBound) {
             var descriptorSets = stackalloc DescriptorSet[3];
             descriptorSets[0] = uniformDescriptorSet;
@@ -114,6 +118,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
             vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, PipelineLayout, 0, 3, descriptorSets, 0, null);
             descriptorsBound = true;
         }
+
         var baseTextureIndex = _baseTextureIndex;
         vk.CmdPushConstants(commandBuffer, PipelineLayout, ShaderStageFlags.FragmentBit, 0, sizeof(uint), &baseTextureIndex);
 

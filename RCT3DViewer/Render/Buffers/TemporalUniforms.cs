@@ -7,4 +7,5 @@ namespace RCT3D.Render.Buffers;
 public struct TemporalUniforms
 {
     public Matrix4x4 CurrentViewToPreviousClip;
+    public Matrix4x4 PreviousViewProjection;
 }
