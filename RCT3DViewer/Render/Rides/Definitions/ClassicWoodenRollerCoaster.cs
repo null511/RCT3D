@@ -11,11 +11,9 @@ internal sealed class ClassicWoodenRollerCoaster : RideDefinition
     {
         SmoothMovement = true;
         TrackBankAngleDegrees = 30f;
-        CenterlineHeightOffset = 0.65f;
-        //CarVerticalOffset = 0.5f;
+        CenterlineHeightOffset = WoodenCoasterTrack.CenterlineHeightOffset;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
-        //SupportTrackOffset = CenterlineHeightOffset - RailHalfHeight - SupportTopClearance;
 
         StationBuilder = new DefaultTrackStationBuilder();
     }

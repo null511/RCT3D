@@ -10,11 +10,9 @@ internal sealed class WoodenRollerCoaster : RideDefinition
     public WoodenRollerCoaster() : base(RCTRideType.WoodenRollerCoaster)
     {
         SmoothMovement = true;
-        CenterlineHeightOffset = 1f;
-        //Vehicles.LocalOffset = 0.5f;
+        CenterlineHeightOffset = WoodenCoasterTrack.CenterlineHeightOffset;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
-        //SupportTrackOffset = CenterlineHeightOffset - RailHalfHeight - SupportTopClearance;
 
         StationBuilder = new DefaultTrackStationBuilder();
     }

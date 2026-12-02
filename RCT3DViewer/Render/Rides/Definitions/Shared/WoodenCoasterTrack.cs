@@ -6,6 +6,8 @@ namespace RCT3D.Render.Rides.Definitions.Shared;
 
 internal static class WoodenCoasterTrack
 {
+    public const float CenterlineHeightOffset = 0.7f;
+
     private const float RailHalfSeparation = 0.72f;
     private const float RailCenterY = -0.015f;
     private const float RailHalfWidth = 0.08f;

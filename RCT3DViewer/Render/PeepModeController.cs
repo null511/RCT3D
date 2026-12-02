@@ -106,12 +106,11 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         camera.SetRideRotation(pose.Rotation, rotation, applyLookAhead: !firstAttachment);
         rideCameraAttached = true;
 
-        camera.Position = pose.Position;
-        if (peep.SeatIndex < pose.Definition.CameraOffsets.Length) {
-            camera.Position += Vector3.TransformNormal(pose.Definition.CameraOffsets[peep.SeatIndex], pose.Rotation);
-        }
+        camera.Position = peep.SeatIndex < pose.Definition.CameraOffsets.Length
+            ? pose.GetCameraPosition(pose.Definition.CameraOffsets[peep.SeatIndex])
+            : pose.Position;
     }
-    
+
     public void Toggle()
     {
         if (IsEnabled || IsEntering) {

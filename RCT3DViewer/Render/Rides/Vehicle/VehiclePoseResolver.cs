@@ -11,9 +11,12 @@ internal readonly record struct VehiclePose(
     RideVehicleCarDefinition Definition, bool IsVisible)
 {
     public ushort EntityId { get; init; }
+    public bool IsReversed { get; init; }
     public Vector3? LookAheadOffset { get; init; }
     public float LookAheadDistanceNative { get; init; }
     public float BodyYawRadians { get; init; }
+
+    public Vector3 GetCameraPosition(Vector3 offset) => Position + Vector3.TransformNormal(offset, Rotation);
 }
 
 internal sealed class VehiclePoseResolver
@@ -66,7 +69,8 @@ internal sealed class VehiclePoseResolver
                 && previous.ObjectIdHash == current.ObjectIdHash
                 && previous.VehicleType == current.VehicleType
                 && previous.TrackSubposition == current.TrackSubposition
-                && previous.HasIndependentSpin == current.HasIndependentSpin;
+                && previous.HasIndependentSpin == current.HasIndependentSpin
+                && previous.IsReversed == current.IsReversed;
 
             if (canInterpolate) {
                 position = Vector3.Lerp(ToWorldPosition(previous), position, amount);
@@ -97,6 +101,11 @@ internal sealed class VehiclePoseResolver
                 rotation = Matrix4x4.CreateRotationY(bodyYaw) * rotation;
             }
 
+            if (current.IsReversed != 0) {
+                rotation = Matrix4x4.CreateRotationY(MathF.PI) * rotation;
+                bodyYaw += MathF.PI;
+            }
+
             if (!centerlineResolved)
                 position.Y += definition.WorldOffset;
 
@@ -121,6 +130,7 @@ internal sealed class VehiclePoseResolver
             poses[current.EntityId] = new VehiclePose(
                 current.RideId, position, rotation, current.BodyPaletteIndex, current.TrimPaletteIndex, definition, definition.ShouldRender(current)) {
                 EntityId = current.EntityId,
+                IsReversed = current.IsReversed != 0,
                 LookAheadOffset = lookAheadOffset,
                 LookAheadDistanceNative = lookAhead?.NativeDistance ?? 0.0f,
                 BodyYawRadians = bodyYaw

@@ -38,6 +38,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public TerrainGraphicsResources? PathSupportGraphicsResources { get; private set; }
     public TerrainGraphicsResources? TrackGraphicsResources { get; private set; }
     public TerrainGraphicsResources? VehiclePathGraphicsResources { get; private set; }
+    public RideViewpointBuffer? RideViewpointBuffer { get; private set; }
     public TerrainGraphicsResources? RideSupportGraphicsResources { get; private set; }
     public TerrainGraphicsResources? RideEntranceGraphicsResources { get; private set; }
     public WaterGraphicsResources? WaterGraphicsResources { get; private set; }
@@ -90,6 +91,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         DeferredTargets = new DeferredRenderTargets(DeviceContext!, SwapchainExtent,
             graphicsOptions.ShadowResolution, graphicsOptions.ShadowRadius);
         SkyTargets = new SkyRenderTargets(DeviceContext!);
+        RideViewpointBuffer = new RideViewpointBuffer(DeviceContext!, MaxFramesInFlight);
         UniformBufferResources = new UniformBufferResources(DeviceContext!, MaxFramesInFlight);
         DeferredPassResources = new DeferredPassResources(DeviceContext!, RenderPass, DeferredTargets, SkyTargets, UniformBufferResources);
         TerrainGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout, MaterialTextureArrayData.From(TerrainMaterials),
@@ -441,6 +443,8 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         TrackGraphicsResources = null;
         VehiclePathGraphicsResources?.Dispose();
         VehiclePathGraphicsResources = null;
+        RideViewpointBuffer?.Dispose();
+        RideViewpointBuffer = null;
         RideSupportGraphicsResources?.Dispose();
         RideSupportGraphicsResources = null;
         RideEntranceGraphicsResources?.Dispose();

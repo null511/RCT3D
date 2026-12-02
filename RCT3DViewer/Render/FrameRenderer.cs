@@ -445,6 +445,16 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             }
         }
 
+        if (ui.RideViewpoints && resources.RideViewpointBuffer is { VertexCount: > 0 } viewpoints
+            && resources.VehiclePathGraphicsResources is { } viewpointPipeline) {
+            Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, viewpointPipeline.Pipeline);
+            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, viewpointPipeline.PipelineLayout,
+                0, 1, in uniformDescriptorSet, 0, null);
+            var viewpointVertexBuffer = viewpoints.VertexBuffer;
+            Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in viewpointVertexBuffer, in offset);
+            Vk.CmdDraw(commandBuffer, viewpoints.VertexCount, 1, 0, 0);
+        }
+
         Vk.CmdEndRenderPass(commandBuffer);
 
         if (ui.ShadowMappingEnabled || !shadowMapInitialized)

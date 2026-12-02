@@ -23,6 +23,7 @@ internal sealed class ViewerUiController
     private bool _showDebugPanel;
     private bool _showDebug;
     private bool _debugTrackPaths;
+    private bool _rideViewpoints;
     private bool _showParkLoadError;
     private string? _uiSpriteError;
     private bool _showUiSpriteError;
@@ -74,6 +75,7 @@ internal sealed class ViewerUiController
     public bool TaaEnabled => _taaEnabled;
     public uint DebugView => (uint)_debugView;
     public bool DebugTrackPaths => _debugTrackPaths;
+    public bool RideViewpoints => _rideViewpoints;
     public float LookAheadDistance => _lookAheadDistance;
     public float Sharpening => _sharpening;
     public float MipBias => _mipBias;
@@ -110,7 +112,6 @@ internal sealed class ViewerUiController
         var settings = graphicsOptionsStore.Load();
 
         _taaEnabled = settings.TaaEnabled;
-        _debugView = settings.DebugView;
         _performanceOverlay = settings.PerformanceOverlay;
         _fieldOfView = settings.FieldOfView;
         _lookAheadDistance = settings.LookAheadDistance;
@@ -135,7 +136,6 @@ internal sealed class ViewerUiController
     private void CancelGraphicsOptionsEdit(Action<float> applyFieldOfView)
     {
         _taaEnabled = _appliedGraphicsOptions.TaaEnabled;
-        _debugView = _appliedGraphicsOptions.DebugView;
         _performanceOverlay = _appliedGraphicsOptions.PerformanceOverlay;
         _fieldOfView = _appliedGraphicsOptions.FieldOfView;
         applyFieldOfView(_fieldOfView);
@@ -173,7 +173,6 @@ internal sealed class ViewerUiController
 
     private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
         TaaEnabled = _taaEnabled,
-        DebugView = _debugView,
         PerformanceOverlay = _performanceOverlay,
         FieldOfView = _fieldOfView,
         LookAheadDistance = _lookAheadDistance,
@@ -430,7 +429,6 @@ internal sealed class ViewerUiController
             var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref _showGraphicsOptions, ImGuiWindowFlags.AlwaysAutoResize);
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref _taaEnabled);
-                ImGui.Combo("Debug View", ref _debugView, DebugViewOptions, DebugViewOptions.Length);
                 ImGui.Checkbox("Performance Overlay", ref _performanceOverlay);
                 if (ImGui.SliderFloat("FOV", ref _fieldOfView, 30.0f, 120.0f, "%.0f°"))
                     applyFieldOfView(_fieldOfView);
@@ -489,11 +487,15 @@ internal sealed class ViewerUiController
         var flags = ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
             | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.HorizontalScrollbar;
         if (ImGui.Begin("Debug Options", ref _showDebugPanel, flags)) {
+            ImGui.TextUnformatted("Debug View");
+            ImGui.SetNextItemWidth(-1.0f);
+            ImGui.Combo("##DebugView", ref _debugView, DebugViewOptions, DebugViewOptions.Length);
             ImGui.Checkbox("Debug overlay", ref _showDebug);
             ImGui.BeginDisabled(!wireframeAvailable);
             ImGui.Checkbox("Wireframe", ref _wireframeEnabled);
             ImGui.EndDisabled();
             ImGui.Checkbox("Debug track paths", ref _debugTrackPaths);
+            ImGui.Checkbox("Ride Viewpoints", ref _rideViewpoints);
         }
         ImGui.End();
         ImGui.PopStyleVar();

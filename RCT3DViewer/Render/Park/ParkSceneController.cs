@@ -31,6 +31,7 @@ internal sealed class ParkSceneController(
     private readonly RideEntranceModelBuilder rideEntranceModelBuilder = new();
     private readonly VehiclePoseResolver vehiclePoseResolver = new();
     private readonly VehicleRenderer vehicleRenderer = new();
+    private readonly RideViewpointRenderer rideViewpoints = new();
 
     private Func<ushort, bool>? usesSmoothMovement;
     private TryGetCenterlinePoseDelegate? tryGetCenterlinePose;
@@ -497,6 +498,11 @@ internal sealed class ParkSceneController(
             if (renderRegionsByCoordinate.TryGetValue(previousRegion, out var region))
                 region.ClearDynamicContents();
         }
+        foreach (var (coordinate, _) in rideViewpoints.Bounds) {
+            if (renderRegionsByCoordinate.TryGetValue(coordinate, out var region))
+                region.ClearDynamicContents();
+        }
+        rideViewpoints.ClearFrame();
 
         var snapshots = IsReady && parkLoadTask is null && pendingParkLoadResult is null
             ? simulation.VehicleSnapshots : null;
@@ -529,6 +535,12 @@ internal sealed class ParkSceneController(
             region.IncludeDynamicBounds(bounds);
         }
 
+        if (ui.RideViewpoints) {
+            rideViewpoints.Prepare(vehiclePoses.Values, loadedMapWidth, loadedMapHeight);
+            foreach (var (coordinate, bounds) in rideViewpoints.Bounds)
+                GetOrCreateRenderRegion(coordinate).IncludeDynamicBounds(bounds);
+        }
+
         if (renderRegionsByCoordinate.Count != previousRegionCount)
             RenderRegions = renderRegionsByCoordinate.Values.ToArray();
     }
@@ -549,6 +561,9 @@ internal sealed class ParkSceneController(
 
     public void UpdateVehicleInstances(uint currentFrame)
     {
+        resources.RideViewpointBuffer!.Upload(
+            ui.RideViewpoints ? rideViewpoints.GetVisibleVertices(renderRegionsByCoordinate) : ReadOnlySpan<TrackVertex>.Empty,
+            currentFrame);
         vehicleRenderer.BeginMotionFrame(ui.TaaEnabled);
         foreach (var (model, meshes) in resources.VehicleGraphicsResources) {
             model.BuildInstances(renderRegionsByCoordinate, vehiclePalette);
@@ -572,6 +587,11 @@ internal sealed class ParkSceneController(
                 region.ClearDynamicContents();
         }
 
+        foreach (var (coordinate, _) in rideViewpoints.Bounds) {
+            if (renderRegionsByCoordinate.TryGetValue(coordinate, out var region))
+                region.ClearDynamicContents();
+        }
+        rideViewpoints.Clear();
         vehiclePoseResolver.Clear();
         vehiclePoses.Clear();
         vehicleRenderer.ClearInstances();

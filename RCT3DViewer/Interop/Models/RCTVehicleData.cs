@@ -34,4 +34,5 @@ public struct RCTVehicleData
     public ushort RotationFrameMask;
     public byte SpinPosition;
     public byte HasIndependentSpin;
+    public byte IsReversed;
 }

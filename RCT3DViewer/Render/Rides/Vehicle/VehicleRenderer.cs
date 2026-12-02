@@ -50,7 +50,8 @@ internal sealed class VehicleRenderer
     private bool TryGetPreviousTransform(VehiclePose pose, out Matrix4x4 transform)
     {
         if (previousTransforms.TryGetValue(pose.EntityId, out var previous)
-            && previous.RideId == pose.RideId && previous.Definition == pose.Definition) {
+            && previous.RideId == pose.RideId && previous.Definition == pose.Definition
+            && previous.IsReversed == pose.IsReversed) {
             transform = previous.Transform;
             return true;
         }
@@ -60,7 +61,7 @@ internal sealed class VehicleRenderer
     }
 
     private void StageSubmittedTransform(VehiclePose pose, Matrix4x4 transform) =>
-        submittedTransforms[pose.EntityId] = new VehicleTransformHistory(pose.RideId, pose.Definition, transform);
+        submittedTransforms[pose.EntityId] = new VehicleTransformHistory(pose.RideId, pose.Definition, pose.IsReversed, transform);
 
     public void PrepareRegions(Dictionary<ushort, VehiclePose> poses, int mapWidth, int mapHeight)
     {
@@ -113,7 +114,7 @@ internal sealed class VehicleRenderer
     }
 
     private readonly record struct VehicleTransformHistory(
-        ushort RideId, RideVehicleCarDefinition Definition, Matrix4x4 Transform);
+        ushort RideId, RideVehicleCarDefinition Definition, bool IsReversed, Matrix4x4 Transform);
 
     public sealed class ModelBatch(VehicleModel model, VehicleRenderer owner)
     {
