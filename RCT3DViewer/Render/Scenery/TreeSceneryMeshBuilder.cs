@@ -38,7 +38,10 @@ internal sealed class TreeSceneryMeshBuilder(TreeSceneryAssetLibrary assets)
                 localTransform = Matrix4x4.CreateScale(definition.Scale)
                     * Matrix4x4.CreateTranslation(definition.Offset);
             }
-            else if (!assets.Vegetation.TryBuild(tree.ObjectIdHash, out meshes)) {
+            else if (assets.Vegetation.TryBuild(tree.ObjectIdHash, out meshes)) {
+                localTransform = Matrix4x4.CreateRotationY(MathF.PI / 4.0f);
+            }
+            else {
                 continue;
             }
 
