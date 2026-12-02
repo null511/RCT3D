@@ -38,11 +38,16 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
     float depth = defer_depth.Load(pos);
     float3 color;
 
-    float3 viewPosition = reconstructViewPosition(globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
+    bool hasGeometry = depth < 1.0;
+    float2 samplePosition = float2(globalPos) + 0.5;
+    // G-buffer depth was rasterized with jitter, but projectionInverse is unjittered.
+    if (hasGeometry) samplePosition -= sceneUniforms.taa_jitter;
+    float2 uv = samplePosition / float2(sceneUniforms.renderDimensions);
+    float3 viewPosition = mul_project(float3(uv * 2.0 - 1.0, depth), cameraUniforms.projectionInverse);
     float3 worldPosition = mul(float4(viewPosition, 1.0), cameraUniforms.viewInverse).xyz;
     float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
 
-    if (depth < 1.0) {
+    if (hasGeometry) {
         float4 albedoMap = defer_albedo.Load(pos);
         float4 normalsMap = defer_normals.Load(pos);
         float4 specularMap = defer_specular.Load(pos);
