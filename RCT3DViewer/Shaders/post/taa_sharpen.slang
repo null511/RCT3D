@@ -3,10 +3,8 @@ import lib.uniforms;
 
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 
-[[vk::binding(0, 1)]] Texture2D<float4> taaResolved;
-[[vk::binding(1, 1)]] SamplerState linearSampler;
-[[vk::binding(2, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
-[[vk::binding(3, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> taaHistory;
+[[vk::binding(0, 1)]] Texture2D<float4> primaryInput;
+[[vk::binding(2, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
 
 static const uint sharedBufferRes = 18;
 static const uint sharedBufferSize = sharedBufferRes * sharedBufferRes;
@@ -37,7 +35,7 @@ void main(ComputeInput input) {
                 int3 pos = int3(uv_base + uv_i, 0);
                 pos.xy = clamp(pos.xy, int2(0), int2(sceneUniforms.renderDimensions) - 1);
 
-                float3 color = taaResolved.Load(pos).rgb;
+                float3 color = primaryInput.Load(pos).rgb;
                 sharedBuffer[i_shared] = saturate(color);
             }
         }
@@ -61,17 +59,13 @@ void main(ComputeInput input) {
         float3 area_min = minOf(minOf(d, e, f), b, h);
         float3 area_max = maxOf(maxOf(d, e, f), b, h);
 
-        float3 amp = min(area_min, 1.0 - area_max) * rcp(area_max);
+        float3 amp = min(area_min, 1.0 - area_max) * rcp(max(area_max, 1e-6));
         float3 w = sqrt(saturate(amp)) * peak;
 
         float3 weight_inv = rcp(1.0 + 4.0 * w);
         float3 color = ((b + d + f + h) * w + e) * weight_inv;
 
-        color = e;
-        float mixRate = taaResolved[input.globalPos].a;
-
-        sceneOutput.Store(input.globalPos, float4(color, 1.0));
-        taaHistory.Store(input.globalPos, float4(e, mixRate));
+        primaryOutput.Store(input.globalPos, float4(color, 1.0));
     }
 }
 

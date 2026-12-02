@@ -1,14 +1,15 @@
 import lib.uniforms;
 
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
-[[vk::binding(0, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+[[vk::binding(0, 1)]] Texture2D<float4> primaryInput;
+[[vk::binding(2, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
 
 [shader("compute")]
 [numthreads(16, 16)]
 void main(uint2 globalPos: SV_DispatchThreadID) {
     if (any(globalPos >= sceneUniforms.renderDimensions)) return;
 
-    float3 color = sceneOutput[globalPos].rgb;
+    float3 color = primaryInput[globalPos].rgb;
 
     // safety clamp
     color = max(color, 0.0);
@@ -22,7 +23,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
     color = aces_fit_tonemap(color);
 
-    sceneOutput[globalPos] = float4(color, 1.0);
+    primaryOutput[globalPos] = float4(color, 1.0);
 }
 
 float3 aces_fit_tonemap(const in float3 x) {

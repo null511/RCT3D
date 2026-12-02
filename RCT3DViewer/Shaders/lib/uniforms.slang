@@ -12,6 +12,7 @@ struct CameraUniforms {
 struct TemporalUniforms {
 	float4x4 currentViewToPreviousClip;
 	float4x4 previousViewProjection;
+	uint taaHistoryValid;
 };
 
 struct SceneUniforms {

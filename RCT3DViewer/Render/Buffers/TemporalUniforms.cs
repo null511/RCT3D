@@ -8,4 +8,5 @@ public struct TemporalUniforms
 {
     public Matrix4x4 CurrentViewToPreviousClip;
     public Matrix4x4 PreviousViewProjection;
+    public uint TaaHistoryValid;
 }

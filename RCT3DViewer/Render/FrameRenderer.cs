@@ -26,11 +26,13 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private Matrix4x4 projectionLast = Matrix4x4.Identity;
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
-    private bool sceneOutputInitialized;
+    private readonly bool[] primaryInitialized = new bool[2];
+    private readonly bool[] taaHistoryInitialized = new bool[2];
+    private int primaryReadIndex;
+    private int taaHistoryReadIndex = 1;
+    private int? recordedTaaHistoryWriteIndex;
     private bool shadowMapInitialized;
     private bool skyViewInitialized;
-    private bool taaHistoryInitialized;
-    private bool taaResolveInitialized;
     private ulong taaFrameIndex;
     private Vector3 cameraPositionCurrent;
     private Matrix4x4 viewRotationCurrent = Matrix4x4.Identity;
@@ -59,6 +61,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         Action<uint> updateVehicleInstances)
     {
         SectionMetrics = (0, 0);
+        recordedTaaHistoryWriteIndex = null;
 
         if (taaEnabledLastFrame != ui.TaaEnabled) {
             taaHistoryValid = false;
@@ -158,6 +161,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         TemporalUniforms temporalUniforms = new() {
             CurrentViewToPreviousClip = currentViewToPreviousClip,
             PreviousViewProjection = frameCounter == 0 ? viewProjection : viewProjectionLast,
+            TaaHistoryValid = taaHistoryValid ? 1u : 0u,
         };
 
         SceneUniforms sceneUniforms = new() {
@@ -346,8 +350,10 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         var modelDescriptorsBound = false;
         foreach (var region in parkRegions) {
             if (!region.CameraVisible || !region.RidesInRange) continue;
+
             foreach (var vehicleBatch in region.Vehicles)
                 vehicleBatch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, vehicleBatch.Batch, ref modelDescriptorsBound);
+            
             foreach (var batch in region.RideEntranceModels)
                 batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
         }
@@ -506,45 +512,25 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         Vk.CmdEndRenderPass(commandBuffer);
 
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage,
-            sceneOutputInitialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined,
-            ImageLayout.General,
-            sceneOutputInitialized ? PipelineStageFlags.FragmentShaderBit : PipelineStageFlags.TopOfPipeBit,
-            sceneOutputInitialized ? AccessFlags.ShaderReadBit : AccessFlags.None,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
-
+        primaryReadIndex = 0;
+        var compositeOutput = deferredTargets.Primary(primaryReadIndex).Image;
+        BeginPostWrite(commandBuffer, compositeOutput, primaryInitialized[primaryReadIndex], PrimaryReaderStages);
         deferredPassResources.Composite.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
-        sceneOutputInitialized = true;
-
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage,
-            ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
+        EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
+        primaryInitialized[primaryReadIndex] = true;
 
         if (ui.TaaEnabled)
             RecordTaa(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources);
 
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage,
-            ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General,
-            PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.ComputeShaderBit,
-            AccessFlags.ColorAttachmentWriteBit | AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit);
+        RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
+            deferredPassResources.Tonemap, primaryReadIndex);
 
-        deferredPassResources.Tonemap.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
-
-        if (ui.DebugView != 0) {
-            RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage,
-                ImageLayout.General, ImageLayout.General,
-                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit);
-
-            deferredPassResources.Debug.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
-        }
-
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage,
-            ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.FragmentShaderBit, AccessFlags.ShaderReadBit);
+        if (ui.DebugView != 0)
+            RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
+                deferredPassResources.Debug, primaryReadIndex);
+        else if (ui.TaaEnabled)
+            RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
+                deferredPassResources.TaaSharpen, primaryReadIndex);
 
         cameraPositionCurrent = cameraPosition;
         viewRotationCurrent = viewRotation;
@@ -555,7 +541,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     public void DrawPresentation(CommandBuffer commandBuffer, uint currentFrame)
     {
         var uniformDescriptorSet = resources.UniformBufferResources!.GetDescriptorSet(currentFrame);
-        resources.DeferredPassResources!.Final.Draw(commandBuffer, 0, uniformDescriptorSet);
+        resources.DeferredPassResources!.Final.Draw(commandBuffer, primaryReadIndex, uniformDescriptorSet);
     }
 
     public void FrameSubmitted()
@@ -566,18 +552,20 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         viewProjectionLast = viewProjectionCurrent;
         frameCounter = frameCounter == uint.MaxValue ? 1u : frameCounter + 1u;
         taaFrameIndex++;
-        taaHistoryValid = ui.TaaEnabled;
+        taaHistoryValid = recordedTaaHistoryWriteIndex.HasValue;
+        if (recordedTaaHistoryWriteIndex is int historyWrite)
+            taaHistoryReadIndex = historyWrite;
     }
 
     public void ResetForSwapchain(bool extentChanged)
     {
         frameCounter = 0;
+        taaHistoryValid = false;
         if (!extentChanged) return;
 
-        taaHistoryValid = false;
-        sceneOutputInitialized = false;
-        taaHistoryInitialized = false;
-        taaResolveInitialized = false;
+        Array.Clear(primaryInitialized);
+        Array.Clear(taaHistoryInitialized);
+        taaHistoryReadIndex = 1;
     }
 
     public void InvalidateHistory()
@@ -593,45 +581,44 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private void RecordTaa(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions,
         DeferredRenderTargets deferredTargets, DeferredPassResources deferredPassResources)
     {
-        var taaDescriptorIndex = taaHistoryValid ? 0 : 1;
-        var resolveOldLayout = taaResolveInitialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined;
+        var historyWrite = taaHistoryReadIndex ^ 1;
+        var historyOutput = deferredTargets.TaaHistory(historyWrite).Image;
+        BeginPostWrite(commandBuffer, historyOutput, taaHistoryInitialized[historyWrite], PipelineStageFlags.ComputeShaderBit);
 
-        RecordImageBarrier(commandBuffer, deferredTargets.TaaResolveImage, resolveOldLayout, ImageLayout.General,
-            taaResolveInitialized ? PipelineStageFlags.ComputeShaderBit : PipelineStageFlags.TopOfPipeBit,
-            taaResolveInitialized ? AccessFlags.ShaderReadBit : AccessFlags.None,
+        var set = DeferredPassResources.TaaResolveSetIndex(primaryReadIndex, historyWrite, taaHistoryValid);
+        RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources.TaaResolve, set);
+
+        EndPostWrite(commandBuffer, historyOutput, PipelineStageFlags.ComputeShaderBit);
+        taaHistoryInitialized[historyWrite] = true;
+        recordedTaaHistoryWriteIndex = historyWrite;
+    }
+
+    private const PipelineStageFlags PrimaryReaderStages = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit;
+
+    private void RecordPostPass(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions,
+        DeferredRenderTargets targets, ComputePassResources pass, int descriptorSetIndex)
+    {
+        var writeIndex = primaryReadIndex ^ 1;
+        var output = targets.Primary(writeIndex).Image;
+        BeginPostWrite(commandBuffer, output, primaryInitialized[writeIndex], PrimaryReaderStages);
+        pass.Dispatch(commandBuffer, descriptorSetIndex, uniformDescriptorSet, renderDimensions);
+        EndPostWrite(commandBuffer, output, PrimaryReaderStages);
+        primaryInitialized[writeIndex] = true;
+        primaryReadIndex = writeIndex;
+    }
+
+    private void BeginPostWrite(CommandBuffer commandBuffer, Image image, bool initialized, PipelineStageFlags readers)
+    {
+        RecordImageBarrier(commandBuffer, image, initialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined,
+            ImageLayout.General, initialized ? readers : PipelineStageFlags.TopOfPipeBit,
+            initialized ? AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit : AccessFlags.None,
             PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
+    }
 
-        deferredPassResources.TaaResolve.Dispatch(commandBuffer, taaDescriptorIndex, uniformDescriptorSet, renderDimensions);
-
-        RecordImageBarrier(commandBuffer, deferredTargets.TaaResolveImage, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
-
-        taaResolveInitialized = true;
-
-        var historyOldLayout = taaHistoryInitialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined;
-
-        RecordImageBarrier(commandBuffer, deferredTargets.TaaHistoryImage, historyOldLayout, ImageLayout.General,
-            taaHistoryInitialized ? PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit : PipelineStageFlags.TopOfPipeBit,
-            taaHistoryInitialized ? AccessFlags.ShaderReadBit : AccessFlags.None,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
-
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General,
-            PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.ComputeShaderBit,
-            AccessFlags.ColorAttachmentWriteBit | AccessFlags.ShaderReadBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
-
-        deferredPassResources.TaaSharpen.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
-
-        RecordImageBarrier(commandBuffer, deferredTargets.SceneOutputImage, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
-
-        RecordImageBarrier(commandBuffer, deferredTargets.TaaHistoryImage, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit, AccessFlags.ShaderReadBit);
-
-        taaHistoryInitialized = true;
+    private void EndPostWrite(CommandBuffer commandBuffer, Image image, PipelineStageFlags readers)
+    {
+        RecordImageBarrier(commandBuffer, image, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
+            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit, readers, AccessFlags.ShaderReadBit);
     }
 
     private static Vector2 GetR2Jitter(ulong sampleIndex)

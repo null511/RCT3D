@@ -11,6 +11,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private DeviceMemory _depthMemory;
     private ImageView _depthView;
     private bool _disposed;
+    private readonly (Image Image, ImageView View)[] _primary = new (Image, ImageView)[2];
+    private readonly (Image Image, ImageView View)[] _taaHistory = new (Image, ImageView)[2];
 
     public Extent2D Extent { get; private set; }
     public Format DepthFormat { get; }
@@ -19,13 +21,9 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public ImageView SpecularView { get; private set; }
     public ImageView VehicleMotionView { get; private set; }
     public ImageView DepthView => _depthView;
-    public Image SceneOutputImage { get; private set; }
-    public ImageView SceneOutputView { get; private set; }
     public ImageView WaterStagingView { get; private set; }
-    public Image TaaHistoryImage { get; private set; }
-    public ImageView TaaHistoryView { get; private set; }
-    public Image TaaResolveImage { get; private set; }
-    public ImageView TaaResolveView { get; private set; }
+    public (Image Image, ImageView View) Primary(int index) => _primary[index];
+    public (Image Image, ImageView View) TaaHistory(int index) => _taaHistory[index];
     public RenderPass GBufferRenderPass { get; private set; }
     public RenderPass WaterRenderPass { get; private set; }
     public Framebuffer GBufferFramebuffer { get; private set; }
@@ -115,20 +113,15 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         var vehicleMotion = CreateColorImage(Format.R16G16B16A16Sfloat);
         VehicleMotionView = vehicleMotion.View;
 
-        var scene = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
-        SceneOutputImage = scene.Image;
-        SceneOutputView = scene.View;
+        for (var i = 0; i < _primary.Length; i++) {
+            var primary = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
+            _primary[i] = (primary.Image, primary.View);
+            var history = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
+            _taaHistory[i] = (history.Image, history.View);
+        }
 
         var waterStaging = CreateColorImage(Format.R16G16B16A16Sfloat);
         WaterStagingView = waterStaging.View;
-
-        var history = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
-        TaaHistoryImage = history.Image;
-        TaaHistoryView = history.View;
-
-        var resolved = CreateColorImage(Format.R16G16B16A16Sfloat, storage: true);
-        TaaResolveImage = resolved.Image;
-        TaaResolveView = resolved.View;
 
         var imageInfo = new ImageCreateInfo {
             SType = StructureType.ImageCreateInfo,
@@ -486,12 +479,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         NormalsView = default;
         SpecularView = default;
         VehicleMotionView = default;
-        SceneOutputView = default;
-        SceneOutputImage = default;
         WaterStagingView = default;
-        TaaHistoryImage = default;
-        TaaHistoryView = default;
-        TaaResolveImage = default;
-        TaaResolveView = default;
+        Array.Clear(_primary);
+        Array.Clear(_taaHistory);
     }
 }

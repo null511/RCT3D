@@ -28,9 +28,9 @@ internal sealed class ViewerUiController
     private string? _uiSpriteError;
     private bool _showUiSpriteError;
     private bool _useGameTime;
-    private float _timeOfDayHours = 9.0f;
-    private float _azimuthDegrees = 25.0f;
-    private float _zenithDegrees = 18.0f;
+    private float _timeOfDayHours = 8.4f;
+    private float _azimuthDegrees = 60.0f;
+    private float _zenithDegrees = 14.0f;
     private float? _gameTimeOfDayHours;
     private float _displayedFps;
     private double _displayedFrameTimeMilliseconds;

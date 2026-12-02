@@ -7,14 +7,15 @@ import lib.octohedral;
 [[vk::binding(0, 1)]] Texture2D<float4> defer_albedo;
 [[vk::binding(1, 1)]] Texture2D<float4> defer_normals;
 [[vk::binding(2, 1)]] Texture2D<float4> defer_specular;
-[[vk::binding(4, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+[[vk::binding(3, 1)]] Texture2D<float4> primaryInput;
+[[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
 
 [shader("compute")]
 [numthreads(16, 16)]
 void main(uint2 globalPos: SV_DispatchThreadID) {
     if (any(globalPos >= sceneUniforms.renderDimensions)) return;
 
-    float3 color = sceneOutput[globalPos].rgb;
+    float3 color = primaryInput[globalPos].rgb;
     float4 specularMap = defer_specular[globalPos];
 
     switch (sceneUniforms.debugView) {
@@ -43,5 +44,5 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             break;
     }
 
-    sceneOutput[globalPos] = float4(color, 1.0);
+    primaryOutput[globalPos] = float4(color, 1.0);
 }

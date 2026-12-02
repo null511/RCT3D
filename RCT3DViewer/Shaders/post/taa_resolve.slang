@@ -1,5 +1,6 @@
 import lib.common;
 import lib.uniforms;
+import lib.colors;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(1, 0)]] ConstantBuffer<TemporalUniforms> temporalUniforms;
@@ -12,12 +13,13 @@ struct ComputeInput {
     uint2 globalPos : SV_DispatchThreadID;
 };
 
-[[vk::binding(0, 1)]] Texture2D<float4> sceneOutput;
+[[vk::binding(0, 1)]] Texture2D<float4> primaryInput;
 [[vk::binding(1, 1)]] Texture2D<float4> taaHistory;
 [[vk::binding(2, 1)]] Texture2D<float> defer_depth;
 [[vk::binding(3, 1)]] Texture2D<float4> vehicleMotion;
 [[vk::binding(4, 1)]] SamplerState linearSampler;
-[[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> resolvedOutput;
+[[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
+[[vk::binding(6, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> nextHistory;
 
 //extern static const float TAA_RejectionStrength = 0.1;
 extern static const int TAA_MaxAccumFrames = 16;
@@ -31,7 +33,7 @@ groupshared float3 sharedBuffer[sharedBufferSize];
 void main(ComputeInput input) {
     uint i_base = input.groupIndex * 2u;
 
-    if (i_base < sharedBufferSize) {
+    if (temporalUniforms.taaHistoryValid != 0 && i_base < sharedBufferSize) {
         uint2 uv_base = input.groupPos * 16u - 1u;
 
         [ForceUnroll]
@@ -43,7 +45,10 @@ void main(ComputeInput input) {
                 int3 pos = int3(uv_base + uv_i, 0);
                 pos.xy = clamp(pos.xy, int2(0), int2(sceneUniforms.renderDimensions) - 1);
 
-                sharedBuffer[i_shared] = sceneOutput.Load(pos).rgb;
+                float3 color = primaryInput.Load(pos).rgb;
+                color /= 1.0 + luminance(color);
+                color = RGBToYCoCg(color);
+                sharedBuffer[i_shared] = color;
             }
         }
     }
@@ -51,12 +56,15 @@ void main(ComputeInput input) {
     GroupMemoryBarrierWithGroupSync();
 
     if (all(input.globalPos < sceneUniforms.renderDimensions)) {
+        if (temporalUniforms.taaHistoryValid == 0) {
+            storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+            return;
+        }
+
         float depth = defer_depth.Load(int3(input.globalPos, 0));
 
-        float3 viewPosition = reconstructViewPosition(
-            input.globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
-        float4 clipPosLast = mul(float4(viewPosition, 1.0), temporalUniforms.currentViewToPreviousClip);
-        clipPosLast.xyz /= clipPosLast.w;
+        float3 viewPosition = reconstructViewPosition(input.globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
+        float3 clipPosLast = mul_project(viewPosition, temporalUniforms.currentViewToPreviousClip);
 
         float2 uv_prev = clipPosLast.xy;
         uv_prev = uv_prev * 0.5 + 0.5;
@@ -69,46 +77,57 @@ void main(ComputeInput input) {
             uv_prev = currentUv + motion.xy;
         }
 
+        if ((isVehiclePixel && !hasVehicleHistory) || !(all(uv_prev >= 0.0) && all(uv_prev <= 1.0))) {
+            storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+            return;
+        }
+
         float4 lastColor = taaHistory.SampleLevel(linearSampler, uv_prev, 0);
 
-        float mixRate = clamp(lastColor.a, 0.0, TAA_MaxAccumFrames);
-        if (isVehiclePixel && !hasVehicleHistory) mixRate = 0.0;
-        if (!all(saturate(uv_prev) == uv_prev)) mixRate = 0.0;
+        lastColor.rgb /= 1.0 + luminance(lastColor.rgb);
+        lastColor.rgb = RGBToYCoCg(lastColor.rgb);
 
-        if (sceneUniforms.frameCounter == 0) {
-            mixRate = 0.0;
-        }
+        float mixRate = clamp(lastColor.a, 0.0, TAA_MaxAccumFrames);
+        if (sceneUniforms.frameCounter == 0) mixRate = 0.0;
 
         int2 luv = input.localPos + 1;
         float3 in0 = sharedBuffer[getSharedIndex(luv)];
 
-        float3 color_min = in0;
-        float3 color_max = in0;
+        float3 color_m1 = in0;
+        float3 color_m2 = pow2(in0);
 
         for (int i = 0; i < 8; i++) {
             float3 in1 = sharedBuffer[getSharedIndex(luv + sample_offsets[i])];
 
-            color_min = min(color_min, in1);
-            color_max = max(color_max, in1);
+            color_m1 += in1;
+            color_m2 += pow2(in1);
         }
 
-        float3 colorFinal = lerp(lastColor.rgb, in0, 1.0 / (1.0 + mixRate));
+        color_m1 /= 9.0;
+        color_m2 /= 9.0;
 
-        float3 clamped = clamp(colorFinal, color_min, color_max);
-        if (!all(clamped == colorFinal)) {
-            colorFinal = clamped;
-            // mixRate *= 0.5;
-            mixRate = 0.0;
-        }
+        // higher values result in more tempral smoothing, but also more ghosting artifacts
+        const float scale = 1.2;
 
-        if (sceneUniforms.frameCounter == 0) {
-            colorFinal = in0;
-        }
+        float3 sigma = sqrt(max(color_m2 - pow2(color_m1), 0.0));
+        float3 color_min = color_m1 - scale * sigma;
+        float3 color_max = color_m1 + scale * sigma;
+
+        float3 clamped = clamp(lastColor.rgb, color_min, color_max);
+        float3 colorFinal = lerp(clamped, in0, 1.0 / (1.0 + mixRate));
+
+        colorFinal = YCoCgToRGB(colorFinal);
+        colorFinal /= max(1.0 - luminance(colorFinal), 1e-6);
 
         colorFinal = clamp(colorFinal, 0.0, 65504.0);
 
-        resolvedOutput.Store(input.globalPos, float4(colorFinal, mixRate+1.0));
+        storeResolved(input.globalPos, colorFinal, mixRate + 1.0);
     }
+}
+
+void storeResolved(uint2 pos, float3 color, float accumulation) {
+    primaryOutput.Store(pos, float4(color, 1.0));
+    nextHistory.Store(pos, float4(color, accumulation));
 }
 
 uint2 getSharedUV(const in uint z) {
@@ -120,6 +139,21 @@ uint2 getSharedUV(const in uint z) {
 
 int getSharedIndex(const in int2 uv) {
     return uv.y * sharedBufferRes + uv.x;
+}
+
+float3 RGBToYCoCg(float3 rgb) {
+    float Y = 0.25 * rgb.r + 0.5 * rgb.g + 0.25 * rgb.b;
+    float Co = 0.5 * rgb.r - 0.5 * rgb.b;
+    float Cg = -0.25 * rgb.r + 0.5 * rgb.g - 0.25 * rgb.b;
+    return float3(Y, Co, Cg);
+}
+
+float3 YCoCgToRGB(float3 ycocg) {
+    float tmp = ycocg.x - ycocg.z;
+    float r = tmp + ycocg.y;
+    float g = ycocg.x + ycocg.z;
+    float b = tmp - ycocg.y;
+    return float3(r, g, b);
 }
 
 static const int2 sample_offsets[] = {

@@ -5,6 +5,9 @@ namespace RCT3D.Render.Shaders;
 
 internal sealed class DeferredPassResources : IDisposable
 {
+    public static int TaaResolveSetIndex(int primaryRead, int historyWrite, bool historyValid) =>
+        (primaryRead * 2 + historyWrite) * 2 + (historyValid ? 0 : 1);
+
     public ComputePassResources Composite { get; }
     public ComputePassResources SkyTransmit { get; }
     public ComputePassResources SkyMultiscatter { get; }
@@ -63,7 +66,7 @@ internal sealed class DeferredPassResources : IDisposable
                     },
                 },
                 new[] {
-                    targets.SceneOutputView,
+                    targets.Primary(0).View,
                 },
                 new[] {
                     new[] {
@@ -80,40 +83,42 @@ internal sealed class DeferredPassResources : IDisposable
                 },
                 useComparisonSampler: true);
 
-            taaResolve = new ComputePassResources(context, "post/taa_resolve", uniformBuffers.DescriptorSetLayout,
-                new[] {
-                    new[] { targets.SceneOutputView, targets.TaaHistoryView, targets.DepthView, targets.VehicleMotionView },
-                    new[] { targets.SceneOutputView, targets.SceneOutputView, targets.DepthView, targets.VehicleMotionView }
-                },
-                new[] {
-                    new[] { targets.TaaResolveView },
-                    new[] { targets.TaaResolveView }
-                },
-                new[] {
-                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal },
-                    new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal }
-                });
+            var primaryInputs = new[] { new[] { targets.Primary(0).View }, new[] { targets.Primary(1).View } };
+            var primaryOutputs = new[] { targets.Primary(1).View, targets.Primary(0).View };
+            var resolveInputs = new ImageView[8][];
+            var resolveOutputs = new ImageView[8][];
+            var resolveInputLayouts = new ImageLayout[8][];
+            var resolveLayouts = new[] {
+                ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal
+            };
 
-            taaSharpen = new ComputePassResources(context, "post/taa_sharpen", uniformBuffers.DescriptorSetLayout,
-                new[] {
-                    new[] { targets.TaaResolveView }
-                },
-                new[] {
-                    new[] { targets.SceneOutputView, targets.TaaHistoryView }
-                });
+            for (var primaryRead = 0; primaryRead < 2; primaryRead++) {
+                for (var historyWrite = 0; historyWrite < 2; historyWrite++) {
+                    for (var historyMode = 0; historyMode < 2; historyMode++) {
+                        var historyValid = historyMode == 0;
+                        var set = TaaResolveSetIndex(primaryRead, historyWrite, historyValid);
+                        var primary = targets.Primary(primaryRead).View;
+                        // On reset, bind a readable image without accessing undefined history.
+                        var historyRead = historyValid ? targets.TaaHistory(historyWrite ^ 1).View : primary;
+                        resolveInputs[set] = new[] { primary, historyRead, targets.DepthView, targets.VehicleMotionView };
+                        resolveOutputs[set] = new[] { primaryOutputs[primaryRead], targets.TaaHistory(historyWrite).View };
+                        resolveInputLayouts[set] = resolveLayouts;
+                    }
+                }
+            }
 
-            tonemap = new ComputePassResources(context, "post/tonemap", uniformBuffers.DescriptorSetLayout,
-                new[] { Array.Empty<ImageView>() },
-                new[] { targets.SceneOutputView });
-
+            taaResolve = new ComputePassResources(context, "post/taa_resolve", uniformBuffers.DescriptorSetLayout, resolveInputs, resolveOutputs, resolveInputLayouts);
+            taaSharpen = new ComputePassResources(context, "post/taa_sharpen", uniformBuffers.DescriptorSetLayout, primaryInputs, primaryOutputs);
+            tonemap = new ComputePassResources(context, "post/tonemap", uniformBuffers.DescriptorSetLayout, primaryInputs, primaryOutputs);
+            
             debug = new ComputePassResources(context, "post/debug", uniformBuffers.DescriptorSetLayout,
-                new[] { new[] { targets.AlbedoView, targets.NormalsView, targets.SpecularView } },
-                new[] { targets.SceneOutputView });
-
-            final = new FullscreenPassResources(context, swapchainRenderPass, "post/final", uniformBuffers.DescriptorSetLayout,
                 new[] {
-                    new[] { targets.SceneOutputView }
-                });
+                    new[] { targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.Primary(0).View },
+                    new[] { targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.Primary(1).View }
+                }, primaryOutputs);
+
+            final = new FullscreenPassResources(context, swapchainRenderPass, "post/final", uniformBuffers.DescriptorSetLayout, primaryInputs);
 
             Composite = composite;
             SkyTransmit = skyTransmit;
