@@ -95,7 +95,7 @@ float4 fragmentMain(VertexStageOutput input) : SV_Target
         // apply transmittance to all celestial objects (sun, moon, stars)
         float3 spaceTransmit = getValFromTLUT(sky_transmit, linearSampler, reflectDir, sunDir);
 
-        reflectColor += SunLux * renderSun(reflectDir, sunDir) * spaceTransmit;
+        reflectColor += SunLuminance * renderSun(reflectDir, sunDir) * spaceTransmit;
     }
 
     // final
@@ -105,7 +105,7 @@ float4 fragmentMain(VertexStageOutput input) : SV_Target
     //color.rgb *= shadowVisibility;
     //color.rgb *= 1.0 - fresnel_sky;
 
-    float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
+    //float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
     color.rgb += reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
     color.a = fresnel_sky;
 

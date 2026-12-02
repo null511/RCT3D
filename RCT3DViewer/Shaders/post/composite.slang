@@ -52,7 +52,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 texNormal = octohedral::decode(normalsMap.zw);
 
         float ao = albedoMap.a;
-        float roughness = max(specularMap.r, 0.04);
+        //float roughness = max(specularMap.r, 0.04);
+        float roughness = pow2(specularMap.r);
         float metalness = specularMap.g;
         float sss = specularMap.b;
         float emission = fract(specularMap.a);
@@ -96,6 +97,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 reflectColor = getValFromSkyLUT(sky_view, linearSampler, reflectDir, localSunDir);
         float3 fresnel_sky = FresnelSchlick(nDotV, f0);
         float3 skySpecular = reflectColor * fresnel_sky * smoothness;
+        skySpecular *= lerp(1.0, albedo, metalness);
 
         float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
         float3 specular = directSpecular * nDotL * shadowVisibility * sunLight + skySpecular;
@@ -109,7 +111,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float diffuseNdotL = lerp(nDotL, wrappedNdotL, sss);
 
         // Metal Tinting
-        specular *= lerp(1.0, albedo, metalness);
+        //specular *= lerp(1.0, albedo, metalness);
 
         float3 ambientLight = sampleSkyIrradiance(texSkyIrradiance, linearSampler, texNormal);
 
@@ -143,7 +145,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         color = 0.0;
 
         if (rayIntersectSphere(sky_viewPos, localViewDir, GroundRadius_MM) < 0.0) {
-            color += SunLux * renderSun(localViewDir, localSunDir);
+            color += SunLuminance * renderSun(localViewDir, localSunDir);
             // TODO: moon
 
             // apply transmittance to all celestial objects (sun, moon, stars)

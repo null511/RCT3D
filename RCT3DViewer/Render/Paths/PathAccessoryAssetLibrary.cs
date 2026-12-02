@@ -18,6 +18,20 @@ internal sealed class PathAccessoryAssetLibrary(IReadOnlyDictionary<uint, PathAc
         var pathDirectory = Path.Combine(Path.GetFullPath(assetDirectory), "Path");
         var models = new Dictionary<uint, PathAccessoryModelDefinition>();
 
+        foreach (var file in Directory.EnumerateFiles(pathDirectory)) {
+            var ext = Path.GetExtension(file);
+            if (!string.Equals(ext, ".glb", StringComparison.InvariantCultureIgnoreCase)) continue;
+
+            var objectId = Path.GetFileNameWithoutExtension(file);
+            if (string.IsNullOrWhiteSpace(objectId))
+                throw new InvalidDataException("Path accessory object identifiers must not be empty.");
+
+            var hash = TerrainMaterialLibrary.HashObjectId(objectId);
+            if (!models.TryAdd(hash, new PathAccessoryModelDefinition(file)))
+                throw new InvalidDataException($"Path accessory object identifier hash collision or duplicate: '{objectId}'.");
+        }
+
+        // TODO: remove old directory based lookup
         foreach (var directory in Directory.EnumerateDirectories(pathDirectory)) {
             var objectId = Path.GetFileName(directory);
             if (string.IsNullOrWhiteSpace(objectId))

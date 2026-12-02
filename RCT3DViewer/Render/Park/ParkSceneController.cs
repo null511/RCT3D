@@ -3,6 +3,7 @@ using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Entrances;
+using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
@@ -29,6 +30,7 @@ internal sealed class ParkSceneController(
     private readonly TrackMeshBuilder trackMeshBuilder = new();
     private readonly TunnelLayoutBuilder tunnelLayoutBuilder = new();
     private readonly RideEntranceModelBuilder rideEntranceModelBuilder = new();
+    private readonly StallModelBuilder stallModelBuilder = new();
     private readonly VehiclePoseResolver vehiclePoseResolver = new();
     private readonly VehicleRenderer vehicleRenderer = new();
     private readonly RideViewpointRenderer rideViewpoints = new();
@@ -124,6 +126,7 @@ internal sealed class ParkSceneController(
                 var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, snapshot.PaletteData, tunnelLayout);
 
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
+                var stalls = stallModelBuilder.Build(snapshot.TrackData, snapshot.Width, snapshot.Height);
                 var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(resources.PathMaterials!, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
                 var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Textures"), visiblePathSurfaces);
                 var pathMeshBuilder = new PathMeshBuilder(resources.PathMaterials!, pathSurfaceMaterials);
@@ -141,8 +144,9 @@ internal sealed class ParkSceneController(
                         .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
                         .Select(vehicle => RideVehicleDefinitions.Resolve(vehicle)).Distinct()
                         .Select(VehicleModel.Load).ToArray(),
-                    RideEntrances: rideEntranceExitMeshBuilder.Build(snapshot.TrackData),
-                    RideEntranceModels: rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height));
+                    RideEntrances: rideEntranceExitMeshBuilder.Build(stalls.Placeholders),
+                    RideEntranceModels: rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height)
+                        .Concat(stalls.Models).ToArray());
             });
 
             return new ParkLoadResult(

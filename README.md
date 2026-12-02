@@ -127,6 +127,12 @@ Place each bin, lamp or bench model at `RCT3DViewer\Assets\Models\Path\<object-i
 
 Only matching models are rendered; unmatched accessories are skipped and their identifier hashes are logged. The old lamp and bench manifests and default models are not used as fallbacks. Raw legacy DAT objects can have no modern identifier, so they cannot necessarily match these folders. Unsupported path additions such as fountains are not rendered by this catalog. A directory without `model.glb` or a model that fails to load reports an error.
 
+## Stall models
+
+Place each shop or facility model at `RCT3DViewer\Assets\Models\Stall\<object-id>.glb`, using the exact loaded OpenRCT2 ride object identifier, for example `rct2.ride.tlt1.glb`. Different objects in the same ride category need their own filenames. Models keep their authored scale and origin: Y is up, the origin is at the center of the tile at base height, and the front faces +Z. One tile is three world units wide. The viewer rotates the model with the stall direction.
+
+Single-tile objects without matching models retain their blue placeholders and log their object ID hashes. Multi-tile shops also retain placeholders. Matched models that cannot load report an error. Modern object identifiers are used as loaded; a raw legacy DAT with no modern identifier uses its legacy descriptor instead, which may not match the modern filename. No automatic aliasing is assumed.
+
 ## Vehicle reference sprites
 
 AssetExtractor exports four primary flat-track directions for every car type defined by a ride object's metadata. It reads metadata from a `.parkobj` file or, with `--vehicle-metadata`, from a separate JSON file for a DAT source. Configure `OPENRCT2_BIN` in `AssetExtractor\configuration.py`.

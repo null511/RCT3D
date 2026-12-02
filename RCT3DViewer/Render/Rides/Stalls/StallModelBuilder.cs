@@ -1,0 +1,85 @@
+using RCT3D.Interop.Models;
+using RCT3D.Render.Paths;
+using RCT3D.Render.Rides.Entrances;
+using RCT3D.Render.Terrain;
+using Serilog;
+using System.Numerics;
+
+namespace RCT3D.Render.Rides.Stalls;
+
+internal sealed class StallModelBuilder
+{
+    public StallModelBuildResult Build(ReadOnlySpan<RCTTrackElementData> tracks, int mapWidth, int mapHeight)
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Models", "Stall");
+        var pathsByHash = new Dictionary<uint, string>();
+        if (Directory.Exists(directory)) {
+            foreach (var path in Directory.EnumerateFiles(directory)) {
+                if (!string.Equals(Path.GetExtension(path), ".glb", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var objectId = Path.GetFileNameWithoutExtension(path);
+                if (string.IsNullOrWhiteSpace(objectId))
+                    throw new InvalidDataException("Stall model object identifiers must not be empty.");
+
+                var hash = TerrainMaterialLibrary.HashObjectId(objectId);
+                if (hash == 0 || !pathsByHash.TryAdd(hash, path))
+                    throw new InvalidDataException($"Stall object identifier hash collision or duplicate: '{objectId}'.");
+            }
+        }
+
+        var models = new Dictionary<uint, PathAccessoryMeshBuilder.BatchBuilder[]>();
+        var missingHashes = new HashSet<uint>();
+        var unsupportedHashes = new HashSet<uint>();
+        var placeholders = new List<RCTTrackElementData>();
+        foreach (ref readonly var track in tracks) {
+            if (track.IsShopOrFacility == 0) continue;
+
+            if (track.ObjectIdHash == 0 || !pathsByHash.TryGetValue(track.ObjectIdHash, out var path)) {
+                placeholders.Add(track);
+                if (missingHashes.Add(track.ObjectIdHash))
+                    Log.Warning("Missing stall model for object ID hash {ObjectIdHash:X8}; retaining blue placeholder", track.ObjectIdHash);
+                continue;
+            }
+
+            if (track.SequenceCount != 1 || track.Sequence != 0) {
+                placeholders.Add(track);
+                if (unsupportedHashes.Add(track.ObjectIdHash))
+                    Log.Warning("Stall object ID hash {ObjectIdHash:X8} has a multi-tile track; retaining blue placeholders", track.ObjectIdHash);
+                continue;
+            }
+
+            if ((uint)track.TileX >= (uint)mapWidth || (uint)track.TileY >= (uint)mapHeight)
+                throw new InvalidDataException($"OpenRCT2 returned a stall outside the {mapWidth}x{mapHeight} map.");
+            if (track.Direction > 3)
+                throw new InvalidDataException($"OpenRCT2 returned an invalid stall direction {track.Direction}.");
+
+            if (!models.TryGetValue(track.ObjectIdHash, out var batches)) {
+                var model = new SharpGltfModelLoader().Load(path);
+                batches = model.Meshes.Select(mesh => new PathAccessoryMeshBuilder.BatchBuilder(mesh)).ToArray();
+                models.Add(track.ObjectIdHash, batches);
+            }
+
+            var position = new Vector3(
+                (track.TileX + 0.5f) * WorldUnits.TileSize,
+                track.BaseHeight * WorldUnits.HeightPerBaseUnit,
+                (track.TileY + 0.5f) * WorldUnits.TileSize);
+            // A direction-zero shop faces -X; authored model forward is +Z.
+            var yaw = (track.Direction - 1) * (MathF.PI * 0.5f);
+            var transform = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
+            var region = new RenderRegionCoordinate(
+                track.TileX / RenderRegionLayout.RegionSizeInTiles,
+                track.TileY / RenderRegionLayout.RegionSizeInTiles);
+
+            foreach (var batch in batches)
+                batch.AddInstance(region, transform);
+        }
+
+        var modelBatches = models.Values.SelectMany(batches => batches).Select(batch => new RideEntranceModelBatch(
+            batch.Mesh,
+            batch.Regions.Select(region => new ModelRegionBatch(
+                region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray())).ToArray();
+        return new StallModelBuildResult(modelBatches, placeholders.ToArray());
+    }
+}
+
+internal sealed record StallModelBuildResult(RideEntranceModelBatch[] Models, RCTTrackElementData[] Placeholders);

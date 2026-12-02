@@ -496,6 +496,7 @@ public struct RCTTrackElementData
     public byte TunnelSideMask;
     public byte ConnectionSideMask;
     public byte IsShopOrFacility;
+    public uint ObjectIdHash;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
