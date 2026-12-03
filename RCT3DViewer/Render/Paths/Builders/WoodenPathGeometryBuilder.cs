@@ -1,7 +1,6 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Builders;
@@ -14,6 +13,13 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 
     protected override bool CanBuildAboveObstacles => true;
 
+
+    protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
+    {
+        geometry.Color = path.IsQueue ? QueueRailing_Color : WoodColor;
+
+        BuildRailingEdge(path, direction, start, end, baseHeight, 3, geometry);
+    }
 
     protected override float GetSupportTopHeight(RCTTilePathData path) =>
         path.BaseZ * WorldUnits.HeightPerBaseUnit + ElevatedPlatformTopOffset - ElevatedPlatformThickness
@@ -34,37 +40,37 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 
         geometry.Color = WoodColor;
 
-        var wholeSegments = (int)MathF.Floor((top - bottom) / shortHeight);
+        var wholeSegments = (int)MathF.Ceiling((top - bottom) / shortHeight);
+
+        // start with a short box if mid-tile
         if (wholeSegments >= 1 && bottom / WorldUnits.HeightPerBaseUnit % 4 >= 2) {
-            AddBoxSegment(path, bottom, bottom + shortHeight, false, geometry);
+            var topmost = wholeSegments == 1;
+            AddBoxSegment(path, bottom, bottom + shortHeight, false, topmost, geometry);
             bottom += shortHeight;
             wholeSegments--;
         }
 
+        // fill in with tall boxes
         while (wholeSegments >= 2) {
-            AddBoxSegment(path, bottom, bottom + 2f * shortHeight, true, geometry);
+            var topmost = wholeSegments == 2;
+            AddBoxSegment(path, bottom, bottom + 2f * shortHeight, true, topmost, geometry);
             bottom += 2f * shortHeight;
             wholeSegments -= 2;
         }
 
+        // finish with a short box if needed
         if (wholeSegments >= 1) {
-            AddBoxSegment(path, bottom, bottom + shortHeight, false, geometry);
+            AddBoxSegment(path, bottom, bottom + shortHeight, false, true, geometry);
             bottom += shortHeight;
         }
 
-        if (bottom < top + (path.IsSloped ? shortHeight : 0f) - HeightEpsilon)
-            AddBoxSegment(path, bottom, top + (path.IsSloped ? shortHeight : 0f), false, geometry);
-    }
-
-    protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
-    {
-        geometry.Color = path.IsQueue ? QueueRailing_Color : WoodColor;
-
-        BuildRailingEdge(path, direction, start, end, baseHeight, 3, geometry);
+        // TODO: what is this?
+        //if (bottom < top + (path.IsSloped ? shortHeight : 0f) - HeightEpsilon)
+        //    AddBoxSegment(path, bottom, top + (path.IsSloped ? shortHeight : 0f), false, geometry);
     }
 
     private void AddBoxSegment(
-        RCTTilePathData path, float bottom, float top, bool tall, PathRailingMeshGeometry geometry)
+        RCTTilePathData path, float bottom, float top, bool tall, bool topmost, PathRailingMeshGeometry geometry)
     {
         var west = path.TileX * WorldUnits.TileSize + BeamHalfWidth;
         var east = (path.TileX + 1) * WorldUnits.TileSize - BeamHalfWidth;
@@ -76,20 +82,29 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
             new(east, 0f, north), new(west, 0f, north)
         };
 
+        // adjust the corners to the actual path height
+        // and add vertical beams at each corner
         for (var index = 0; index < corners.Length; index++) {
             ref var corner = ref corners[index];
+
             corner.Y = MathF.Min(top, GetPathHeight(path, corner.X, corner.Z)
                 + ElevatedPlatformTopOffset - ElevatedPlatformThickness);
+
             if (corner.Y > bottom + HeightEpsilon)
                 AddBeam(new Vector3(corner.X, bottom, corner.Z), corner, BeamHalfWidth, 0, geometry);
+
             corner.Y -= BeamHalfWidth;
         }
 
-        for (var index = 0; index < corners.Length; index++) {
-            var start = corners[index];
-            var end = corners[(index + 1) % corners.Length];
-            if (MathF.Min(start.Y, end.Y) - BeamHalfWidth >= bottom)
-                AddBeam(start, end, BeamHalfWidth, 0, geometry);
+        if (!topmost) {
+            // add horizontal beams around the top of the box
+            for (var index = 0; index < corners.Length; index++) {
+                var start = corners[index];
+                var end = corners[(index + 1) % corners.Length];
+
+                if (MathF.Min(start.Y, end.Y) - BeamHalfWidth >= bottom)
+                    AddBeam(start, end, BeamHalfWidth, 0, geometry);
+            }
         }
 
         if (path.SupportOrientation == RCTPathSupportOrientation.NorthWestSouthEast) {
@@ -108,6 +123,7 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 
         var lowerStart = new Vector3(start.X, bottom + BeamHalfWidth, start.Z);
         var lowerEnd = new Vector3(end.X, bottom + BeamHalfWidth, end.Z);
+
         if (tall) {
             AddBeam(lowerStart, end, BeamHalfWidth, 0, geometry);
             AddBeam(start, lowerEnd, BeamHalfWidth, 0, geometry);

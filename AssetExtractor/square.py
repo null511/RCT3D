@@ -50,6 +50,20 @@ def flat_path_to_square(iso_img: Image.Image, x_offset: int, y_offset: int):
     return output
 
 
+def flat_platform_to_square(iso_img: Image.Image, x_offset: int, y_offset: int):
+    source = iso_img.convert("RGBA")
+    output = Image.new("RGBA", (32, 32))
+
+    for u in range(32):
+        for v in range(32):
+            x = v - u + (u + v) % 2 - x_offset
+            y = (u + v) // 2 - y_offset
+            if 0 <= x < source.width and 0 <= y < source.height:
+                output.putpixel((u, v), source.getpixel((x, y)))
+
+    return output
+
+
 def isometric_side_to_square(iso_img: Image.Image, output_path):
     if iso_img.size != (32, 31):
         raise ValueError(f"Expected a 32x31 terrain side sprite, got {iso_img.size}")

@@ -9,6 +9,7 @@ internal static class PathSurfaceMipmaps
     private const int Levels = 6;
     private const int AlphaThresholdByte = 51;
 
+
     public static (byte[] Pixels, BufferImageCopy[] Regions) Build(byte[] source, int layers, bool color)
     {
         ArgumentNullException.ThrowIfNull(source);

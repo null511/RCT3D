@@ -3,6 +3,7 @@ import configuration
 import os
 import sys
 
+from exporters.PathRailings import PathRailings
 from exporters.Paths import Paths
 from exporters.RideStations import RideStations
 from exporters.Terrain import Terrain
@@ -69,6 +70,12 @@ def main():
     )
 
     exports.add_argument(
+        "--export-path-railings",
+        action="store_true",
+        help="Export footpath railing sprites and square platform references.",
+    )
+
+    exports.add_argument(
         "--export-vegetation",
         help="Export vegetation",
     )
@@ -116,6 +123,9 @@ def main():
 
     if args.export_paths:
         return 0 if Paths.export_all() else 1
+
+    if args.export_path_railings:
+        return 0 if PathRailings.export_all() else 1
 
     if args.export_vegetation:
         return 0 if Vegetation.run() else 1

@@ -1,7 +1,5 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Paths.Builders;
 using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -12,10 +10,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     private const float RailHeight = 0.62f;
     private const float RailThickness = 0.045f;
     private const float RailPostHalfWidth = 0.055f;
-    //public const float SupportHalfWidth = 0.075f;
     public const float CornerInset = WorldUnits.TileSize * 4.0f / 32.0f;
-    //public const float SupportBaseHalfWidth = 0.24f;
-    //public const float SupportBaseHeight = 0.18f;
     protected const float ElevatedPlatformTopOffset = 0.002f;
     private const float CornerHeightScale = 1.5f;
     protected const float HeightEpsilon = 0.0001f;
@@ -40,10 +35,6 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     protected virtual float GetSupportTopHeight(RCTTilePathData path) =>
         GetPathHeight(path, (path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
-    //protected virtual TrackRgba8 GetRailingColor(RCTTilePathData path) => TrackRgba8.White;
-
-    //protected virtual TrackRgba8 GetSupportColor(RCTTilePathData path) => GetRailingColor(path);
-
     public bool ShouldDrawSurface(RCTTilePathData path, RCTTileSurfaceData surface) =>
         DrawSurfaceOverPlatform || !ShouldDrawSupports(path, surface);
 
@@ -53,12 +44,12 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             AddSurface(path, surfaceGeometry, surfaceMaterials.GetMaterial(path));
 
         if (ShouldDrawSupports(path, surface))
-            BuildElevatedPlatformSlab(path, geometry, Materials.GetRailingLayer(path.RailingsIdHash));
+            BuildElevatedPlatformSlab(path, geometry, Materials.GetLayer(path.RailingsIdHash));
     }
 
     public void AddPathRailings(RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry)
     {
-        if (!Materials.HasVisibleRailings(path.RailingsIdHash)
+        if (!Materials.IsVisible(path.RailingsIdHash)
             || !(path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0)) return;
 
         //geometry.Color = GetRailingColor(path);
@@ -72,6 +63,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         var bottom = surface.BaseZ * WorldUnits.HeightPerBaseUnit
             + Math.Min(Math.Min(surface.SouthCornerHeight, surface.EastCornerHeight),
                 Math.Min(surface.NorthCornerHeight, surface.WestCornerHeight)) * WorldUnits.TerrainCornerHeightScale;
+
         var top = GetSupportTopHeight(path);
         if (top <= bottom + HeightEpsilon) return;
 
@@ -177,20 +169,27 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         var center = (topSouthWest + topSouthEast + topNorthEast + topNorthWest
             + bottomSouthWest + bottomSouthEast + bottomNorthEast + bottomNorthWest) / 8.0f;
 
-        var topLeft = new Vector2(0.5f / 64f, 0.5f / 128f);
-        var topRight = new Vector2(63.5f / 64f, 0.5f / 128f);
-        var bottomRight = new Vector2(63.5f / 64f, 63.5f / 128f);
-        var bottomLeft = new Vector2(0.5f / 64f, 63.5f / 128f);
-        var sideTopLeft = new Vector2(0.5f / 64f, 64.5f / 128f);
-        var sideTopRight = new Vector2(63.5f / 64f, 64.5f / 128f);
-        var sideBottomRight = new Vector2(63.5f / 64f, 67.5f / 128f);
-        var sideBottomLeft = new Vector2(0.5f / 64f, 67.5f / 128f);
+        var topLeft = new Vector2(0f, 0f);
+        var topRight = new Vector2(1f, 0f);
+        var bottomRight = new Vector2(1f, 0.5f);
+        var bottomLeft = new Vector2(0f, 0.5f);
+
+        var rotateSurface = path.IsSloped
+            ? path.SlopeDirection is DirectionWest or DirectionEast
+            : path.SupportOrientation == RCTPathSupportOrientation.NorthEastSouthWest;
+        if (rotateSurface)
+            (topLeft, topRight, bottomRight, bottomLeft) = (bottomLeft, topLeft, topRight, bottomRight);
+
+        var sideTopLeft = new Vector2(0f, 0.5f);
+        var sideTopRight = new Vector2(1f, 0.5f);
+        var sideBottomRight = new Vector2(1f, 68f / 128f);
+        var sideBottomLeft = new Vector2(0f, 68f / 128f);
 
         geometry.AddPrismFace(topSouthWest, topSouthEast, topNorthEast, topNorthWest, center, material, topLeft, topRight, bottomRight, bottomLeft);
         geometry.AddPrismFace(bottomSouthWest, bottomNorthWest, bottomNorthEast, bottomSouthEast, center, material, topLeft, topRight, bottomRight, bottomLeft);
         geometry.AddPrismFace(topSouthWest, topNorthWest, bottomNorthWest, bottomSouthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
-        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material, sideTopLeft, sideBottomLeft, sideBottomRight, sideTopRight);
-        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material, sideTopLeft, sideBottomLeft, sideBottomRight, sideTopRight);
+        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material, sideTopRight, sideBottomRight, sideBottomLeft, sideTopLeft);
+        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material, sideTopRight, sideBottomRight, sideBottomLeft, sideTopLeft);
         geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
     }
 
@@ -386,31 +385,5 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         }
 
         return southEast * x + southWest * (1.0f - x - z) + northWest * z;
-    }
-}
-
-internal static class PathGeometryBuilderResolver
-{
-    private static readonly uint ConcreteHash = TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.concrete");
-    private static readonly uint ConcreteGreenHash = TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.concrete_green");
-    //private static readonly uint SpaceHash = TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.space");
-    private static readonly uint BambooBlackHash = TerrainMaterialLibrary.HashObjectId(BlackBambooPathGeometryBuilder.ObjectId);
-    private static readonly uint BambooBrownHash = TerrainMaterialLibrary.HashObjectId(BrownBambooPathGeometryBuilder.ObjectId);
-    private static readonly uint LegacyBambooBlackHash = TerrainMaterialLibrary.HashObjectId("rct2.railings.bambooblack");
-    private static readonly uint LegacyBambooBrownHash = TerrainMaterialLibrary.HashObjectId("rct2.railings.bamboobrown");
-
-
-    public static PathTypeGeometryBuilder Resolve(PathMaterialLibrary materials, uint railingsIdHash)
-    {
-        if (railingsIdHash == ConcreteHash || railingsIdHash == ConcreteGreenHash)
-            return new ConcretePathGeometryBuilder(materials);
-
-        if (railingsIdHash == BambooBlackHash || railingsIdHash == LegacyBambooBlackHash)
-            return new BlackBambooPathGeometryBuilder(materials);
-
-        if (railingsIdHash == BambooBrownHash || railingsIdHash == LegacyBambooBrownHash)
-            return new BrownBambooPathGeometryBuilder(materials);
-
-        return new WoodenPathGeometryBuilder(materials);
     }
 }

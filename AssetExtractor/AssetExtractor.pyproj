@@ -25,6 +25,8 @@
   <ItemGroup>
     <Compile Include="configuration.py" />
     <Compile Include="exporter.py" />
+    <Compile Include="exporters\object_utils.py" />
+    <Compile Include="exporters\PathRailings.py" />
     <Compile Include="exporters\Paths.py" />
     <Compile Include="exporters\Terrain.py" />
     <Compile Include="exporters\UiSprites.py" />

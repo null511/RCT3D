@@ -7,6 +7,7 @@ import zipfile
 
 from PIL import Image
 from exporter import Exporter
+from exporters.object_utils import read_object_metadata, sprite_record
 
 
 class RideStations:
@@ -20,6 +21,7 @@ class RideStations:
         except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
             print(f" [!] Plain station sprite export failed: {error}", file=sys.stderr)
             return False
+
         return True
 
     @staticmethod
@@ -28,16 +30,15 @@ class RideStations:
             os.path.dirname(configuration.OPENRCT2_BIN), "data", "object", "rct2", "station",
             f"{RideStations.OBJECT_ID}.parkobj",
         )
+
         for path in (configuration.OPENRCT2_BIN, object_path):
             if not os.path.isfile(path):
                 raise FileNotFoundError(f"Required file not found: {path}")
 
-        with zipfile.ZipFile(object_path) as archive:
-            with archive.open("object.json") as source:
-                metadata = json.load(source)
+        metadata = read_object_metadata(object_path)
+
         if (
-            not isinstance(metadata, dict)
-            or metadata.get("id") != RideStations.OBJECT_ID
+            metadata.get("id") != RideStations.OBJECT_ID
             or metadata.get("objectType") != "station"
             or metadata.get("images") != RideStations.IMAGE_REFERENCES
         ):
@@ -45,15 +46,18 @@ class RideStations:
 
         output_dir = os.path.join(configuration.OUTPUT_DIR, "station", "plain")
         os.makedirs(output_dir, exist_ok=True)
+
         with tempfile.TemporaryDirectory(prefix=".plain-station-", dir=output_dir) as staging:
             raw_dir = os.path.join(staging, "raw")
             os.makedirs(raw_dir)
             print(f"Extracting {RideStations.OBJECT_ID} from {object_path}...")
+
             if not Exporter.export_object(object_path, raw_dir):
                 raise ValueError(f"OpenRCT2 could not export {object_path}")
 
             with open(os.path.join(raw_dir, "sprite_offsets.json"), "r", encoding="utf-8") as source:
                 offsets = json.load(source)
+
             if not isinstance(offsets, dict) or len(offsets) != 17:
                 raise ValueError("Unexpected plain station sprite count")
 
@@ -62,17 +66,8 @@ class RideStations:
                 for direction in range(4):
                     layers = []
                     for index in (first_index + direction, first_index + 4 + direction):
-                        sprite = offsets.get(str(index))
-                        if not isinstance(sprite, dict):
-                            raise ValueError(f"Missing sprite {index} in exported station object")
-                        filename = sprite.get("file")
-                        if (
-                            not isinstance(filename, str) or not filename
-                            or os.path.basename(filename) != filename
-                            or type(sprite.get("x")) is not int or type(sprite.get("y")) is not int
-                        ):
-                            raise ValueError(f"Invalid exported station sprite {index}")
-                        with Image.open(os.path.join(raw_dir, filename)) as source:
+                        sprite = sprite_record(offsets, index, "exported station object")
+                        with Image.open(os.path.join(raw_dir, sprite["file"])) as source:
                             image = source.convert("RGBA")
                         layers.append((index, sprite, image))
 
@@ -99,8 +94,10 @@ class RideStations:
                     })
 
             sidecar = "sprite_offsets.json"
+
             with open(os.path.join(staging, sidecar), "w", encoding="utf-8") as destination:
                 json.dump({"object_id": RideStations.OBJECT_ID, "sprites": sprites}, destination, indent=2)
+
             for filename in [sprite["file"] for sprite in sprites] + [sidecar]:
                 os.replace(os.path.join(staging, filename), os.path.join(output_dir, filename))
 

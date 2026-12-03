@@ -5,7 +5,7 @@ namespace RCT3D.Camera;
 internal sealed class OrbitalCameraController(CameraManager camera, CameraOrientation orientation)
 {
     private const float Pitch = -26.57f;
-    private const float MinimumDistance = 1.0f;
+    private const float MinimumDistance = 4.0f;
     private const float MaximumDistance = 400.0f;
     private const float PanScale = 0.0025f;
     private const float ScrollFactor = 1.1f;

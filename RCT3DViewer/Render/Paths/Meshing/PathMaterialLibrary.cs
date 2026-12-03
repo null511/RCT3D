@@ -5,7 +5,7 @@ namespace RCT3D.Render.Paths.Meshing;
 
 public sealed class PathMaterialLibrary : IMaterialLibrary
 {
-    private readonly IReadOnlyDictionary<uint, uint> _railingLayers;
+    private readonly IReadOnlyDictionary<uint, uint> _layers;
 
     public int Width { get; }
     public int Height { get; }
@@ -17,7 +17,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
     public int LayerCount => ColorPixels.Length / (Width * Height * 4);
 
 
-    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> railingLayers, uint fallbackLayer)
+    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> layers, uint fallbackLayer)
     {
         Width = width;
         Height = height;
@@ -25,18 +25,17 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
         NormalPixels = normalPixels;
         SpecularPixels = specularPixels;
         FallbackLayer = fallbackLayer;
-
-        _railingLayers = railingLayers;
+        _layers = layers;
     }
 
-    public uint GetRailingLayer(uint railingIdHash)
+    public uint GetLayer(uint railingIdHash)
     {
-        return _railingLayers.TryGetValue(railingIdHash, out var layer) ? layer : FallbackLayer;
+        return _layers.TryGetValue(railingIdHash, out var layer) ? layer : FallbackLayer;
     }
 
-    public bool HasVisibleRailings(uint railingsIdHash)
+    public bool IsVisible(uint railingsIdHash)
     {
-        return railingsIdHash != 0 && !invisibleRailingIdHashes.Contains(railingsIdHash);
+        return railingsIdHash != 0 && !invisibleIdHashes.Contains(railingsIdHash);
     }
 
     public static PathMaterialLibrary Load(string textureRoot, string missingTexturePath)
@@ -53,7 +52,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
         var fallbackLayer = 0u; //(uint)images.Count;
         builder.AddImage(string.Empty, Path.GetFileName(missingTextureFullPath), missingTextureDirectory, repeatVertically: true);
         if (builder.Width != 64 || builder.Height != 128)
-            throw new InvalidDataException($"Path platform textures require a 64x64 fallback image, got {builder.Width}x{builder.Height / 2}.");
+            throw new InvalidDataException($"Path platform textures require a 64x128 fallback image, got {builder.Width}x{builder.Height / 2}.");
 
         LoadPlatforms(textureRoot, builder, railingLayers);
 
@@ -65,6 +64,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
     private static void LoadPlatforms(string assetRoot, MaterialLibraryBuilder builder, Dictionary<uint, uint> railingLayers)
     {
         var pathDirectory = Path.Combine(assetRoot, "footpath_railings");
+
         if (Directory.Exists(pathDirectory)) {
             foreach (var texturePath in Directory.EnumerateFiles(pathDirectory, "*.png").OrderBy(path => path, StringComparer.Ordinal)) {
                 var texture = Path.GetFileName(texturePath);
@@ -88,7 +88,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
             builder.AddSolidColor(BlackBambooPathGeometryBuilder.ObjectId, 38, 32, 25, railingLayers);
     }
 
-    private static readonly HashSet<uint> invisibleRailingIdHashes = [
+    private static readonly HashSet<uint> invisibleIdHashes = [
         TerrainMaterialLibrary.HashObjectId("openrct2.footpath_railings.invisible"),
         TerrainMaterialLibrary.HashObjectId("rct2tt.footpath_railings.circuitboard_invisible")
     ];

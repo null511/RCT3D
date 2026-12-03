@@ -45,6 +45,16 @@ Square 32x32 RGBA textures are written to `OUTPUT_DIR\footpath_surface\<edition>
 
 Copy the desired object directories to `RCT3DViewer\Assets\footpath_surface` to use them in the viewer.
 
+## Path railing platform references
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-path-railings
+```
+
+Configure `OPENRCT2_BIN` in `configuration.py` and configure the required game data in OpenRCT2. The command discovers installed footpath railing objects, excluding the invisible variants. Each object's raw sprites and original offsets are exported to `RAW_DIR\footpath_railings\<edition>.<name>`. It converts one flat platform sprite per object (index 87 for box supports, 52 for pole supports) into a 32x32 RGBA reference at `OUTPUT_DIR\footpath_railings\<edition>.<name>.png`.
+
+The conversion uses parity-aware 1:2 projection sampling, with original offsets. Sprite edges and transparent pixels are retained; these are reference images, not finished seamless textures. Colours are not remapped. The viewer currently requires 64x128 platform textures, so these references cannot be copied directly into its assets. Reruns replace named outputs, errors are reported per object, and any failure returns a nonzero exit code.
+
 ## Terrain surface textures
 
 ```powershell

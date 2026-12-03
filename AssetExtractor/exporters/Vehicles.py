@@ -1,3 +1,4 @@
+import configuration
 import json
 import os
 import shutil
@@ -5,13 +6,15 @@ import sys
 import tempfile
 import zipfile
 
-import configuration
 from exporter import Exporter
+from exporters.object_utils import sprite_record
 
 
 class Vehicles:
     RIDE_TYPE_IMAGE_COUNT = 3
+
     DIRECTIONS = (0, 1, 2, 3)
+
     SPRITE_GROUPS = (
         ("slopeFlat", 1), ("slopes12", 2), ("slopes25", 2), ("slopes42", 2),
         ("slopes60", 2), ("slopes75", 2), ("slopes90", 2), ("slopesLoop", 10),
@@ -34,33 +37,40 @@ class Vehicles:
         except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
             print(f" [!] Vehicle sprite export failed: {error}", file=sys.stderr)
             return False
+        
         return True
 
     @staticmethod
     def _export_vehicle(object_path, metadata_path):
         if not os.path.isfile(configuration.OPENRCT2_BIN):
             raise FileNotFoundError(f"Required file not found: {configuration.OPENRCT2_BIN}")
+
         if not os.path.isfile(object_path):
             raise FileNotFoundError(f"Required file not found: {object_path}")
 
         if metadata_path is None:
             if not zipfile.is_zipfile(object_path):
                 raise ValueError("A metadata path is required when the vehicle source is not a .parkobj file")
+
             with zipfile.ZipFile(object_path) as archive:
                 with archive.open("object.json") as source:
                     metadata = json.load(source)
         else:
             if not os.path.isfile(metadata_path):
                 raise FileNotFoundError(f"Required file not found: {metadata_path}")
+
             with open(metadata_path, "r", encoding="utf-8") as source:
                 metadata = json.load(source)
 
         object_id, views = Vehicles._get_primary_views(metadata)
+
         raw_dir = os.path.join(
             configuration.RAW_DIR, "Vehicles", object_id, os.path.splitext(os.path.basename(object_path))[0],
         )
+
         output_dir = os.path.join(configuration.OUTPUT_DIR, "vehicles", object_id)
         os.makedirs(raw_dir, exist_ok=True)
+
         print(f"Extracting {object_id} from {object_path}...")
         if not Exporter.export_object(object_path, raw_dir):
             raise ValueError(f"OpenRCT2 could not export {object_path} into {raw_dir}")
@@ -68,23 +78,18 @@ class Vehicles:
         offsets_path = os.path.join(raw_dir, "sprite_offsets.json")
         with open(offsets_path, "r", encoding="utf-8") as source:
             offsets = json.load(source)
+
         if not isinstance(offsets, dict):
             raise ValueError(f"Invalid sprite offsets: {offsets_path}")
 
         for view in views:
-            sprite = offsets.get(str(view["source_index"]))
-            if not isinstance(sprite, dict):
-                raise ValueError(f"Missing sprite {view['source_index']} in {offsets_path}")
-            filename = sprite.get("file")
-            if (
-                not isinstance(filename, str) or not filename
-                or os.path.basename(filename) != filename
-                or type(sprite.get("x")) is not int or type(sprite.get("y")) is not int
-            ):
-                raise ValueError(f"Invalid sprite {view['source_index']} in {offsets_path}")
+            sprite = sprite_record(offsets, view["source_index"], offsets_path)
+            filename = sprite["file"]
             source_file = os.path.join(raw_dir, filename)
+
             if not os.path.isfile(source_file):
                 raise FileNotFoundError(f"Missing exported sprite {view['source_index']}: {source_file}")
+
             view["source_file"] = filename
             view["x"] = sprite["x"]
             view["y"] = sprite["y"]
@@ -95,16 +100,21 @@ class Vehicles:
             "sprite_group": "slopeFlat",
             "views": views,
         }
+
         os.makedirs(output_dir, exist_ok=True)
+
         with tempfile.TemporaryDirectory(prefix=".vehicle-sprites-", dir=output_dir) as staging:
             for view in views:
                 shutil.copyfile(
                     os.path.join(raw_dir, view["source_file"]),
                     os.path.join(staging, view["file"]),
                 )
+
             sidecar = "reference_views.json"
+
             with open(os.path.join(staging, sidecar), "w", encoding="utf-8") as destination:
                 json.dump(references, destination, indent=2)
+
             for filename in [view["file"] for view in views] + [sidecar]:
                 os.replace(os.path.join(staging, filename), os.path.join(output_dir, filename))
 
@@ -114,7 +124,9 @@ class Vehicles:
     def _get_primary_views(metadata):
         if not isinstance(metadata, dict) or metadata.get("objectType") != "ride":
             raise ValueError("Vehicle metadata must describe a ride object")
+
         object_id = metadata.get("id")
+
         if (
             not isinstance(object_id, str) or not object_id
             or os.path.basename(object_id) != object_id
@@ -126,6 +138,7 @@ class Vehicles:
         cars = properties.get("cars") if isinstance(properties, dict) else None
         if isinstance(cars, dict):
             cars = [cars]
+
         if not isinstance(cars, list) or not cars:
             raise ValueError("Vehicle metadata must contain at least one car type")
 
@@ -134,6 +147,7 @@ class Vehicles:
         for car_index, car in enumerate(cars):
             if not isinstance(car, dict):
                 raise ValueError(f"Invalid car type {car_index} in vehicle metadata")
+
             groups = Vehicles._get_sprite_groups(car)
             rotations = groups.get("slopeFlat", 0)
             if rotations == 0:
@@ -153,18 +167,22 @@ class Vehicles:
                 groups.get(group_name, 0) * multiplier
                 for group_name, multiplier in Vehicles.SPRITE_GROUPS
             )
+
             car_image_index += car_images * (1 + Vehicles._get_seat_row_count(car))
 
         if not views:
             raise ValueError("Vehicle metadata does not define any flat car sprite directions")
+
         return object_id, views
 
     @staticmethod
     def _get_sprite_groups(car):
         groups = car.get("spriteGroups")
+
         if isinstance(groups, dict):
             result = {}
             known_groups = {name for name, _ in Vehicles.SPRITE_GROUPS}
+
             for group_name, rotation_count in groups.items():
                 if group_name not in known_groups:
                     raise ValueError(f"Unsupported sprite group {group_name}")
@@ -173,6 +191,7 @@ class Vehicles:
                 if rotation_count and rotation_count & (rotation_count - 1):
                     raise ValueError(f"Sprite group {group_name} rotation count must be a power of two")
                 result[group_name] = rotation_count
+
             return result
 
         frames = car.get("frames")
@@ -181,6 +200,7 @@ class Vehicles:
 
         flags = car
         precision = 4 if frames.get("VEHICLE_SPRITE_FLAG_15") else 16 if flags.get("use16RotationFrames") else 32
+
         result = {}
         if frames.get("flat"):
             result["slopeFlat"] = precision
@@ -214,6 +234,7 @@ class Vehicles:
             result["restraintAnimation"] = 4
         if frames.get("curvedLiftHill"):
             result["curvedLiftHillUp"] = precision
+
         return result
 
     @staticmethod
@@ -241,6 +262,7 @@ class Vehicles:
             horizontal_frames = 3
         else:
             horizontal_frames = 5
+
         return vertical_frames * horizontal_frames
 
     @staticmethod
@@ -248,4 +270,5 @@ class Vehicles:
         rows = car.get("numSeatRows", 0)
         if type(rows) is not int or rows < 0:
             raise ValueError("Invalid numSeatRows in car metadata")
+
         return rows
