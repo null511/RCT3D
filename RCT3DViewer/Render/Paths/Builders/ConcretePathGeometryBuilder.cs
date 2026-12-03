@@ -44,11 +44,4 @@ internal sealed class ConcretePathGeometryBuilder(PathMaterialLibrary materials)
         if (top > baseTop + HeightEpsilon)
             AddBox(new Vector3(x, baseTop, z), SupportHalfWidth, top, 0, geometry);
     }
-
-    protected override void AddElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry)
-    {
-        var material = Materials.GetRailingLayer(TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.wood"));
-
-        BuildElevatedPlatformSlab(path, geometry, material);
-    }
 }

@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 
 namespace RCT3D.Render.Terrain;
 
@@ -7,11 +6,6 @@ public sealed class TerrainMaterialLibrary : IMaterialLibrary
 {
     private readonly IReadOnlyDictionary<uint, uint> _surfaceLayersByObjectIdHash;
     private readonly IReadOnlyDictionary<uint, uint> _sidingLayersByObjectIdHash;
-
-    private static readonly JsonDocumentOptions jsonOptions = new() {
-        CommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
 
     public int Width { get; }
     public int Height { get; }
@@ -55,63 +49,37 @@ public sealed class TerrainMaterialLibrary : IMaterialLibrary
 
         // missing/fallback image
         var fallbackLayer = 0u; //(uint)images.Count;
-        var surfaceDirectory = Path.Combine(textureDirectory, "Terrain");
+        var surfaceDirectory = Path.Combine(textureDirectory, "terrain_surface");
         builder.AddImage(string.Empty, "missing.png", surfaceDirectory);
 
-        // load data
-        LoadSurfaces(textureDirectory, builder, surfaceLayers);
-        LoadSiding(textureDirectory, builder, sidingLayers);
+        LoadObjectMaterials(textureDirectory, "terrain_surface", builder, surfaceLayers);
+        LoadObjectMaterials(textureDirectory, "terrain_edge", builder, sidingLayers);
 
         var (color, normal, specular) = builder.Build();
 
         return new TerrainMaterialLibrary(builder.Width!.Value, builder.Height!.Value, color, normal, specular, surfaceLayers, sidingLayers, fallbackLayer);
     }
 
-    private static void LoadSurfaces(string textureDirectory, MaterialLibraryBuilder builder, Dictionary<uint, uint> layers)
+    private static void LoadObjectMaterials(string assetDirectory, string objectCategory, MaterialLibraryBuilder builder, Dictionary<uint, uint> layers)
     {
-        var surfaceDirectory = Path.Combine(textureDirectory, "Terrain");
-        var manifestPath = Path.Combine(surfaceDirectory, "materials.json");
+        var categoryDirectory = Path.Combine(assetDirectory, objectCategory);
 
-        using var manifestStream = File.OpenRead(manifestPath);
-        using var manifest = JsonDocument.Parse(manifestStream, jsonOptions);
-        
-        foreach (var entry in manifest.RootElement.EnumerateObject()) {
-            var objectId = entry.Name;
-            var texture = entry.Value.GetString();
+        foreach (var texturePath in Directory.EnumerateFiles(categoryDirectory, "*.png").OrderBy(path => path, StringComparer.Ordinal)) {
+            var texture = Path.GetFileName(texturePath);
+            var textureName = Path.GetFileNameWithoutExtension(texture);
+            if (textureName == "missing"
+                || textureName.EndsWith("_n", StringComparison.Ordinal)
+                || textureName.EndsWith("_s", StringComparison.Ordinal))
+                continue;
 
-            if (string.IsNullOrWhiteSpace(objectId) || string.IsNullOrWhiteSpace(texture))
-                throw new InvalidDataException("Terrain materials must have non-empty objectId and texture values.");
+            var separator = textureName.IndexOf('.');
+            if (separator <= 0 || separator == textureName.Length - 1)
+                throw new InvalidDataException($"Terrain asset in '{objectCategory}' must be named <edition>.<object-name>.png: '{texture}'.");
 
-            builder.AddImage(objectId, texture, surfaceDirectory, layers);
+            var objectId = $"{textureName[..separator]}.{objectCategory}.{textureName[(separator + 1)..]}";
+            builder.AddImage(objectId, texture, categoryDirectory, layers);
         }
     }
-
-    private static void LoadSiding(string textureDirectory, MaterialLibraryBuilder builder, Dictionary<uint, uint> layers)
-    {
-        var sideDirectory = Path.Combine(textureDirectory, "terrain_side");
-        var manifestPath = Path.Combine(sideDirectory, "materials.json");
-
-        using var manifestStream = File.OpenRead(manifestPath);
-        using var manifest = JsonDocument.Parse(manifestStream, jsonOptions);
-
-        foreach (var entry in manifest.RootElement.EnumerateObject()) {
-            var objectId = entry.Name;
-            var texture = entry.Value.GetString();
-
-            if (string.IsNullOrWhiteSpace(objectId) || string.IsNullOrWhiteSpace(texture))
-                throw new InvalidDataException("Terrain materials must have non-empty objectId and texture values.");
-
-            builder.AddImage(objectId, texture, sideDirectory, layers);
-        }
-    }
-
-    //private static string GetSharedMissingTexturePath(string assetDirectory)
-    //{
-    //    var textureRoot = Directory.GetParent(Path.GetFullPath(assetDirectory))?.FullName
-    //        ?? throw new InvalidDataException($"Texture asset directory has no parent: {assetDirectory}");
-
-    //    return Path.Combine(textureRoot, "missing.png");
-    //}
 
     public static uint HashObjectId(string objectId)
     {

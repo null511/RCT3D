@@ -1,3 +1,4 @@
+using RCT3D.Camera;
 using Silk.NET.Input;
 using System.Numerics;
 
@@ -6,7 +7,7 @@ namespace RCT3D.Render.Park;
 internal sealed class ParkInputController : IDisposable
 {
     private readonly IInputContext input;
-    private readonly FlightCamera camera;
+    private readonly CameraManager camera;
     private readonly PeepModeController peepMode;
     private readonly ImGuiVulkanRenderer imgui;
     private readonly Action togglePause;
@@ -21,7 +22,7 @@ internal sealed class ParkInputController : IDisposable
     private CameraMode gestureMode;
 
 
-    public ParkInputController(IInputContext input, FlightCamera camera, PeepModeController peepMode,
+    public ParkInputController(IInputContext input, CameraManager camera, PeepModeController peepMode,
         ImGuiVulkanRenderer imgui, Action togglePause, Action toggleDebug)
     {
         this.input = input;
@@ -75,10 +76,7 @@ internal sealed class ParkInputController : IDisposable
             gestureMode = camera.Mode;
         }
 
-        if (camera.Mode == CameraMode.Orbital)
-            camera.HandleOrbitMouse(position, rotate: gesture == MouseButton.Middle);
-        else
-            camera.HandleMouse(position);
+        camera.HandleMouse(position, rotate: gesture == MouseButton.Middle);
         mouse.Cursor.CursorMode = CursorMode.Raw;
     }
 

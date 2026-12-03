@@ -70,6 +70,18 @@ class Vegetation:
                     ):
                         continue
 
+                    object_id = metadata.get("id")
+                    object_type = metadata["objectType"]
+                    if not isinstance(object_id, str):
+                        print(f" [!] Invalid vegetation object ID in {metadata_path}: {object_id}")
+                        continue
+                    parts = object_id.split(".", 2)
+                    if (len(parts) != 3 or parts[1] != object_type
+                            or not re.fullmatch(r"[A-Za-z0-9_-]+", parts[0])
+                            or not re.fullmatch(r"[A-Za-z0-9._-]+", parts[2])):
+                        print(f" [!] Invalid vegetation object ID in {metadata_path}: {object_id}")
+                        continue
+
                     dat_files = []
                     for image_reference in metadata.get("images", []):
                         if not isinstance(image_reference, str):
@@ -89,8 +101,6 @@ class Vegetation:
     def extract():
         vegetation_objects = Vegetation.find_objects()
         object_data_dir = os.path.join(configuration.GAME_PATH, "ObjData")
-        output_dir = os.path.join(configuration.RAW_DIR, "Scenery", "Trees")
-        os.makedirs(output_dir, exist_ok=True)
         exported_count = 0
         failed_count = 0
         skipped_count = 0
@@ -99,8 +109,9 @@ class Vegetation:
             print(" [!] No built-in RCT2 tree or shrub scenery objects were found in the OpenRCT2 object catalogs.")
 
         for source_game, metadata, dat_files in vegetation_objects:
-            object_id = str(metadata.get("id") or "unknown-object")
-            safe_object_id = re.sub(r"[^A-Za-z0-9._-]+", "_", object_id)
+            object_id = metadata["id"]
+            edition, object_type, name = object_id.split(".", 2)
+            output_name = f"{edition}.{name}"
             if not dat_files:
                 print(f" [!] No RCT2 DAT image reference found for {object_id}")
                 skipped_count += 1
@@ -108,7 +119,7 @@ class Vegetation:
 
             for dat_name in dat_files:
                 object_path = os.path.join(object_data_dir, dat_name)
-                dat_output_dir = os.path.join(output_dir, safe_object_id, os.path.splitext(dat_name)[0])
+                dat_output_dir = os.path.join(configuration.RAW_DIR, object_type, output_name, os.path.splitext(dat_name)[0])
                 if not os.path.isfile(object_path):
                     print(f" [!] Missing DAT file for {object_id}: {object_path}")
                     skipped_count += 1
@@ -246,27 +257,26 @@ class Vegetation:
     @staticmethod
     def process():
         vegetation_objects = Vegetation.find_objects()
-        raw_root = os.path.join(configuration.RAW_DIR, "Scenery", "Trees")
-        output_dir = os.path.join(configuration.OUTPUT_DIR, "trees")
-        os.makedirs(output_dir, exist_ok=True)
         small_composed = 0
         large_composed = 0
         failed_count = 0
         skipped_count = 0
 
         for _, metadata, dat_files in vegetation_objects:
-            object_id = str(metadata.get("id") or "unknown-object")
-            safe_object_id = re.sub(r"[^A-Za-z0-9._-]+", "_", object_id)
-            object_type = metadata.get("objectType")
+            object_id = metadata["id"]
+            edition, object_type, name = object_id.split(".", 2)
+            object_name = f"{edition}.{name}"
             if not dat_files:
                 print(f" [!] No extracted DAT sources found for {object_id}")
                 skipped_count += 1
                 continue
 
+            output_dir = os.path.join(configuration.OUTPUT_DIR, object_type)
+            os.makedirs(output_dir, exist_ok=True)
             for dat_name in dat_files:
                 dat_stem = os.path.splitext(dat_name)[0]
-                raw_object_dir = os.path.join(raw_root, safe_object_id, dat_stem)
-                output_name = safe_object_id
+                raw_object_dir = os.path.join(configuration.RAW_DIR, object_type, object_name, dat_stem)
+                output_name = object_name
                 if len(dat_files) > 1:
                     output_name = f"{output_name}-{dat_stem}"
 

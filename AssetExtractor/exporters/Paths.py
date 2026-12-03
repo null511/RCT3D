@@ -53,7 +53,11 @@ class Paths:
                 if object_id in Paths.INVISIBLE_IDS:
                     continue
 
-                output_key = os.path.normcase(object_id)
+                parts = object_id.split(".", 2)
+                if len(parts) != 3 or not parts[0] or parts[1] != "footpath_surface" or not parts[2]:
+                    raise ValueError(f"Invalid footpath surface object ID: {object_id}")
+                output_name = f"{parts[0]}.{parts[2]}"
+                output_key = os.path.normcase(output_name)
 
                 if output_key in seen_ids:
                     raise ValueError(f"Duplicate path output directory for object ID: {object_id}")
@@ -64,7 +68,7 @@ class Paths:
                 if not isinstance(properties, dict) or type(properties.get("isQueue", False)) is not bool:
                     raise ValueError(f"Invalid path properties: {object_path}")
 
-                Paths.export(object_id, object_path, properties.get("isQueue", False))
+                Paths.export(object_id, object_path, properties.get("isQueue", False), output_name)
             except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
                 print(f" [!] Path export failed for {object_path}: {error}", file=sys.stderr)
                 success = False
@@ -84,9 +88,9 @@ class Paths:
         return metadata
 
     @staticmethod
-    def export(object_id, object_path, is_queue):
-        raw_dir = os.path.join(configuration.RAW_DIR, "Paths", object_id)
-        output_dir = os.path.join(configuration.OUTPUT_DIR, "path", object_id)
+    def export(object_id, object_path, is_queue, output_name):
+        raw_dir = os.path.join(configuration.RAW_DIR, "footpath_surface", output_name)
+        output_dir = os.path.join(configuration.OUTPUT_DIR, "footpath_surface", output_name)
         os.makedirs(raw_dir, exist_ok=True)
 
         print(f"Extracting {object_id} from {object_path}...")

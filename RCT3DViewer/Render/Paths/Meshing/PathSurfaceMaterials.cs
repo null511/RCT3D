@@ -31,9 +31,9 @@ internal sealed class PathSurfaceMaterials
         return default;
     }
 
-    public static PathSurfaceMaterials Load(string textureRoot, ReadOnlySpan<RCTTilePathData> paths)
+    public static PathSurfaceMaterials Load(string assetRoot, ReadOnlySpan<RCTTilePathData> paths)
     {
-        var catalog = PathSurfaceCatalog.Load(textureRoot);
+        var catalog = PathSurfaceCatalog.Load(assetRoot);
         var requested = new HashSet<(uint SurfaceIdHash, int SpriteIndex)>();
         var invalid = new HashSet<(uint SurfaceIdHash, byte Edges, byte Corners, bool IsQueue)>();
 
@@ -50,7 +50,7 @@ internal sealed class PathSurfaceMaterials
         var arrays = new List<PathSurfaceTextureArray>();
         var materials = new Dictionary<(uint, int), PathSurfaceMaterial>();
         var fallback = new MaterialLibraryBuilder();
-        fallback.AddImage("missing", "missing.png", Path.Combine(textureRoot, "path"));
+        fallback.AddImage("missing", "missing.png", Path.Combine(assetRoot, "footpath_surface"));
         arrays.Add(BuildArray(fallback));
 
         foreach (var surface in requested.OrderBy(key => key.SurfaceIdHash).ThenBy(key => key.SpriteIndex).GroupBy(key => key.SurfaceIdHash)) {

@@ -46,7 +46,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public TerrainMaterialLibrary? TerrainMaterials { get; private set; }
     public PathMaterialLibrary? PathMaterials { get; private set; }
     public PathAccessoryAssetLibrary? PathAccessoryAssets { get; private set; }
-    public TreeSceneryAssetLibrary? TreeSceneryAssets { get; private set; }
+    public VegetationBuilder? TreeSceneryAssets { get; private set; }
     public List<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> PathAccessoryGraphicsResources { get; } = new();
     public List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources { get; } = new();
     public List<ModelGraphicsResources> RideEntranceModelResources { get; } = new();
@@ -60,7 +60,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         TerrainMaterialLibrary terrainMaterials,
         PathMaterialLibrary pathMaterials,
         PathAccessoryAssetLibrary pathAccessoryAssets,
-        TreeSceneryAssetLibrary treeSceneryAssets,
+        VegetationBuilder treeSceneryAssets,
         GraphicsOptionsSettings graphicsOptions)
     {
         sharedResources.EnsureInitialized();

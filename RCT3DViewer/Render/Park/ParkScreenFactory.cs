@@ -32,13 +32,12 @@ internal sealed class ParkScreenFactory(
             var rct1 = GamePathSettingsStore.ResolveDirectoryPath(paths.Rct1Path!);
             RideVehicleDefinitions.Initialize(openRCT2);
 
-            var textureRoot = Path.Combine(AppContext.BaseDirectory, "Assets", "Textures");
-            var missingTexturePath = Path.Combine(textureRoot, "missing.png");
-            var terrainMaterials = TerrainMaterialLibrary.Load(textureRoot, null, missingTexturePath);
-            var pathMaterials = PathMaterialLibrary.Load(textureRoot, missingTexturePath);
-            var modelRoot = Path.Combine(AppContext.BaseDirectory, "Assets", "Models");
-            var accessories = PathAccessoryAssetLibrary.Load(modelRoot);
-            var trees = TreeSceneryAssetLibrary.Load(modelRoot, Path.Combine(textureRoot, "tree"));
+            var assetRoot = Path.Combine(AppContext.BaseDirectory, "Assets");
+            var missingTexturePath = Path.Combine(assetRoot, "terrain_surface", "missing.png");
+            var terrainMaterials = TerrainMaterialLibrary.Load(assetRoot, null, missingTexturePath);
+            var pathMaterials = PathMaterialLibrary.Load(assetRoot, missingTexturePath);
+            var accessories = PathAccessoryAssetLibrary.Load(assetRoot);
+            var trees = new VegetationBuilder(assetRoot);
 
             logger.LogInformation("Starting the OpenRCT2 park session");
             var simulation = new SimulationBridge(libraryPath, openRCT2, rct2, rct1);

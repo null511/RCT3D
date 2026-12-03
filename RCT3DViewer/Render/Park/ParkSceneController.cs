@@ -1,3 +1,4 @@
+using RCT3D.Camera;
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
@@ -21,7 +22,7 @@ internal sealed class ParkSceneController(
     SimulationBridge simulation,
     ParkRenderResources resources,
     ViewerUiController ui,
-    FlightCamera camera,
+    CameraManager camera,
     FrameRenderer frameRenderer) : IDisposable
 {
     private readonly TerrainMeshBuilder terrainMeshBuilder = new(resources.TerrainMaterials!);
@@ -128,7 +129,7 @@ internal sealed class ParkSceneController(
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
                 var stalls = stallModelBuilder.Build(snapshot.TrackData, snapshot.Width, snapshot.Height);
                 var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(resources.PathMaterials!, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
-                var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Textures"), visiblePathSurfaces);
+                var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets"), visiblePathSurfaces);
                 var pathMeshBuilder = new PathMeshBuilder(resources.PathMaterials!, pathSurfaceMaterials);
 
                 return (
@@ -505,10 +506,12 @@ internal sealed class ParkSceneController(
             if (renderRegionsByCoordinate.TryGetValue(previousRegion, out var region))
                 region.ClearDynamicContents();
         }
+
         foreach (var (coordinate, _) in rideViewpoints.Bounds) {
             if (renderRegionsByCoordinate.TryGetValue(coordinate, out var region))
                 region.ClearDynamicContents();
         }
+
         rideViewpoints.ClearFrame();
 
         var snapshots = IsReady && parkLoadTask is null && pendingParkLoadResult is null
@@ -571,11 +574,15 @@ internal sealed class ParkSceneController(
         resources.RideViewpointBuffer!.Upload(
             ui.RideViewpoints ? rideViewpoints.GetVisibleVertices(renderRegionsByCoordinate) : ReadOnlySpan<TrackVertex>.Empty,
             currentFrame);
+
         vehicleRenderer.BeginMotionFrame(ui.TaaEnabled);
+
         foreach (var (model, meshes) in resources.VehicleGraphicsResources) {
             model.BuildInstances(renderRegionsByCoordinate, vehiclePalette);
+
             foreach (var mesh in meshes) {
                 mesh.UploadInstances(model.Instances, model.RegionBatches, currentFrame);
+
                 foreach (var batch in mesh.RegionBatches)
                     renderRegionsByCoordinate[batch.Region].Vehicles.Add(new RenderRegionModelBatch(mesh, batch));
             }
@@ -589,6 +596,7 @@ internal sealed class ParkSceneController(
     private void ResetVehicleState()
     {
         vehicleRenderer.ClearMotionHistory();
+
         foreach (var vehicleRegion in vehicleRenderer.Regions.Keys) {
             if (renderRegionsByCoordinate.TryGetValue(vehicleRegion, out var region))
                 region.ClearDynamicContents();
@@ -598,6 +606,7 @@ internal sealed class ParkSceneController(
             if (renderRegionsByCoordinate.TryGetValue(coordinate, out var region))
                 region.ClearDynamicContents();
         }
+
         rideViewpoints.Clear();
         vehiclePoseResolver.Clear();
         vehiclePoses.Clear();

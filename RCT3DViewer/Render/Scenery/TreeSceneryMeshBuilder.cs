@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace RCT3D.Render.Scenery;
 
-internal sealed class TreeSceneryMeshBuilder(TreeSceneryAssetLibrary assets)
+internal sealed class TreeSceneryMeshBuilder(VegetationBuilder assets)
 {
     private const float OpenRCT2UnitToWorld = WorldUnits.TileSize / 32.0f;
 
@@ -30,22 +30,10 @@ internal sealed class TreeSceneryMeshBuilder(TreeSceneryAssetLibrary assets)
 
             var position = new Vector3(tree.X, tree.Z, tree.Y) * OpenRCT2UnitToWorld;
             var yaw = tree.Direction * (MathF.PI / 2.0f);
-            ImportedModelMesh[] meshes;
-            var localTransform = Matrix4x4.Identity;
-            if (assets.TryLoadModel(tree.ObjectIdHash, out var model)) {
-                meshes = model.Data.Meshes;
-                var definition = model.Definition;
-                localTransform = Matrix4x4.CreateScale(definition.Scale)
-                    * Matrix4x4.CreateTranslation(definition.Offset);
-            }
-            else if (assets.Vegetation.TryBuild(tree.ObjectIdHash, out meshes)) {
-                localTransform = Matrix4x4.CreateRotationY(MathF.PI / 4.0f);
-            }
-            else {
+            if (!assets.TryBuild(tree.ObjectIdHash, out var meshes))
                 continue;
-            }
 
-            var transform = localTransform * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
+            var transform = Matrix4x4.CreateRotationY(MathF.PI / 4.0f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
 
             var region = new RenderRegionCoordinate(
                 tileX / RenderRegionLayout.RegionSizeInTiles,

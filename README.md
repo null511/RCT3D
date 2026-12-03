@@ -6,7 +6,6 @@ RCT3DViewer is an experimental real-time 3D viewer for RollerCoaster Tycoon 1/2 
 
 ## Repository layout
 
-- `AssetExtractor` — Utility for extracting RCT sprites. 
 - `RCT3DViewer/` — .NET 10 application, Vulkan renderer, camera, terrain materials, shaders, and managed OpenRCT2 adapter bindings.
 - `ShaderCompiler/` — build-time Slang shader compiler utility.
 - `OpenRCT2/` — OpenRCT2 Git submodule, including the RCT3DViewer native adapter sources and the adapter binary expected by the application.
@@ -83,6 +82,8 @@ Toggle **Peep Mode** in the View menu or press P to enter or leave the first-per
 
 The container owns shared-service disposal; Renderer owns only its event subscriptions and pending/active parks. `ParkScreenFactory` prepares native/CPU startup on background work and constructs the explicitly owned park graph on the render thread. Shutdown disposes parks before shared input, Vulkan/ImGui, and the window. Per-park objects are not registered as root-container transients or retained until application exit.
 
+The park's `CameraManager` owns the shared render pose and projection and routes input to orbital, free-fly, and Peep camera controllers. Peep camera orientation and vehicle attachment are separate from `PeepModeController`, which manages Peep simulation, navigation, and ride interactions.
+
 ## Build and run
 
 From the repository root in a Visual Studio Developer PowerShell:
@@ -131,92 +132,35 @@ Missing or null `model` uses the existing cube. A configured model that cannot l
 
 ## Path accessory models
 
-Place each bin, lamp or bench model at `RCT3DViewer\Assets\Models\Path\<object-id>\model.glb`, for example `Path\rct2.footpath_item.litter1\model.glb`. The folder name must exactly match the loaded OpenRCT2 object's identifier. Models retain their authored scale and origin; Y is up, and the unrotated model is placed at the northwest path edge before rotating for other edges. One world unit is one third of a path tile.
+Place each bin, lamp or bench model at `RCT3DViewer\Assets\footpath_item\<edition>.<name>.glb`. For example, `rct2.litter1.glb` corresponds to the OpenRCT2 object ID `rct2.footpath_item.litter1`. Models retain their authored scale and origin; Y is up, and the unrotated model is placed at the northwest path edge before rotating for other edges. One world unit is one third of a path tile.
 
-Only matching models are rendered; unmatched accessories are skipped and their identifier hashes are logged. The old lamp and bench manifests and default models are not used as fallbacks. Raw legacy DAT objects can have no modern identifier, so they cannot necessarily match these folders. Unsupported path additions such as fountains are not rendered by this catalog. A directory without `model.glb` or a model that fails to load reports an error.
+Only matching models are rendered; unmatched accessories are skipped and their identifier hashes are logged. The old lamp and bench manifests and default models are not used as fallbacks. Raw legacy DAT objects can have no modern identifier, so they cannot necessarily match these filenames. Unsupported path additions such as fountains are not rendered by this catalog. Invalid model filenames or models that fail to load report an error.
 
 ## Stall models
 
-Place each shop or facility model at `RCT3DViewer\Assets\Models\Stall\<object-id>.glb`, using the exact loaded OpenRCT2 ride object identifier, for example `rct2.ride.tlt1.glb`. Different objects in the same ride category need their own filenames. Models keep their authored scale and origin: Y is up, the origin is at the center of the tile at base height, and the front faces +Z. One tile is three world units wide. The viewer rotates the model with the stall direction.
+Place each shop or facility model at `RCT3DViewer\Assets\ride\<edition>.<name>.glb`. For example, `rct1.toilets.glb` corresponds to the OpenRCT2 object ID `rct1.ride.toilets`. Different objects in the same ride category need their own filenames. Models keep their authored scale and origin: Y is up, the origin is at the center of the tile at base height, and the front faces +Z. One tile is three world units wide. The viewer rotates the model with the stall direction.
 
 Single-tile objects without matching models retain their blue placeholders and log their object ID hashes. Multi-tile shops also retain placeholders. Matched models that cannot load report an error. Modern object identifiers are used as loaded; a raw legacy DAT with no modern identifier uses its legacy descriptor instead, which may not match the modern filename. No automatic aliasing is assumed.
 
-## Vehicle reference sprites
+## Path surface textures
 
-AssetExtractor exports four primary flat-track directions for every car type defined by a ride object's metadata. It reads metadata from a `.parkobj` file or, with `--vehicle-metadata`, from a separate JSON file for a DAT source. Configure `OPENRCT2_BIN` in `AssetExtractor\configuration.py`.
+The viewer loads path-surface directories from `RCT3DViewer\Assets\footpath_surface` using the `<edition>.<name>` convention; for example, `rct1.dirt` corresponds to `rct1.footpath_surface.dirt`. It selects the flat sprite index from the path's connections and corners, including on slopes, and loads only variants used by the park's visible path surfaces. Each base `NN.png` is RGBA albedo and opacity; optional 32x32 `NN_n.png` maps store normal X/Y in R/G and ambient occlusion in B, and `NN_s.png` maps store roughness, metalness and scalar subsurface scattering in R/G/B. Missing companion maps use solid defaults. Missing surface variants and unsupported queue junctions use `Assets\footpath_surface\missing.png` and are logged. Surface opacity is cut out in the visible and shadow passes; platform slabs remain textured, while path supports use builder-supplied solid colors.
 
-For example, to extract the Mine Train coaster:
+## Path platform textures
 
-```powershell
-Set-Location .\AssetExtractor
-.\.venv\Scripts\python.exe main.py --export-vehicle "C:\Program Files\OpenRCT2\data\object\rct1\ride\rct1.ride.mine_trains.parkobj"
-```
+Platform textures can be placed in `RCT3DViewer\Assets\footpath_railings` as `<edition>.<name>.png`, with optional `_n` and `_s` companion maps. For example, `rct2.wood.png` maps to `rct2.footpath_railings.wood`. Atlases are 64x128: the top and bottom use pixels (0,0)–(64,64), and the sides use (0,64)–(64,68). Platforms select textures using their railing object IDs; the canonical bamboo IDs fall back to solid colors when their textures are missing. Other missing platform materials use `Assets\terrain_surface\missing.png`. Railings and supports use solid colors.
 
-The full raw sprite set and original drawing offsets are saved under `RAW_DIR\Vehicles\<object-id>\<source-name>`. Primary views and `reference_views.json` are written under `OUTPUT_DIR\vehicles\<object-id>`, with one `car-<type>-view-<direction>.png` per car type and cardinal direction. The selected PNGs are copied unchanged, without color remapping or rider overlays; the sidecar records each source image index and drawing offset.
+## Vegetation textures
 
-Output paths follow `configuration.py` and resolve relative to the working directory when configured as relative paths. Reruns replace only the named final outputs. Missing files, incompatible metadata, or export failures report an error and return a nonzero exit code. Running without `--export-vehicle` keeps the existing extraction/processing workflow; the vehicle command does not process vegetation or deploy assets into the viewer.
+Vegetation atlases are discovered in `RCT3DViewer\Assets\scenery_small` and `RCT3DViewer\Assets\scenery_large`, named `<edition>.<name>.png`. For example, `scenery_small\rct2.tac.png` corresponds to `rct2.scenery_small.tac`. Each atlas contains north and west faces used together for the vegetation model; optional `_n` and `_s` companion maps follow the same naming convention.
 
-## Path sprites and textures
+## Terrain surface rendering
 
-From the `AssetExtractor` directory, run:
-
-```powershell
-.\.venv\Scripts\python.exe main.py --export-paths
-```
-
-Configure `OPENRCT2_BIN` in `configuration.py`. The command discovers `.parkobj` and `.json` footpath surface objects in the installed OpenRCT2 object groups, excluding invisible path and queue surfaces. It exports each complete sprite set to `RAW_DIR\Paths\<object-id>`, with original drawing offsets in `sprite_offsets.json`. Raw exports include preview and slope sprites. OpenRCT2 resolves referenced game sprites using its own data configuration and may use an object's RCT2 fallback images when RCT1 CSG data is unavailable; the appropriate game data must be configured in OpenRCT2.
-
-Square 32x32 RGBA textures are written to `OUTPUT_DIR\path\<object-id>`. Ordinary paths export the 47 flat indices `01`–`16` and `21`–`51`; queues export 11 flat variants, excluding three- and four-way junction indices `08`, `12`, `14`, `15`, and `16`. The raw export still contains all source sprites. Original offsets align cropped sprites to the same tile footprint; preview and slope sprites are not converted. The conversion uses OpenRCT2's 1:2 projection, then aligns zero-based odd output columns one pixel downward, repeating the top sample and clipping the bottom pixel. Each object's textures are staged before replacement; previously exported excluded files are not automatically deleted. Errors are reported, other objects are still attempted, and any failure returns a nonzero exit code. Re-export to apply conversion changes to older outputs. Textures are not deployed to the viewer.
-
-Copy the desired object directories to `RCT3DViewer\Assets\Textures\path`. The viewer selects the flat sprite index from the path's connections and corners, including on slopes, and loads only variants used by the park's visible path surfaces. Each base `NN.png` is RGBA albedo and opacity; optional 32x32 `NN_n.png` maps store normal X/Y in R/G and ambient occlusion in B, and `NN_s.png` maps store roughness, metalness and scalar subsurface scattering in R/G/B. Missing companion maps use solid defaults. Missing surface variants and unsupported queue junctions use `path\missing.png` and are logged. Surface opacity is cut out in the visible and shadow passes; platform slabs remain textured, while path supports use builder-supplied solid colors.
-
-## Terrain surface textures
-
-From the `AssetExtractor` directory, run:
-
-```powershell
-.\.venv\Scripts\python.exe main.py --export-terrain
-```
-
-Configure `GAME_PATH` for RCT2, `RCT1_PATH` for RCT1 Loopy Landscapes, and `OPENRCT2_BIN` for the installed OpenRCT2 executable in `configuration.py`. The command extracts only the required sprites from `GAME_PATH\Data\g1.dat`, RCT1's CSG files, and OpenRCT2's bundled terrain surface objects. It does not require `--extract-all` or pre-exported G1 PNGs. RCT1 requires `Data\CSG1I.DAT` and `Data\CSG1.DAT` (or `CSG1.1`), with the alternate index location `RCTdeluxe_install\Data\CSG1I.DAT` also supported. RCT1 surface objects and the official wildflowers object must be installed with OpenRCT2. Incompatible object layouts are reported rather than silently using fallback images.
-
-Outputs are 32x32 PNGs in `OUTPUT_DIR\terrain`, including the existing RCT2 and grass textures and `roof_red`, `roof_grey`, `rust`, `wood`, `wildflowers`, `grid`, and `void`. Grid requires its installed RCT2 object definition and G1 sprites; void uses its official object's packed `images.dat`, without RCT1 CSG. Their grayscale exports replace indexed primary shades 243..254 with twelve evenly spaced brightness levels from 1/12 to white, retaining transparency and rejecting unexpected fixed coloured pixels. The viewer tints grid and void top surfaces with each tile's representative primary colour (native shade 6), multiplied in linear space using a packed vertex attribute. This intentionally approximates native palette ramps, including their black/light shades; designer grid remains unsupported. Ordinary terrain, sides, tunnels and paths retain a white tint. Terrain tint reflects the park-load snapshot; reload after editing terrain colours externally.
-
-Exports are staged and replace only named outputs; independent assets are attempted after errors, and a partial failure returns a nonzero exit code. Paths follow `configuration.py` and resolve relative to the working directory when configured as relative paths. The command does not deploy outputs to the viewer; copy intended new textures into `RCT3DViewer\Assets\Textures\terrain` when updating packaged assets, matching the packaged array dimensions (currently 64x64). The bundled grid/void images are nearest-neighbour enlargements of the 32x32 exports.
-
-## Terrain side textures
-
-From the `AssetExtractor` directory, run:
-
-```powershell
-.\.venv\Scripts\python.exe main.py --export-terrain-sides
-```
-
-Configure `RCT1_PATH` in `AssetExtractor\configuration.py` to a RollerCoaster Tycoon 1 Loopy Landscapes installation and `OPENRCT2_BIN` to the installed OpenRCT2 executable. RCT1's `Data\CSG1I.DAT` and `Data\CSG1.DAT` (or `CSG1.1`), OpenRCT2's terrain edge objects under `data\object\rct1\terrain_edge`, and its `data\palettes.dat` are required for the additional sides. The command extracts only the needed RCT1 sprites into temporary files; it never substitutes RCT2 fallback sprites. The existing RCT2 sides still require previously extracted 32x31 sprites under `RAW_DIR\g1`: `sprite_1594.png` (rock), `sprite_1668.png` (wood_black), `sprite_1752.png` (wood_red), and `sprite_1836.png` (ice). Paths follow `configuration.py` and resolve relative to the working directory when configured as relative paths.
-
-Each sprite is straightened into a 32x16 strip by moving the source window upward one pixel every two columns, then repeated vertically to produce a 32x32 RGBA texture without resampling. Outputs under `OUTPUT_DIR\terrain_side` are `rock.png`, `wood_black.png`, `wood_red.png`, `ice.png`, `brick.png`, `iron.png`, `grey.png`, `yellow.png`, `red.png`, `purple.png`, `green.png`, `stone_brown.png`, `stone_grey.png`, `skyscraper_a.png`, and `skyscraper_b.png`. `stone_grey.png` bakes OpenRCT2's default grey palette; it does not represent per-tile colour changes.
-
-Reruns replace the named outputs; RCT1 outputs are staged before replacement. Missing/corrupt data, unsupported layouts, and output errors are reported and return a nonzero exit code; independent assets are still attempted. All RCT1 inputs are required for complete success. The command does not extract the existing RCT2 sprites or deploy textures into the viewer.
-
-## Plain ride entrance and exit sprites
-
-With `OPENRCT2_BIN` configured, run from the AssetExtractor directory:
-
-```powershell
-.\.venv\Scripts\python.exe main.py --export-station plain
-```
-
-This requires the installed OpenRCT2 `data\object\rct2\station\rct2.station.plain.parkobj` and an RCT2 installation configured in OpenRCT2 so it can resolve the object's `g1.dat` images. It exports eight PNGs to `OUTPUT_DIR\station\plain`: `entrance-0.png` through `entrance-3.png` and `exit-0.png` through `exit-3.png`. Each combines the front and back layers at their original drawing offsets. `sprite_offsets.json` records composite offsets and source indices and offsets. Colours are not remapped; scrolling ride-name text and supports are drawn separately by OpenRCT2. Reruns replace only the named outputs. Missing data, incompatible object metadata, or export failures return a nonzero exit code.
+The viewer tints grid and void top surfaces with each tile's representative primary colour (native shade 6), multiplied in linear space using a packed vertex attribute. This intentionally approximates native palette ramps, including their black/light shades; designer grid remains unsupported. Ordinary terrain, sides, tunnels and paths retain a white tint. Terrain tint reflects the park-load snapshot; reload after editing terrain colours externally.
 
 ## Park UI sprites
 
-The Park screen can use sprites extracted from your own RCT2 and OpenRCT2 installations. Install the AssetExtractor requirements, then run from the `AssetExtractor` directory (adjust the paths):
-
-```powershell
-.\.venv\Scripts\python.exe main.py --export-ui --ui-openrct2 "C:\Program Files\OpenRCT2\openrct2.exe" --ui-g1 "D:\Games\RollerCoaster Tycoon 2\Data\g1.dat" --ui-g2 "C:\Program Files\OpenRCT2\data\g2.dat" --ui-output "$env:LOCALAPPDATA\RCT3DViewer\ui-sprites"
-```
-
-Use OpenRCT2 data compatible with the repository's pinned OpenRCT2 version. On Linux, pass the installed OpenRCT2 executable and data paths and the .NET local application data path (normally `~/.local/share/RCT3DViewer/ui-sprites`) as `--ui-output`. The command produces `ui-sprites.png` and `ui-sprites.json`; restart the viewer after extraction. Re-run extraction after updates so the atlas includes the green-remapped g1 View toolbar sprite. The extracted assets stay in the per-user directory and are not part of release packages. Missing or invalid assets are reported on entering a park, with text-based controls and weather as a fallback. Pause and File use the RCT2 light-blue remap; View uses the matching dark-green remap.
+The Park screen can use a UI sprite atlas in the per-user `RCT3DViewer\ui-sprites` directory. The extracted assets are not part of release packages. Missing or invalid assets are reported on entering a park, with text-based controls and weather as a fallback. Pause and File use the RCT2 light-blue remap; View uses the matching dark-green remap.
 
 ## Controls
 

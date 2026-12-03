@@ -56,13 +56,6 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
             AddBoxSegment(path, bottom, top + (path.IsSloped ? shortHeight : 0f), false, geometry);
     }
 
-    protected override void AddElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry)
-    {
-        var material = Materials.GetRailingLayer(TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.wood"));
-
-        BuildElevatedPlatformSlab(path, geometry, material);
-    }
-
     protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         geometry.Color = path.IsQueue ? QueueRailing_Color : WoodColor;

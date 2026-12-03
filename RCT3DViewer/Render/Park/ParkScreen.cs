@@ -1,3 +1,4 @@
+using RCT3D.Camera;
 using RCT3D.Configuration;
 using RCT3D.Render.UI;
 using Silk.NET.Input;
@@ -8,10 +9,9 @@ namespace RCT3D.Render.Park;
 internal sealed class ParkScreen : IViewerScreen
 {
     private readonly GraphicsOptionsStore graphicsOptionsStore;
-
     private readonly ParkRenderResources resources;
     private readonly ViewerUiController ui;
-    private readonly FlightCamera camera;
+    private readonly CameraManager camera;
     private readonly FrameRenderer frameRenderer;
     private readonly ParkSceneController scene;
     private readonly PeepModeController peepMode;
@@ -34,7 +34,7 @@ internal sealed class ParkScreen : IViewerScreen
         this.graphicsOptionsStore = graphicsOptionsStore;
         this.ui = ui;
 
-        camera = new FlightCamera { FieldOfViewDegrees = startup.GraphicsOptions.FieldOfView };
+        camera = new CameraManager { FieldOfViewDegrees = startup.GraphicsOptions.FieldOfView };
         resources = new ParkRenderResources(shared, startup.TerrainMaterials, startup.PathMaterials,
             startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.GraphicsOptions);
 

@@ -15,34 +15,21 @@ internal sealed class PathAccessoryAssetLibrary(IReadOnlyDictionary<uint, PathAc
 
     public static PathAccessoryAssetLibrary Load(string assetDirectory)
     {
-        var pathDirectory = Path.Combine(Path.GetFullPath(assetDirectory), "Path");
+        var pathDirectory = Path.Combine(Path.GetFullPath(assetDirectory), "footpath_item");
         var models = new Dictionary<uint, PathAccessoryModelDefinition>();
 
         foreach (var file in Directory.EnumerateFiles(pathDirectory)) {
             var ext = Path.GetExtension(file);
-            if (!string.Equals(ext, ".glb", StringComparison.InvariantCultureIgnoreCase)) continue;
+            if (!string.Equals(ext, ".glb", StringComparison.OrdinalIgnoreCase)) continue;
 
-            var objectId = Path.GetFileNameWithoutExtension(file);
-            if (string.IsNullOrWhiteSpace(objectId))
-                throw new InvalidDataException("Path accessory object identifiers must not be empty.");
+            var fileName = Path.GetFileNameWithoutExtension(file);
+            var separator = fileName.IndexOf('.');
+            if (separator <= 0 || separator == fileName.Length - 1)
+                throw new InvalidDataException($"Path accessory model must be named <edition>.<object-name>.glb: '{fileName}'.");
 
+            var objectId = $"{fileName[..separator]}.footpath_item.{fileName[(separator + 1)..]}";
             var hash = TerrainMaterialLibrary.HashObjectId(objectId);
             if (!models.TryAdd(hash, new PathAccessoryModelDefinition(file)))
-                throw new InvalidDataException($"Path accessory object identifier hash collision or duplicate: '{objectId}'.");
-        }
-
-        // TODO: remove old directory based lookup
-        foreach (var directory in Directory.EnumerateDirectories(pathDirectory)) {
-            var objectId = Path.GetFileName(directory);
-            if (string.IsNullOrWhiteSpace(objectId))
-                throw new InvalidDataException("Path accessory object identifiers must not be empty.");
-
-            var modelPath = Path.Combine(directory, "model.glb");
-            if (!File.Exists(modelPath))
-                throw new InvalidDataException($"Path accessory model is missing for '{objectId}': '{modelPath}'.");
-
-            var hash = TerrainMaterialLibrary.HashObjectId(objectId);
-            if (!models.TryAdd(hash, new PathAccessoryModelDefinition(modelPath)))
                 throw new InvalidDataException($"Path accessory object identifier hash collision or duplicate: '{objectId}'.");
         }
 

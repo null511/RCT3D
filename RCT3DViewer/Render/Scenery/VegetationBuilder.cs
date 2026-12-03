@@ -9,26 +9,29 @@ internal sealed class VegetationBuilder
     private const float SurfaceBias = -0.12f;
     private const bool UseUpNormals = true;
 
-    private readonly string textureDirectory;
-    private readonly Dictionary<uint, string> objectIdsByHash = new();
+    private readonly Dictionary<uint, (string ObjectId, string Path)> texturesByObjectIdHash = new();
     private readonly Dictionary<uint, ImportedModelMesh[]?> builtByObjectIdHash = new();
 
 
-    public VegetationBuilder(string textureDirectory)
+    public VegetationBuilder(string assetDirectory)
     {
-        this.textureDirectory = Path.GetFullPath(textureDirectory);
-        foreach (var path in Directory.EnumerateFiles(this.textureDirectory, "*.png")) {
-            var objectId = Path.GetFileNameWithoutExtension(path);
-            if (objectId.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
-                || objectId.EndsWith("_s", StringComparison.OrdinalIgnoreCase))
-                continue;
+        foreach (var category in new[] { "scenery_small", "scenery_large" }) {
+            var textureDirectory = Path.Combine(Path.GetFullPath(assetDirectory), category);
+            foreach (var path in Directory.EnumerateFiles(textureDirectory, "*.png")) {
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (name.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith("_s", StringComparison.OrdinalIgnoreCase))
+                    continue;
 
-            var hash = TerrainMaterialLibrary.HashObjectId(objectId);
+                var separator = name.IndexOf('.');
+                if (separator <= 0 || separator == name.Length - 1)
+                    throw new InvalidDataException($"Vegetation texture in '{category}' must be named <edition>.<object-name>.png: '{name}'.");
 
-            if (objectIdsByHash.TryGetValue(hash, out var existing) && !string.Equals(existing, objectId, StringComparison.Ordinal))
-                throw new InvalidDataException($"Vegetation object identifier hash collision: '{existing}' and '{objectId}'.");
-
-            objectIdsByHash[hash] = objectId;
+                var objectId = $"{name[..separator]}.{category}.{name[(separator + 1)..]}";
+                var hash = TerrainMaterialLibrary.HashObjectId(objectId);
+                if (!texturesByObjectIdHash.TryAdd(hash, (objectId, path)))
+                    throw new InvalidDataException($"Vegetation object identifier hash collision or duplicate: '{objectId}'.");
+            }
         }
     }
 
@@ -39,20 +42,14 @@ internal sealed class VegetationBuilder
             return cachedMeshes is not null;
         }
 
-        if (!objectIdsByHash.TryGetValue(objectIdHash, out var objectId)) {
+        if (!texturesByObjectIdHash.TryGetValue(objectIdHash, out var texture)) {
             builtByObjectIdHash.Add(objectIdHash, null);
             meshes = [];
             return false;
         }
 
-        var textures = LoadTexture($"{objectId}.png");
-        if (textures is null) {
-            builtByObjectIdHash.Add(objectIdHash, null);
-            meshes = [];
-            return false;
-        }
-
-        meshes = [CreateMesh(objectId, textures)];
+        var textures = LoadTexture(texture.Path);
+        meshes = [CreateMesh(texture.ObjectId, textures)];
 
         builtByObjectIdHash.Add(objectIdHash, meshes);
         return true;
@@ -60,12 +57,8 @@ internal sealed class VegetationBuilder
 
     public void ClearCache() => builtByObjectIdHash.Clear();
 
-    private VegetationTexture? LoadTexture(string filename)
+    private VegetationTexture LoadTexture(string path)
     {
-        var path = Path.GetFullPath(Path.Combine(textureDirectory, filename));
-        if (!path.StartsWith(textureDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-            return null;
-
         using var stream = File.OpenRead(path);
         var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         var baseTexture = new ImportedModelTexture(image.Width, image.Height, image.Data);

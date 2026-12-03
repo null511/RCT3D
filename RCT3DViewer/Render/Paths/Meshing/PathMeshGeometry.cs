@@ -62,9 +62,14 @@ internal sealed class PathMeshGeometry : IPathGeometryWriter
 
     public void AddPrismFace(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 prismCenter, uint material)
     {
+        AddPrismFace(a, b, c, d, prismCenter, material, Vector2.Zero, Vector2.UnitX, Vector2.One, Vector2.UnitY);
+    }
+
+    public void AddPrismFace(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 prismCenter, uint material, Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD)
+    {
         var faceCenter = (a + b + c + d) * 0.25f;
         var normal = Vector3.Normalize(faceCenter - prismCenter);
-        AddTriangle(a, Vector2.Zero, b, Vector2.UnitX, c, Vector2.One, material, normal);
-        AddTriangle(a, Vector2.Zero, c, Vector2.One, d, Vector2.UnitY, material, normal);
+        AddTriangle(a, uvA, b, uvB, c, uvC, material, normal);
+        AddTriangle(a, uvA, c, uvC, d, uvD, material, normal);
     }
 }

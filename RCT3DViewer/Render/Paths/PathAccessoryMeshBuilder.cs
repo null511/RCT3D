@@ -29,7 +29,7 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
 
             if (!assets.TryGetModel(path.AdditionIdHash, out var modelDefinition)) {
                 if (_missingModelsLogged.Add(path.AdditionIdHash))
-                    Log.Warning("Missing path accessory model for object ID hash {ObjectIdHash:X8}; add Assets\\Models\\Path\\<object-id>\\model.glb to render it", path.AdditionIdHash);
+                    Log.Warning("Missing path accessory model for object ID hash {ObjectIdHash:X8}; add Assets\\footpath_item\\<edition>.<object-name>.glb to render it", path.AdditionIdHash);
                 continue;
             }
 

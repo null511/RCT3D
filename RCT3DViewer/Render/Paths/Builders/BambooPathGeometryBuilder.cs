@@ -6,7 +6,7 @@ using System.Numerics;
 
 namespace RCT3D.Render.Paths.Builders;
 
-internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials, string objectId, TrackRgba8 railingColor) : PathTypeGeometryBuilder(materials)
+internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials, TrackRgba8 railingColor) : PathTypeGeometryBuilder(materials)
 {
     private const float SupportHalfWidth = 0.075f;
 
@@ -73,12 +73,6 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
 
         first = center - offset;
         second = center + offset;
-    }
-
-    protected override void AddElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry)
-    {
-        var material = Materials.GetRailingLayer(TerrainMaterialLibrary.HashObjectId(objectId));
-        BuildElevatedPlatformSlab(path, geometry, material);
     }
 
     private void AddSupportPole(

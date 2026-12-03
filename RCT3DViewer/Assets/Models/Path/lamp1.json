@@ -1,7 +1,0 @@
-{
-  "defaultLamp": {
-    "model": "Path/lamp1.glb",
-    "targetHeight": 2.15625
-  },
-  "lamps": []
-}

@@ -23,7 +23,7 @@ internal class MaterialLibraryBuilder
         AddImage(objectId, texture, textureDirectory);
     }
 
-    public void AddImage(string objectId, string texture, string textureDirectory)
+    public void AddImage(string objectId, string texture, string textureDirectory, bool repeatVertically = false)
     {
         if (!objectIds.Add(objectId))
             throw new InvalidDataException("Terrain materials must have unique objectId and texture values.");
@@ -35,21 +35,30 @@ internal class MaterialLibraryBuilder
 
         using var stream = File.OpenRead(texturePath);
         var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
-        if (Width.HasValue && (image.Width != Width.Value || image.Height != Height!.Value))
-            throw new InvalidDataException($"Terrain texture '{texture}' has dimensions {image.Width}x{image.Height}, expected {Width}x{Height}.");
+        var height = repeatVertically ? checked(image.Height * 2) : image.Height;
+        if (Width.HasValue && (image.Width != Width.Value || height != Height!.Value))
+            throw new InvalidDataException($"Terrain texture '{texture}' has dimensions {image.Width}x{height}, expected {Width}x{Height}.");
 
         Width ??= image.Width;
-        Height ??= image.Height;
+        Height ??= height;
 
         images.Add(new ImageData {
             //ObjectId = objectId,
-            Pixels = image.Data,
-            NormalPixels = LoadCompanion("n", 128, 128, 255, 255),
-            SpecularPixels = LoadCompanion("s", 255, 0, 0, 0),
+            Pixels = RepeatIfNeeded(image.Data),
+            NormalPixels = RepeatIfNeeded(LoadCompanion("n", 128, 128, 255, 255)),
+            SpecularPixels = RepeatIfNeeded(LoadCompanion("s", 255, 0, 0, 0)),
             //Width = image.Width,
             //Height = image.Height,
         });
         return;
+
+        byte[] RepeatIfNeeded(byte[] pixels) {
+            if (!repeatVertically) return pixels;
+            var repeated = new byte[checked(pixels.Length * 2)];
+            pixels.CopyTo(repeated, 0);
+            pixels.CopyTo(repeated, pixels.Length);
+            return repeated;
+        }
 
         byte[] LoadCompanion(string suffix, byte red, byte green, byte blue, byte alpha) {
             var companionPath = Path.Combine(

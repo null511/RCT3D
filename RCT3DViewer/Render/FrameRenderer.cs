@@ -1,3 +1,4 @@
+using RCT3D.Camera;
 using RCT3D.Render.Buffers;
 using RCT3D.Render.Park;
 using RCT3D.Render.Paths.Meshing;
@@ -13,12 +14,14 @@ using System.Numerics;
 
 namespace RCT3D.Render;
 
-internal sealed unsafe class FrameRenderer(ParkRenderResources resources, ViewerUiController ui, FlightCamera camera)
+internal sealed unsafe class FrameRenderer(ParkRenderResources resources, ViewerUiController ui, CameraManager camera)
 {
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
     private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> regionsByCoordinate = new();
     private readonly RegionQuadtree regionQuadtree = new();
+    private readonly bool[] primaryInitialized = new bool[2];
+    private readonly bool[] taaHistoryInitialized = new bool[2];
 
     private uint frameCounter;
     private Vector3 cameraPositionLast;
@@ -26,8 +29,6 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private Matrix4x4 projectionLast = Matrix4x4.Identity;
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
-    private readonly bool[] primaryInitialized = new bool[2];
-    private readonly bool[] taaHistoryInitialized = new bool[2];
     private int primaryReadIndex;
     private int taaHistoryReadIndex = 1;
     private int? recordedTaaHistoryWriteIndex;
@@ -870,12 +871,12 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
     }
 
-    private static (Matrix4x4[] ViewProjections, Matrix4x4[] Projections, Vector4 Splits) CreateShadowViewProjections(FlightCamera camera, float aspect,
+    private static (Matrix4x4[] ViewProjections, Matrix4x4[] Projections, Vector4 Splits) CreateShadowViewProjections(CameraManager camera, float aspect,
         Vector3 sunDirection, float shadowRadius, uint shadowResolution)
     {
         const float splitLambda = 0.5f;
-        var nearDistance = FlightCamera.NearPlane;
-        var farDistance = MathF.Min(FlightCamera.FarPlane, shadowRadius);
+        var nearDistance = CameraManager.NearPlane;
+        var farDistance = MathF.Min(CameraManager.FarPlane, shadowRadius);
         var projection = camera.GetProjectionMatrix(aspect);
         var viewProjection = camera.GetViewMatrix() * projection;
         if (!Matrix4x4.Invert(viewProjection, out var inverseViewProjection))

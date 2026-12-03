@@ -1,6 +1,7 @@
 using ImGuiNET;
 using Microsoft.Extensions.Logging;
 using NativeFileDialogSharp;
+using RCT3D.Camera;
 using RCT3D.Configuration;
 using RCT3D.Interop.Models;
 using RCT3D.Simulation;

@@ -40,8 +40,6 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     protected virtual float GetSupportTopHeight(RCTTilePathData path) =>
         GetPathHeight(path, (path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
-    //protected virtual uint GetRailingMaterial(RCTTilePathData path) => Materials.GetRailingLayer(path.RailingsIdHash);
-
     //protected virtual TrackRgba8 GetRailingColor(RCTTilePathData path) => TrackRgba8.White;
 
     //protected virtual TrackRgba8 GetSupportColor(RCTTilePathData path) => GetRailingColor(path);
@@ -55,7 +53,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             AddSurface(path, surfaceGeometry, surfaceMaterials.GetMaterial(path));
 
         if (ShouldDrawSupports(path, surface))
-            AddElevatedPlatformSlab(path, geometry);
+            BuildElevatedPlatformSlab(path, geometry, Materials.GetRailingLayer(path.RailingsIdHash));
     }
 
     public void AddPathRailings(RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry)
@@ -156,9 +154,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         geometry.AddTriangle(southEast, new Vector2(1, 0), southWest, new Vector2(0, 0), northWest, new Vector2(0, 1), material);
     }
 
-    protected abstract void AddElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry);
-
-    protected void BuildElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry, uint material)
+    private void BuildElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry, uint material)
     {
         var west = path.TileX * WorldUnits.TileSize;
         var east = (path.TileX + 1) * WorldUnits.TileSize;
@@ -181,12 +177,21 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         var center = (topSouthWest + topSouthEast + topNorthEast + topNorthWest
             + bottomSouthWest + bottomSouthEast + bottomNorthEast + bottomNorthWest) / 8.0f;
 
-        geometry.AddPrismFace(topSouthWest, topSouthEast, topNorthEast, topNorthWest, center, material);
-        geometry.AddPrismFace(bottomSouthWest, bottomNorthWest, bottomNorthEast, bottomSouthEast, center, material);
-        geometry.AddPrismFace(topSouthWest, topNorthWest, bottomNorthWest, bottomSouthWest, center, material);
-        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material);
-        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material);
-        geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material);
+        var topLeft = new Vector2(0.5f / 64f, 0.5f / 128f);
+        var topRight = new Vector2(63.5f / 64f, 0.5f / 128f);
+        var bottomRight = new Vector2(63.5f / 64f, 63.5f / 128f);
+        var bottomLeft = new Vector2(0.5f / 64f, 63.5f / 128f);
+        var sideTopLeft = new Vector2(0.5f / 64f, 64.5f / 128f);
+        var sideTopRight = new Vector2(63.5f / 64f, 64.5f / 128f);
+        var sideBottomRight = new Vector2(63.5f / 64f, 67.5f / 128f);
+        var sideBottomLeft = new Vector2(0.5f / 64f, 67.5f / 128f);
+
+        geometry.AddPrismFace(topSouthWest, topSouthEast, topNorthEast, topNorthWest, center, material, topLeft, topRight, bottomRight, bottomLeft);
+        geometry.AddPrismFace(bottomSouthWest, bottomNorthWest, bottomNorthEast, bottomSouthEast, center, material, topLeft, topRight, bottomRight, bottomLeft);
+        geometry.AddPrismFace(topSouthWest, topNorthWest, bottomNorthWest, bottomSouthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
+        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material, sideTopLeft, sideBottomLeft, sideBottomRight, sideTopRight);
+        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material, sideTopLeft, sideBottomLeft, sideBottomRight, sideTopRight);
+        geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
     }
 
     protected abstract void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry);

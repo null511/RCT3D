@@ -1,7 +1,0 @@
-{
-  "defaultBench": {
-    "model": "Path/bench1.glb",
-    "scale": 0.5
-  },
-  "benches": []
-}

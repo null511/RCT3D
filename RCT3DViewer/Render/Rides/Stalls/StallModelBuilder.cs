@@ -11,16 +11,18 @@ internal sealed class StallModelBuilder
 {
     public StallModelBuildResult Build(ReadOnlySpan<RCTTrackElementData> tracks, int mapWidth, int mapHeight)
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Models", "Stall");
+        var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "ride");
         var pathsByHash = new Dictionary<uint, string>();
         if (Directory.Exists(directory)) {
             foreach (var path in Directory.EnumerateFiles(directory)) {
                 if (!string.Equals(Path.GetExtension(path), ".glb", StringComparison.OrdinalIgnoreCase)) continue;
 
-                var objectId = Path.GetFileNameWithoutExtension(path);
-                if (string.IsNullOrWhiteSpace(objectId))
-                    throw new InvalidDataException("Stall model object identifiers must not be empty.");
+                var fileName = Path.GetFileNameWithoutExtension(path);
+                var separator = fileName.IndexOf('.');
+                if (separator <= 0 || separator == fileName.Length - 1)
+                    throw new InvalidDataException($"Ride model must be named <edition>.<object-name>.glb: '{fileName}'.");
 
+                var objectId = $"{fileName[..separator]}.ride.{fileName[(separator + 1)..]}";
                 var hash = TerrainMaterialLibrary.HashObjectId(objectId);
                 if (hash == 0 || !pathsByHash.TryAdd(hash, path))
                     throw new InvalidDataException($"Stall object identifier hash collision or duplicate: '{objectId}'.");

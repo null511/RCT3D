@@ -1,6 +1,5 @@
 using RCT3D.Render.Paths.Builders;
 using RCT3D.Render.Terrain;
-using System.Text.Json;
 
 namespace RCT3D.Render.Paths.Meshing;
 
@@ -52,31 +51,34 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
             ?? throw new InvalidDataException($"Missing texture path has no directory: {missingTexturePath}");
 
         var fallbackLayer = 0u; //(uint)images.Count;
-        builder.AddImage(string.Empty, Path.GetFileName(missingTextureFullPath), missingTextureDirectory);
+        builder.AddImage(string.Empty, Path.GetFileName(missingTextureFullPath), missingTextureDirectory, repeatVertically: true);
+        if (builder.Width != 64 || builder.Height != 128)
+            throw new InvalidDataException($"Path platform textures require a 64x64 fallback image, got {builder.Width}x{builder.Height / 2}.");
 
-        LoadRailings(textureRoot, builder, railingLayers);
+        LoadPlatforms(textureRoot, builder, railingLayers);
 
         var (color, normal, specular) = builder.Build();
 
         return new PathMaterialLibrary(builder.Width!.Value, builder.Height!.Value, color, normal, specular, railingLayers, fallbackLayer);
     }
 
-    private static void LoadRailings(string textureRoot, MaterialLibraryBuilder builder, Dictionary<uint, uint> railingLayers)
+    private static void LoadPlatforms(string assetRoot, MaterialLibraryBuilder builder, Dictionary<uint, uint> railingLayers)
     {
-        var pathDirectory = Path.Combine(textureRoot, "path_railing");
-        var manifestPath = Path.Combine(pathDirectory, "materials.json");
+        var pathDirectory = Path.Combine(assetRoot, "footpath_railings");
+        if (Directory.Exists(pathDirectory)) {
+            foreach (var texturePath in Directory.EnumerateFiles(pathDirectory, "*.png").OrderBy(path => path, StringComparer.Ordinal)) {
+                var texture = Path.GetFileName(texturePath);
+                var name = Path.GetFileNameWithoutExtension(texture);
+                if (name == "template" || name.EndsWith("_n", StringComparison.Ordinal) || name.EndsWith("_s", StringComparison.Ordinal))
+                    continue;
 
-        using var manifestStream = File.OpenRead(manifestPath);
-        using var manifest = JsonDocument.Parse(manifestStream);
+                var separator = name.IndexOf('.');
+                if (separator <= 0 || separator == name.Length - 1)
+                    throw new InvalidDataException($"Path platform texture must be named <edition>.<object-name>.png: '{texture}'.");
 
-        foreach (var entry in manifest.RootElement.EnumerateObject()) {
-            var objectId = entry.Name;
-            var texture = entry.Value.GetString();
-
-            if (string.IsNullOrWhiteSpace(objectId) || string.IsNullOrWhiteSpace(texture))
-                throw new InvalidDataException("Path railing objectId and texture values must not be empty.");
-
-            builder.AddImage(objectId, texture, pathDirectory, railingLayers);
+                var objectId = $"{name[..separator]}.footpath_railings.{name[(separator + 1)..]}";
+                builder.AddImage(objectId, texture, pathDirectory, railingLayers);
+            }
         }
 
         if (!railingLayers.ContainsKey(TerrainMaterialLibrary.HashObjectId(BrownBambooPathGeometryBuilder.ObjectId)))
