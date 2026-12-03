@@ -21,7 +21,6 @@ struct ComputeInput {
 [[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
 [[vk::binding(6, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> nextHistory;
 
-//extern static const float TAA_RejectionStrength = 0.1;
 extern static const int TAA_MaxAccumFrames = 16;
 
 static const uint sharedBufferRes = 18;
@@ -62,19 +61,28 @@ void main(ComputeInput input) {
         }
 
         float depth = defer_depth.Load(int3(input.globalPos, 0));
-
-        float3 viewPosition = reconstructViewPosition(input.globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
-        float3 clipPosLast = mul_project(viewPosition, temporalUniforms.currentViewToPreviousClip);
-
-        float2 uv_prev = clipPosLast.xy;
-        uv_prev = uv_prev * 0.5 + 0.5;
-
         float4 motion = vehicleMotion.Load(int3(input.globalPos, 0));
+
         bool isVehiclePixel = motion.z > 0.5;
         bool hasVehicleHistory = motion.w > 0.5;
+
+        float2 uv_prev;
         if (isVehiclePixel && hasVehicleHistory) {
             float2 currentUv = (float2(input.globalPos) + 0.5) / float2(sceneUniforms.renderDimensions);
             uv_prev = currentUv + motion.xy;
+        } else {
+            bool hasGeometry = depth < 1.0;
+
+            float3 viewPosition = reconstructViewPosition(input.globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
+            // Sky is a direction: w = 0 removes translation before the previous projection.
+            float4 clipPosLast = mul(float4(viewPosition, hasGeometry ? 1.0 : 0.0), temporalUniforms.currentViewToPreviousClip);
+            
+            if (!hasGeometry && (!isfinite(clipPosLast.w) || clipPosLast.w <= 1e-6)) {
+                storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+                return;
+            }
+
+            uv_prev = (clipPosLast.xy / clipPosLast.w) * 0.5 + 0.5;
         }
 
         if ((isVehiclePixel && !hasVehicleHistory) || !(all(uv_prev >= 0.0) && all(uv_prev <= 1.0))) {

@@ -12,6 +12,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private const float PlacementRadius = 4.5f;
     private const float WalkingSpeed = 2.8f;
     private const float RunningSpeed = 7.0f;
+    private const float PeepExitOrbitDistance = 30.0f;
     private const float NativeMoveInterval = 1.0f / 40.0f;
     private const float NativeUnitsPerWorldUnit = 32.0f / WorldUnits.TileSize;
     private const float WorldUnitsPerNativeHeightUnit = WorldUnits.HeightPerBaseUnit / 8.0f;
@@ -34,6 +35,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private bool rideCameraInitialized;
     private ushort rideCameraVehicleId;
     private ushort rideCameraRideId;
+    private CameraMode previousCameraMode = CameraMode.Orbital;
     private string? statusMessage;
 
     public bool IsEnabled => peepEntityId.HasValue;
@@ -124,12 +126,15 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             return;
         }
 
-        if (!navigation.TrySnapToNearestPath(camera.Position, PlacementRadius, EyeHeight, out pathPose)) {
+        var origin = camera.Mode == CameraMode.Orbital
+            ? camera.OrbitTarget + Vector3.UnitY * EyeHeight
+            : camera.Position;
+        if (!navigation.TrySnapToNearestPath(origin, PlacementRadius, EyeHeight, out pathPose)) {
             statusMessage = "Move closer to a path to enter Peep Mode.";
             return;
         }
 
-        camera.Position = pathPose.Position;
+        previousCameraMode = camera.Mode;
         camera.ResetMouseTracking();
         var nativePosition = ToNativePosition(pathPose.Position);
         createPeepTask = scene.Simulation.CreatePeepAsync(nativePosition.X, nativePosition.Y, nativePosition.Z);
@@ -152,6 +157,8 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
                 }
 
                 peepEntityId = createdId;
+                camera.SetMode(CameraMode.Peep);
+                camera.Position = pathPose.Position;
                 lastNativePosition = pathPose.Position;
                 nativeMoveElapsed = NativeMoveInterval;
                 statusMessage = null;
@@ -196,7 +203,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         scene.Simulation.MovePeep(peepEntityId.Value, native.X, native.Y, native.Z, GetDirection(camera.HorizontalForward));
     }
 
-    public void Exit()
+    public void Exit(CameraMode? nextMode = null)
     {
         if (createPeepTask is not null) {
             exitAfterCreation = true;
@@ -214,8 +221,26 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         hasRidden = false;
         exitPoseReady = false;
         ClearRideCameraRotation();
-        statusMessage = null;
+        if (camera.Mode == CameraMode.Peep) {
+            var destination = nextMode ?? previousCameraMode;
+            if (destination == CameraMode.Orbital)
+                camera.FocusOrbit(camera.Position - Vector3.UnitY * EyeHeight, PeepExitOrbitDistance);
+            else
+                camera.SetMode(destination);
+        }
+        if (createPeepTask is null)
+            statusMessage = null;
         camera.ResetMouseTracking();
+    }
+
+    public void SelectCameraMode(CameraMode mode)
+    {
+        if (mode == CameraMode.Peep)
+            throw new ArgumentOutOfRangeException(nameof(mode));
+
+        if (IsEnabled || IsEntering)
+            Exit(mode);
+        camera.SetMode(mode);
     }
 
     public void Interact()

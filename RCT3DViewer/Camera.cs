@@ -3,16 +3,29 @@ using System.Numerics;
 
 namespace RCT3D;
 
+public enum CameraMode
+{
+    Orbital,
+    FreeFly,
+    Peep
+}
+
 public class FlightCamera
 {
     public const float NearPlane = 0.1f;
     public const float FarPlane = 1000.0f;
+    private const float OrbitalPitch = -26.57f;
+    private const float MinimumOrbitDistance = 2.0f;
+    private const float MaximumOrbitDistance = 600.0f;
+    private const float OrbitPanScale = 0.0025f;
 
     // Start above and slightly behind the terrain, looking toward terrain center.
     public Vector3 Position = new(192.0f, 120.0f, -120.0f);
     public Vector3 Front = Vector3.Normalize(new Vector3(0.0f, -0.5f, MathF.Sqrt(3.0f) * 0.5f));
     public Vector3 Up = Vector3.UnitY;
     public float FieldOfViewDegrees { get; set; } = 45.0f;
+    public CameraMode Mode { get; private set; } = CameraMode.Orbital;
+    public Vector3 OrbitTarget { get; private set; }
     public Vector3 HorizontalForward => Vector3.Normalize(Vector3.TransformNormal(
         new Vector3(MathF.Cos(_yaw * MathF.PI / 180.0f), 0.0f, MathF.Sin(_yaw * MathF.PI / 180.0f)), _baseRotation));
     public Vector3 HorizontalRight => Vector3.Normalize(Vector3.Cross(Up, HorizontalForward));
@@ -33,8 +46,72 @@ public class FlightCamera
     private const float ScrollSpeedFactor = 1.1f;
     private const float ZeroSpeedRecovery = 0.1f;
     private float _sensitivity = 0.1f;
+    private float _orbitDistance = 100.0f;
     private Vector2 _lastMousePosition;
     private bool _firstMouse = true;
+
+    public void InitializeOrbit(Vector3 target, float distance)
+    {
+        Mode = CameraMode.Orbital;
+        OrbitTarget = target;
+        _orbitDistance = Math.Clamp(distance, MinimumOrbitDistance, MaximumOrbitDistance);
+        _baseRotation = Matrix4x4.Identity;
+        _rideCameraActive = false;
+        _yaw = 90.0f;
+        _pitch = OrbitalPitch;
+        UpdateOrbit();
+        ResetMouseTracking();
+    }
+
+    public void SetMode(CameraMode mode)
+    {
+        if (Mode == mode) return;
+
+        Mode = mode;
+        if (mode == CameraMode.Orbital) {
+            _baseRotation = Matrix4x4.Identity;
+            _rideCameraActive = false;
+            _yaw = MathF.Atan2(Front.Z, Front.X) * 180.0f / MathF.PI;
+            _pitch = OrbitalPitch;
+            UpdateOrientation();
+            _orbitDistance = Math.Clamp((Position.Y - OrbitTarget.Y) / -Front.Y, MinimumOrbitDistance, MaximumOrbitDistance);
+            OrbitTarget = Position + Front * _orbitDistance;
+        }
+        ResetMouseTracking();
+    }
+
+    public void FocusOrbit(Vector3 target, float distance)
+    {
+        SetMode(CameraMode.Orbital);
+        OrbitTarget = target;
+        _orbitDistance = Math.Clamp(distance, MinimumOrbitDistance, MaximumOrbitDistance);
+        UpdateOrbit();
+    }
+
+    private void UpdateOrbit()
+    {
+        UpdateOrientation();
+        Position = OrbitTarget - Front * _orbitDistance;
+    }
+
+    public void HandleOrbitMouse(Vector2 mousePosition, bool rotate)
+    {
+        if (_firstMouse) {
+            _lastMousePosition = mousePosition;
+            _firstMouse = false;
+            return;
+        }
+
+        var delta = mousePosition - _lastMousePosition;
+        _lastMousePosition = mousePosition;
+        if (rotate) {
+            _yaw = MathF.IEEERemainder(_yaw - delta.X * _sensitivity, 360.0f);
+        }
+        else {
+            OrbitTarget -= (-HorizontalRight * delta.X + HorizontalForward * delta.Y) * (_orbitDistance * OrbitPanScale);
+        }
+        UpdateOrbit();
+    }
 
     public Matrix4x4 GetViewMatrix()
     {
@@ -74,6 +151,12 @@ public class FlightCamera
     {
         if (scrollDelta == 0.0f)
             return;
+
+        if (Mode == CameraMode.Orbital) {
+            _orbitDistance = Math.Clamp(_orbitDistance * MathF.Pow(ScrollSpeedFactor, -scrollDelta), MinimumOrbitDistance, MaximumOrbitDistance);
+            UpdateOrbit();
+            return;
+        }
 
         if (_speed == MinimumSpeed && scrollDelta > 0.0f)
             _speed = ZeroSpeedRecovery;

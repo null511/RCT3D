@@ -260,7 +260,8 @@ internal sealed class ViewerUiController
         int visibleSections, int totalSections,
         VisibilityQueryMetrics cameraVisibility, ReadOnlySpan<VisibilityQueryMetrics> shadowVisibility,
         IReadOnlyList<RCTTrackElementData> cameraTileTrackElements, Action togglePause,
-        bool peepModeEnabled, string? peepModeStatus, Action togglePeepMode, Action<uint, float> applyShadowSettings,
+        CameraMode cameraMode, Action<CameraMode> selectCameraMode, bool peepModeEnabled, string? peepModeStatus,
+        Action togglePeepMode, Action<uint, float> applyShadowSettings,
         Action<float> applyFieldOfView, Action<GraphicsOptionsSettings> saveGraphicsOptions, bool wireframeAvailable = true)
     {
         _gameTimeOfDayHours = gameTimeOfDayHours;
@@ -324,6 +325,10 @@ internal sealed class ViewerUiController
             ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.17f, 0.30f, 0.13f, 0.88f));
             if (ImGui.BeginPopup("Park view menu")) {
                 AnchorToolbarPopup(viewButtonMin, viewButtonMax);
+                if (ImGui.MenuItem("Orbital Camera", string.Empty, cameraMode == CameraMode.Orbital))
+                    selectCameraMode(CameraMode.Orbital);
+                if (ImGui.MenuItem("Free Fly Camera", string.Empty, cameraMode == CameraMode.FreeFly))
+                    selectCameraMode(CameraMode.FreeFly);
                 if (ImGui.MenuItem("Peep Mode", "P", peepModeEnabled))
                     togglePeepMode();
                 ImGui.Separator();

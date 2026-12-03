@@ -90,7 +90,7 @@ internal sealed class ParkScreen : IViewerScreen
         ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused, scene.ParkStatus, uiSprites,
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,
             frameRenderer.ShadowVisibilityMetrics, scene.GetTrackElementsAtTile(tileX, tileY),
-            scene.TogglePause, peepMode.IsEnabled, peepMode.StatusMessage,
+            scene.TogglePause, camera.Mode, peepMode.SelectCameraMode, peepMode.IsEnabled, peepMode.StatusMessage,
             peepMode.Toggle, QueueShadowSettings, ApplyFieldOfView, graphicsOptionsStore.Save, resources.DeviceContext!.SupportsWireframe);
     }
 

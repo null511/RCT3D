@@ -133,6 +133,8 @@ internal sealed class ParkSceneController(
 
                 return (
                     Terrain: terrain,
+                    CenterHeight: occupancy.GetTerrainHeight(snapshot.Width / 2, snapshot.Height / 2,
+                        (snapshot.Width % 2) * 0.5f, (snapshot.Height % 2) * 0.5f),
                     Water: WaterMeshData.Combine(terrain.Water, tracks.Water),
                     PathSurfaceMaterials: pathSurfaceMaterials,
                     Paths: pathMeshBuilder.Build(snapshot.PathData, snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height),
@@ -150,7 +152,7 @@ internal sealed class ParkSceneController(
             });
 
             return new ParkLoadResult(
-                parkPath, snapshot.Width, snapshot.Height,
+                parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
                 meshData.Terrain.Terrain, meshData.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
                 meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
                 meshData.Tracks.Centerlines, snapshot.PaletteData, meshData.Vehicles);
@@ -290,7 +292,8 @@ internal sealed class ParkSceneController(
                 loadedMapHeight = result.Height;
                 RebuildRenderRegions();
 
-                camera.Position = new Vector3(result.Width * 1.5f, 120.0f, -result.Height * 1.5f);
+                camera.InitializeOrbit(new Vector3(result.Width * WorldUnits.TileSize * 0.5f, result.CenterHeight,
+                    result.Height * WorldUnits.TileSize * 0.5f), Math.Max(result.Width, result.Height) * WorldUnits.TileSize);
                 frameRenderer.InvalidateHistory();
                 pendingParkLoadResult = null;
 
@@ -655,7 +658,7 @@ internal sealed class ParkSceneController(
     }
 
     private sealed record ParkLoadResult(
-        string ParkPath, int Width, int Height, TerrainMeshData Terrain, WaterMeshData Water, PathMeshData Paths,
+        string ParkPath, int Width, int Height, float CenterHeight, TerrainMeshData Terrain, WaterMeshData Water, PathMeshData Paths,
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
         RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees,
         RCTTrackElementData[] TrackElements, RCTRideEntranceData[] RideEntranceData,

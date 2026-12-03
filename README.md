@@ -69,6 +69,14 @@ Startup reads `RCT3D_` environment variables; `config.ini` is no longer loaded. 
 
 Park loading displays progress in Menu and switches to **Park** only after successful scene upload. The Park toolbar's **File > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
 
+## Camera controls
+
+Each park opens in **Orbital Camera** mode. Hold the right mouse button and drag to pan along the ground, hold the middle mouse button and drag horizontally to rotate freely around the target, and use the mouse wheel to zoom. The camera looks downward at a fixed 26.57-degree angle; panning does not follow terrain height. The camera uses perspective projection and the Graphics Options field of view.
+
+Choose **Free Fly Camera** in the View menu to use the first-person camera: hold right mouse to look, use W/A/S/D to move, Space and left Ctrl to move vertically, left Shift to move faster, and the wheel to adjust speed. Switching between Orbital and Free Fly converts the current view; camera selection is not saved across park sessions.
+
+Toggle **Peep Mode** in the View menu or press P to enter or leave the first-person walking and ride view. Peep entry requires a nearby path: it searches near the orbit target in Orbital mode, or the camera position in Free Fly. Right-drag looks around, W/A/S/D walks, left Shift runs, and E interacts with a nearby ride entrance. Exiting returns to the previous camera mode; selecting a camera in View also exits Peep Mode.
+
 ## Infrastructure ownership
 
 `Program.cs` is the DI composition root. App-lifetime settings, UI, window, Vulkan resources, input, and frame coordination are constructor-injected singletons. Managed construction does not initialize Vulkan or input: the window load event initializes Vulkan/ImGui first, then input. Screens submit typed navigation commands that Renderer processes before image acquisition, so they never depend on Renderer itself.
