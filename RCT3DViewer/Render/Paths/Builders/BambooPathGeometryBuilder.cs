@@ -1,12 +1,10 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths.Meshing;
-using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Builders;
 
-internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials, TrackRgba8 railingColor) : PathTypeGeometryBuilder(materials)
+internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials) : PathTypeGeometryBuilder(materials)
 {
     private const float SupportHalfWidth = 0.075f;
 
@@ -34,8 +32,6 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
     protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         if (!PrepareRailingEdge(path, direction, ref start, ref end, baseHeight)) return;
-        
-        geometry.Color = path.IsQueue ? QueueRailing_Color : railingColor;
 
         var bottomOffset = Vector3.UnitY * ElevatedPlatformThickness;
         var topOffset = Vector3.UnitY * RailHeight;
@@ -54,8 +50,6 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
         PathSupportStationRegistry supportStations, float? supportBaseHeight)
     {
         GetSupportPositions(path, out var first, out var second);
-
-        geometry.Color = railingColor;
 
         AddSupportPole(path, surface, first, geometry, supportStations);
         AddSupportPole(path, surface, second, geometry, supportStations);
@@ -86,7 +80,7 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
         var start = new Vector3(position.X, bottom, position.Y);
         var end = new Vector3(position.X, top, position.Y);
 
-        if (supportStations.TryAddPole(start, end, geometry.Color))
+        if (supportStations.TryAddPole(start, end, geometry.Material))
             RoundPoleMeshBuilder.Build(start, end, SupportHalfWidth, SupportRadialSegments, 0, geometry);
     }
 }

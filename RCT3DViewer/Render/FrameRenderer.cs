@@ -396,8 +396,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             && resources.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources) {
             var supportPipeline = ui.WireframeEnabled ? pathSupportResources.WireframePipeline : pathSupportResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, supportPipeline);
+            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, resources.PathGraphicsResources!.DescriptorSet };
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pathSupportResources.PipelineLayout,
-                0, 1, in uniformDescriptorSet, 0, null);
+                0, 2, structureSets, 0, null);
             modelDescriptorsBound = false;
 
             var supportVertexBuffer = pathSupportResources.VertexBuffer;
@@ -415,8 +416,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             && resources.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources) {
             var railingPipeline = ui.WireframeEnabled ? railingResources.WireframePipeline : railingResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, railingPipeline);
+            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, resources.PathGraphicsResources!.DescriptorSet };
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, railingResources.PipelineLayout,
-                0, 1, in uniformDescriptorSet, 0, null);
+                0, 2, structureSets, 0, null);
             modelDescriptorsBound = false;
 
             var railingVertexBuffer = railingResources.VertexBuffer;
@@ -718,23 +720,6 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             DrawShadowRegions(commandBuffer, shadowResources.TerrainPipeline, terrainResources.VertexBuffer, terrainResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.Terrain);
 
-        if (pathMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.PathGraphicsResources is { IndexCount: > 0 } pathResources) {
-            DrawShadowRegions(commandBuffer, shadowResources.TerrainPipeline, pathResources.VertexBuffer, pathResources.IndexBuffer,
-                parkRegions, ShadowRegionCategory.Paths);
-        }
-
-        if (pathMesh is { } pathsWithSupports
-            && pathsWithSupports.Supports is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources)
-            DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, pathSupportResources.VertexBuffer, pathSupportResources.IndexBuffer,
-                parkRegions, ShadowRegionCategory.PathSupports);
-
-        if (pathMesh is { } pathsWithRailings
-            && pathsWithRailings.Railings is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources)
-            DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, railingResources.VertexBuffer, railingResources.IndexBuffer,
-                parkRegions, ShadowRegionCategory.PathRailings);
-
         if (trackMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.TrackGraphicsResources is { IndexCount: > 0 } trackResources)
             DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, trackResources.VertexBuffer, trackResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.Tracks);
@@ -760,6 +745,28 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         foreach (var (_, modelResources) in resources.TreeSceneryGraphicsResources)
             DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
+
+        if (pathMesh is { } && resources.PathGraphicsResources is { } pathAtlas) {
+            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, pathAtlas.DescriptorSet };
+            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, shadowResources.PathStructurePipelineLayout,
+                0, 2, structureSets, 0, null);
+            Vk.CmdPushConstants(commandBuffer, shadowResources.PathStructurePipelineLayout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                sizeof(uint), sizeof(uint), &cascadeIndex);
+
+            if (pathMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && pathAtlas.IndexCount > 0)
+                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, pathAtlas.VertexBuffer, pathAtlas.IndexBuffer,
+                    parkRegions, ShadowRegionCategory.Paths);
+
+            if (pathMesh.Supports is { Vertices.Length: > 0, Indices.Length: > 0 }
+                && resources.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources)
+                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, pathSupportResources.VertexBuffer, pathSupportResources.IndexBuffer,
+                    parkRegions, ShadowRegionCategory.PathSupports);
+
+            if (pathMesh.Railings is { Vertices.Length: > 0, Indices.Length: > 0 }
+                && resources.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources)
+                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, railingResources.VertexBuffer, railingResources.IndexBuffer,
+                    parkRegions, ShadowRegionCategory.PathRailings);
+        }
 
         if (pathMesh is { } pathsWithSurfaces
             && pathsWithSurfaces.Surfaces is { Vertices.Length: > 0, Indices.Length: > 0 }

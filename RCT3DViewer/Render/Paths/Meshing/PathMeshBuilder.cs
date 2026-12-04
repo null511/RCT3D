@@ -1,6 +1,4 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -65,8 +63,8 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 
         var geometry = new PathMeshGeometry();
         var surfaceGeometry = new PathSurfaceMeshGeometry();
-        var railingGeometry = new PathRailingMeshGeometry();
-        var supportGeometry = new PathRailingMeshGeometry();
+        var railingGeometry = new PathRailingMeshGeometry(80f);
+        var supportGeometry = new PathRailingMeshGeometry(96f);
         var supportStations = new PathSupportStationRegistry();
 
         foreach (var region in RenderRegionLayout.Enumerate(mapWidth, mapHeight)) {
@@ -104,19 +102,19 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 
 internal sealed class PathSupportStationRegistry
 {
-    private readonly HashSet<(Vector3 Start, Vector3 End, TrackRgba8 Color)> _poles = new();
+    private readonly HashSet<(Vector3 Start, Vector3 End, uint Material)> _poles = new();
 
-    public bool TryAddPole(Vector3 start, Vector3 end, TrackRgba8 color) => _poles.Add((start, end, color));
+    public bool TryAddPole(Vector3 start, Vector3 end, uint material) => _poles.Add((start, end, material));
 }
 
-internal sealed record PathMeshData(TerrainVertex[] Vertices, uint[] Indices, RenderRegionIndexRange[] Regions)
+internal sealed record PathMeshData(PathStructureVertex[] Vertices, uint[] Indices, RenderRegionIndexRange[] Regions)
 {
     public PathSurfaceMeshData Surfaces { get; init; } = new(Array.Empty<PathSurfaceVertex>(), Array.Empty<uint>(), Array.Empty<RenderRegionIndexRange>());
-    public PathRailingMeshData Supports { get; init; } = new(Array.Empty<TrackVertex>(), Array.Empty<uint>(), Array.Empty<RenderRegionIndexRange>());
-    public PathRailingMeshData Railings { get; init; } = new(Array.Empty<TrackVertex>(), Array.Empty<uint>(), Array.Empty<RenderRegionIndexRange>());
+    public PathRailingMeshData Supports { get; init; } = new(Array.Empty<PathStructureVertex>(), Array.Empty<uint>(), Array.Empty<RenderRegionIndexRange>());
+    public PathRailingMeshData Railings { get; init; } = new(Array.Empty<PathStructureVertex>(), Array.Empty<uint>(), Array.Empty<RenderRegionIndexRange>());
 
-    public PathMeshData(TerrainVertex[] vertices, uint[] indices)
+    public PathMeshData(PathStructureVertex[] vertices, uint[] indices)
         : this(vertices, indices, Array.Empty<RenderRegionIndexRange>()) {}
 }
 
-internal sealed record PathRailingMeshData(TrackVertex[] Vertices, uint[] Indices, RenderRegionIndexRange[] Regions);
+internal sealed record PathRailingMeshData(PathStructureVertex[] Vertices, uint[] Indices, RenderRegionIndexRange[] Regions);

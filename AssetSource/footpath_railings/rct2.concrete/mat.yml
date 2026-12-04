@@ -18,9 +18,18 @@ filters:
   normal-curve-y: 90
   normal-radius-x: 0.05
   normal-radius-y: 0.05
-- name: side
+- name: side-NS
   left: 0
-  top: 0.5
+  top: 0.515625
+  width: 1
+  height: 0.03125
+  normal-curve-x: 90
+  normal-curve-y: 90
+  normal-radius-x: 0.05
+  normal-radius-y: 0.8
+- name: side-WE
+  left: 0
+  top: 0.578125
   width: 1
   height: 0.03125
   normal-curve-x: 90

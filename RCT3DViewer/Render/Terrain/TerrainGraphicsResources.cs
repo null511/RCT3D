@@ -25,7 +25,8 @@ internal sealed unsafe class TerrainGraphicsResources(
     DescriptorSetLayout sharedModelSamplerDescriptorSetLayout = default,
     PrimitiveTopology topology = PrimitiveTopology.TriangleList,
     int instanceBufferCount = 1,
-    bool useVehicleMotion = false) : IDisposable
+    bool useVehicleMotion = false,
+    bool usePathStructureVertex = false) : IDisposable
 {
     private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
     private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
@@ -55,6 +56,7 @@ internal sealed unsafe class TerrainGraphicsResources(
     public Pipeline Pipeline { get; private set; }
     public Pipeline WireframePipeline { get; private set; }
     public DescriptorSet DescriptorSet { get; private set; }
+    public DescriptorSetLayout TextureDescriptorSetLayout => _descriptorSetLayout;
     public Buffer VertexBuffer => _vertexBuffer;
     public Buffer IndexBuffer => _indexBuffer;
     public Buffer InstanceBuffer => _instanceBuffers[_currentInstanceBuffer].Buffer;
@@ -114,7 +116,8 @@ internal sealed unsafe class TerrainGraphicsResources(
 
         var vertexStride = useInstances
             ? Marshal.SizeOf<ModelVertex>()
-            : useTrackVertexColor ? Marshal.SizeOf<TrackVertex>() : Marshal.SizeOf<TerrainVertex>();
+            : useTrackVertexColor ? Marshal.SizeOf<TrackVertex>()
+            : usePathStructureVertex ? Marshal.SizeOf<PathStructureVertex>() : Marshal.SizeOf<TerrainVertex>();
         var bindingDescriptions = new List<VertexInputBindingDescription> {
             new() {
                 Binding = 0,
@@ -135,6 +138,13 @@ internal sealed unsafe class TerrainGraphicsResources(
                 new() { Binding = 0, Location = 1, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<TrackVertex>(nameof(TrackVertex.Normal)) },
                 new() { Binding = 0, Location = 2, Format = Format.R8G8B8A8Unorm, Offset = (uint)Marshal.OffsetOf<TrackVertex>(nameof(TrackVertex.Color)) },
                 new() { Binding = 0, Location = 3, Format = Format.R8G8Unorm, Offset = (uint)Marshal.OffsetOf<TrackVertex>(nameof(TrackVertex.Roughness)) }
+            }
+            : usePathStructureVertex
+            ? new List<VertexInputAttributeDescription> {
+                new() { Binding = 0, Location = 0, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.Position)) },
+                new() { Binding = 0, Location = 1, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.Normal)) },
+                new() { Binding = 0, Location = 2, Format = Format.R32G32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.TextureCoordinate)) },
+                new() { Binding = 0, Location = 3, Format = Format.R32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.MaterialId)) }
             }
             : new List<VertexInputAttributeDescription> {
                 new() { Binding = 0, Location = 0, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<TerrainVertex>(nameof(TerrainVertex.Position)) },
@@ -665,6 +675,37 @@ internal sealed unsafe class TerrainGraphicsResources(
         void* vertexData;
         vk.MapMemory(device, _vertexBufferMemory, 0, vertexBufferSize, 0, &vertexData);
         var vertexSpan = new Span<TerrainVertex>(vertexData, vertices.Length);
+        vertices.AsSpan().CopyTo(vertexSpan);
+        vk.UnmapMemory(device, _vertexBufferMemory);
+
+        var indexBufferSize = checked(sizeof(uint) * (ulong)indices.Length);
+        AllocateBuffer(indexBufferSize, BufferUsageFlags.IndexBufferBit,
+            MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit, out _indexBuffer, out _indexBufferMemory);
+
+        void* indexData;
+        vk.MapMemory(device, _indexBufferMemory, 0, indexBufferSize, 0, &indexData);
+        var indexSpan = new Span<uint>(indexData, indices.Length);
+        indices.AsSpan().CopyTo(indexSpan);
+        vk.UnmapMemory(device, _indexBufferMemory);
+        IndexCount = checked((uint)indices.Length);
+    }
+
+    private void UploadMesh(PathStructureVertex[] vertices, uint[] indices)
+    {
+        if (vertices.Length == 0 || indices.Length == 0) {
+            ClearMesh();
+            return;
+        }
+
+        var vk = context.Api;
+        var device = context.LogicalDevice;
+        var vertexBufferSize = checked((ulong)Marshal.SizeOf<PathStructureVertex>() * (ulong)vertices.Length);
+        AllocateBuffer(vertexBufferSize, BufferUsageFlags.VertexBufferBit,
+            MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit, out _vertexBuffer, out _vertexBufferMemory);
+
+        void* vertexData;
+        vk.MapMemory(device, _vertexBufferMemory, 0, vertexBufferSize, 0, &vertexData);
+        var vertexSpan = new Span<PathStructureVertex>(vertexData, vertices.Length);
         vertices.AsSpan().CopyTo(vertexSpan);
         vk.UnmapMemory(device, _vertexBufferMemory);
 

@@ -1,4 +1,5 @@
 using RCT3D.Render.Paths;
+using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Terrain;
 using Silk.NET.Vulkan;
@@ -13,18 +14,22 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     private bool _disposed;
 
     public PipelineLayout PipelineLayout { get; private set; }
+    public PipelineLayout PathStructurePipelineLayout { get; private set; }
+    public Pipeline PathStructurePipeline { get; private set; }
     public Pipeline TerrainPipeline { get; private set; }
     public Pipeline TrackPipeline { get; private set; }
     public Pipeline ModelPipeline { get; private set; }
 
 
     public ShadowGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout,
-        DescriptorSetLayout modelTextureDescriptorSetLayout, DescriptorSetLayout modelSamplerDescriptorSetLayout)
+        DescriptorSetLayout modelTextureDescriptorSetLayout, DescriptorSetLayout modelSamplerDescriptorSetLayout,
+        DescriptorSetLayout pathTextureDescriptorSetLayout)
     {
         _context = context;
 
         try {
             CreatePipelineLayout(uniformDescriptorSetLayout, modelTextureDescriptorSetLayout, modelSamplerDescriptorSetLayout);
+            CreatePathStructureLayout(uniformDescriptorSetLayout, pathTextureDescriptorSetLayout);
             CreatePipelines(renderPass);
         }
         catch {
@@ -59,21 +64,47 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         PipelineLayout = layout;
     }
 
+    private void CreatePathStructureLayout(DescriptorSetLayout uniforms, DescriptorSetLayout textures)
+    {
+        var layouts = stackalloc DescriptorSetLayout[2] { uniforms, textures };
+        var push = new PushConstantRange {
+            StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+            Size = sizeof(uint) * 2
+        };
+        var info = new PipelineLayoutCreateInfo {
+            SType = StructureType.PipelineLayoutCreateInfo,
+            SetLayoutCount = 2,
+            PSetLayouts = layouts,
+            PushConstantRangeCount = 1,
+            PPushConstantRanges = &push
+        };
+        Check(_context.Api.CreatePipelineLayout(_context.LogicalDevice, in info, null, out var layout), "path structure shadow layout");
+        PathStructurePipelineLayout = layout;
+    }
+
     private void CreatePipelines(RenderPass renderPass)
     {
         var meshShader = default(ShaderModule);
         var modelShader = default(ShaderModule);
         var modelFragmentShader = default(ShaderModule);
+        var pathStructureVertexShader = default(ShaderModule);
+        var pathStructureFragmentShader = default(ShaderModule);
 
         try {
             meshShader = CreateVertexShader("mesh");
             modelShader = CreateShader("model.vert.spv");
             modelFragmentShader = CreateShader("model.frag.spv");
+            pathStructureVertexShader = CreateShader("pathStructure.vert.spv");
+            pathStructureFragmentShader = CreateShader("pathStructure.frag.spv");
+            PathStructurePipeline = CreatePipeline(pathStructureVertexShader, renderPass, (uint)Marshal.SizeOf<PathStructureVertex>(), false,
+                pathStructureFragmentShader, PathStructurePipelineLayout, true);
             TerrainPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TerrainVertex>(), false);
             TrackPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TrackVertex>(), false);
             ModelPipeline = CreatePipeline(modelShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true, modelFragmentShader);
         }
         finally {
+            if (pathStructureVertexShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, pathStructureVertexShader, null);
+            if (pathStructureFragmentShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, pathStructureFragmentShader, null);
             if (meshShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, meshShader, null);
             if (modelShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, modelShader, null);
             if (modelFragmentShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, modelFragmentShader, null);
@@ -103,7 +134,8 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         }
     }
 
-    private Pipeline CreatePipeline(ShaderModule vertexShader, RenderPass renderPass, uint vertexStride, bool useInstances, ShaderModule fragmentShader = default)
+    private Pipeline CreatePipeline(ShaderModule vertexShader, RenderPass renderPass, uint vertexStride, bool useInstances,
+        ShaderModule fragmentShader = default, PipelineLayout pipelineLayout = default, bool pathStructure = false)
     {
         var bindings = useInstances
             ? new[] {
@@ -122,6 +154,12 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
                 new VertexInputAttributeDescription { Location = 4, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = 16 },
                 new VertexInputAttributeDescription { Location = 5, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = 32 },
                 new VertexInputAttributeDescription { Location = 6, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = 48 }
+            }
+            : pathStructure
+            ? new[] {
+                new VertexInputAttributeDescription { Location = 0, Binding = 0, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.Position)) },
+                new VertexInputAttributeDescription { Location = 2, Binding = 0, Format = Format.R32G32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.TextureCoordinate)) },
+                new VertexInputAttributeDescription { Location = 3, Binding = 0, Format = Format.R32Sfloat, Offset = (uint)Marshal.OffsetOf<PathStructureVertex>(nameof(PathStructureVertex.MaterialId)) }
             }
             : new[] {
                 new VertexInputAttributeDescription { Location = 0, Binding = 0, Format = Format.R32G32B32Sfloat, Offset = 0 }
@@ -200,7 +238,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
             var pipelineInfo = new GraphicsPipelineCreateInfo {
                 SType = StructureType.GraphicsPipelineCreateInfo,
                 StageCount = (uint)stages.Length,
-                Layout = PipelineLayout,
+                Layout = pipelineLayout.Handle != 0 ? pipelineLayout : PipelineLayout,
                 RenderPass = renderPass,
                 Subpass = 0,
                 PVertexInputState = &vertexInput,
@@ -243,6 +281,8 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
 
         var vk = _context.Api;
         var device = _context.LogicalDevice;
+        if (PathStructurePipeline.Handle != 0) vk.DestroyPipeline(device, PathStructurePipeline, null);
+        if (PathStructurePipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PathStructurePipelineLayout, null);
         if (TerrainPipeline.Handle != 0) vk.DestroyPipeline(device, TerrainPipeline, null);
         if (TrackPipeline.Handle != 0) vk.DestroyPipeline(device, TrackPipeline, null);
         if (ModelPipeline.Handle != 0) vk.DestroyPipeline(device, ModelPipeline, null);

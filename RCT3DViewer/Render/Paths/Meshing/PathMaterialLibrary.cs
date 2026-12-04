@@ -1,6 +1,7 @@
 using RCT3D.Render.Paths.Builders;
 using RCT3D.Render.Terrain;
 using Serilog;
+using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -9,6 +10,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
 {
     private readonly IReadOnlyDictionary<uint, uint> _layers;
     private readonly IReadOnlyDictionary<uint, uint> _overrides;
+    private readonly ConcurrentDictionary<uint, byte> _missingMaterials = new();
 
     public int Width { get; }
     public int Height { get; }
@@ -37,7 +39,10 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
 
     public uint GetLayer(uint railingIdHash)
     {
-        return _layers.TryGetValue(ResolveRailingId(railingIdHash), out var layer) ? layer : FallbackLayer;
+        if (_layers.TryGetValue(ResolveRailingId(railingIdHash), out var layer)) return layer;
+        if (railingIdHash != 0 && !invisibleIdHashes.Contains(railingIdHash) && _missingMaterials.TryAdd(railingIdHash, 0))
+            Log.Warning("Missing path structure material for railing {RailingIdHash:X8}; using fallback", railingIdHash);
+        return FallbackLayer;
     }
 
     public bool IsVisible(uint railingsIdHash)

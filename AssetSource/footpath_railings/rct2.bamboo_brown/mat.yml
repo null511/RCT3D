@@ -10,18 +10,3 @@ normal:
 smooth:
   value: 0.2
 blend-mode: cutout
-filters:
-- name: top
-  left: 0
-  top: 0
-  width: 1
-  height: 0.5
-- name: side
-  left: 0
-  top: 0.5
-  width: 1
-  height: 0.03125
-  normal-curve-x: 90
-  normal-curve-y: 90
-  normal-radius-x: 0.05
-  normal-radius-y: 0.8

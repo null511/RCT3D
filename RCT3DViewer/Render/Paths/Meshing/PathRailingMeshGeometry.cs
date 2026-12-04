@@ -1,23 +1,20 @@
-using RCT3D.Render.Rides.Tracks;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
 
-internal sealed class PathRailingMeshGeometry : IPathGeometryWriter
+internal sealed class PathRailingMeshGeometry(float pixelRow) : IPathGeometryWriter
 {
-    private const byte Roughness = 250;
-    private const byte Metalness = 0;
-
     private readonly List<RenderRegionIndexRange> regions = new();
-    private readonly List<TrackVertex> vertices = new();
+    private readonly List<PathStructureVertex> vertices = new();
     private readonly List<uint> indices = new();
 
     private RenderRegionCoordinate region;
     private int firstVertex;
     private int firstIndex;
 
-    public TrackRgba8 Color { get; set; } = TrackRgba8.White;
+    public uint Material { get; set; }
 
+    private Vector2 MapUv(Vector2 uv) => new(uv.X / 64f, (pixelRow + uv.Y) / 128f);
 
     public void BeginRegion(RenderRegionCoordinate value)
     {
@@ -37,7 +34,7 @@ internal sealed class PathRailingMeshGeometry : IPathGeometryWriter
     public uint AddIndexedVertex(Vector3 position, Vector3 normal, Vector2 uv, uint material)
     {
         var index = (uint)vertices.Count;
-        vertices.Add(new TrackVertex(position, normal, Color, Roughness, Metalness));
+        vertices.Add(new PathStructureVertex(position, normal, MapUv(uv), Material));
         return index;
     }
 
@@ -54,12 +51,12 @@ internal sealed class PathRailingMeshGeometry : IPathGeometryWriter
     {
         var normal = expectedNormal ?? Vector3.Normalize(Vector3.Cross(b - a, c - a));
         if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0.0f)
-            (b, c) = (c, b);
+            (b, c, uvB, uvC) = (c, b, uvC, uvB);
 
         var firstIndex = (uint)vertices.Count;
-        vertices.Add(new TrackVertex(a, normal, Color, Roughness, Metalness));
-        vertices.Add(new TrackVertex(b, normal, Color, Roughness, Metalness));
-        vertices.Add(new TrackVertex(c, normal, Color, Roughness, Metalness));
+        vertices.Add(new PathStructureVertex(a, normal, MapUv(uvA), Material));
+        vertices.Add(new PathStructureVertex(b, normal, MapUv(uvB), Material));
+        vertices.Add(new PathStructureVertex(c, normal, MapUv(uvC), Material));
 
         indices.Add(firstIndex);
         indices.Add(firstIndex + 2);
@@ -70,7 +67,12 @@ internal sealed class PathRailingMeshGeometry : IPathGeometryWriter
     {
         var faceCenter = (a + b + c + d) * 0.25f;
         var normal = Vector3.Normalize(faceCenter - prismCenter);
-        AddTriangle(a, Vector2.Zero, b, Vector2.UnitX, c, Vector2.One, material, normal);
-        AddTriangle(a, Vector2.Zero, c, Vector2.One, d, Vector2.UnitY, material, normal);
+        var flipU = Vector3.Dot(Vector3.Cross(b - a, c - a), normal) > 0f;
+        var uvA = flipU ? Vector2.UnitX : Vector2.Zero;
+        var uvB = flipU ? Vector2.Zero : Vector2.UnitX;
+        var uvC = flipU ? Vector2.UnitY : Vector2.One;
+        var uvD = flipU ? Vector2.One : Vector2.UnitY;
+        AddTriangle(a, uvA, b, uvB, c, uvC, material, normal);
+        AddTriangle(a, uvA, c, uvC, d, uvD, material, normal);
     }
 }

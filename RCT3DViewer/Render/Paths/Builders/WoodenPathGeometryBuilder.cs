@@ -1,6 +1,5 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths.Meshing;
-using RCT3D.Render.Rides.Tracks;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Builders;
@@ -9,15 +8,11 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 {
     private const float BeamHalfWidth = 0.08f;
 
-    private static readonly TrackRgba8 WoodColor = new(148, 101, 55, 255);
-
     protected override bool CanBuildAboveObstacles => true;
 
 
     protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
-        geometry.Color = path.IsQueue ? QueueRailing_Color : WoodColor;
-
         BuildRailingEdge(path, direction, start, end, baseHeight, 3, geometry);
     }
 
@@ -37,8 +32,6 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
         var bottom = MathF.Ceiling((supportBaseHeight ?? terrainBottom) / shortHeight) * shortHeight;
         var top = path.BaseZ * WorldUnits.HeightPerBaseUnit + ElevatedPlatformTopOffset - ElevatedPlatformThickness;
         if (bottom >= top + (path.IsSloped ? shortHeight : 0f)) return;
-
-        geometry.Color = WoodColor;
 
         var wholeSegments = (int)MathF.Ceiling((top - bottom) / shortHeight);
 

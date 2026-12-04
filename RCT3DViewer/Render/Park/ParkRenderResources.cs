@@ -98,21 +98,22 @@ internal sealed unsafe class ParkRenderResources : IDisposable
             shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 4);
         TerrainGraphicsResources.CreatePipeline();
         PathGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout, MaterialTextureArrayData.From(PathMaterials),
-            shaderNameOverride: Path.Combine("object", "terrain"), createWireframePipeline: true, colorAttachmentCount: 4);
+            shaderNameOverride: Path.Combine("object", "pathStructure"), createWireframePipeline: true, colorAttachmentCount: 4, usePathStructureVertex: true);
         PathGraphicsResources.CreatePipeline();
         PathRailingGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout,
-            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true,
-            colorAttachmentCount: 4, useTrackVertexColor: true);
+            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "pathStructure"), createWireframePipeline: true,
+            colorAttachmentCount: 4, usePathStructureVertex: true);
         PathRailingGraphicsResources.CreatePipeline();
         PathSupportGraphicsResources = new TerrainGraphicsResources(DeviceContext!, DeferredTargets.GBufferRenderPass, UniformBufferResources.DescriptorSetLayout,
-            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "track"), createWireframePipeline: true,
-            colorAttachmentCount: 4, useTrackVertexColor: true);
+            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "pathStructure"), createWireframePipeline: true,
+            colorAttachmentCount: 4, usePathStructureVertex: true);
         PathSupportGraphicsResources.CreatePipeline();
         WaterGraphicsResources = new WaterGraphicsResources(DeviceContext!, DeferredTargets.WaterRenderPass, UniformBufferResources.DescriptorSetLayout, SkyTargets, DeferredTargets.ShadowTargets!);
         WaterGraphicsResources.CreatePipeline();
         ModelTextureHeap = new ModelTextureHeap(DeviceContext!, CommandPool);
         ShadowGraphicsResources = new ShadowGraphicsResources(DeviceContext!, DeferredTargets.ShadowTargets!.RenderPass,
-            UniformBufferResources.DescriptorSetLayout, ModelTextureHeap.DescriptorSetLayout, ModelTextureHeap.SamplerDescriptorSetLayout);
+            UniformBufferResources.DescriptorSetLayout, ModelTextureHeap.DescriptorSetLayout, ModelTextureHeap.SamplerDescriptorSetLayout,
+            PathGraphicsResources.TextureDescriptorSetLayout);
         InitializeSkyTextures();
         TerrainGraphicsResources.CreateTextureResources(CommandPool);
         PathGraphicsResources.CreateTextureResources(CommandPool);
@@ -244,7 +245,8 @@ internal sealed unsafe class ParkRenderResources : IDisposable
 
         try {
             replacementGraphics = new ShadowGraphicsResources(DeviceContext!, replacementTargets.RenderPass,
-                UniformBufferResources!.DescriptorSetLayout, ModelTextureHeap!.DescriptorSetLayout, ModelTextureHeap.SamplerDescriptorSetLayout);
+                UniformBufferResources!.DescriptorSetLayout, ModelTextureHeap!.DescriptorSetLayout, ModelTextureHeap.SamplerDescriptorSetLayout,
+                PathGraphicsResources!.TextureDescriptorSetLayout);
             deferredTargets.SetShadowTargets(replacementTargets);
             replacementPasses = new DeferredPassResources(DeviceContext!, RenderPass, deferredTargets, SkyTargets!, UniformBufferResources!);
         }
@@ -454,12 +456,12 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         PathRailingGraphicsResources?.Dispose();
         PathRailingGraphicsResources = null;
         ClearPathSurfaceGraphicsResources();
+        ShadowGraphicsResources?.Dispose();
+        ShadowGraphicsResources = null;
         PathGraphicsResources?.Dispose();
         PathGraphicsResources = null;
         TerrainGraphicsResources?.Dispose();
         TerrainGraphicsResources = null;
-        ShadowGraphicsResources?.Dispose();
-        ShadowGraphicsResources = null;
         ModelTextureHeap?.Dispose();
         ModelTextureHeap = null;
         DeferredPassResources?.Dispose();

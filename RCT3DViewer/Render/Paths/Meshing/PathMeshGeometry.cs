@@ -1,4 +1,3 @@
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -6,7 +5,7 @@ namespace RCT3D.Render.Paths.Meshing;
 internal sealed class PathMeshGeometry : IPathGeometryWriter
 {
     private readonly List<RenderRegionIndexRange> regions = new();
-    private readonly List<TerrainVertex> vertices = new();
+    private readonly List<PathStructureVertex> vertices = new();
     private readonly List<uint> indices = new();
 
     private RenderRegionCoordinate _region;
@@ -32,7 +31,7 @@ internal sealed class PathMeshGeometry : IPathGeometryWriter
     public uint AddIndexedVertex(Vector3 position, Vector3 normal, Vector2 uv, uint material)
     {
         var index = (uint)vertices.Count;
-        vertices.Add(new TerrainVertex(position, normal, uv, material));
+        vertices.Add(new PathStructureVertex(position, normal, uv, material));
         return index;
     }
 
@@ -51,9 +50,9 @@ internal sealed class PathMeshGeometry : IPathGeometryWriter
 
         var firstIndex = (uint)vertices.Count;
 
-        vertices.Add(new TerrainVertex(a, normal, uvA, material));
-        vertices.Add(new TerrainVertex(b, normal, uvB, material));
-        vertices.Add(new TerrainVertex(c, normal, uvC, material));
+        vertices.Add(new PathStructureVertex(a, normal, uvA, material));
+        vertices.Add(new PathStructureVertex(b, normal, uvB, material));
+        vertices.Add(new PathStructureVertex(c, normal, uvC, material));
 
         indices.Add(firstIndex);
         indices.Add(firstIndex + 2);

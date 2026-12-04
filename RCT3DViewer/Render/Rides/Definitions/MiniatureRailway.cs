@@ -8,8 +8,14 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class MiniatureRailway : RideDefinition
 {
-    private static readonly TrackRgba8 WoodColor = new(128, 107, 76, 255);
-    private static readonly TrackRailSpecularData WoodSpecular = new(250, 0);
+    private static readonly TrackRgba8 BallastColor = new(153, 152, 113, 255);
+    private static readonly TrackRailSpecularData BallastSpecular = new(220, 0);
+
+    private static readonly TrackRgba8 WoodColor = new(91, 52, 29, 255);
+    private static readonly TrackRailSpecularData WoodSpecular = new(180, 0);
+
+    private static readonly TrackRgba8 RailColor = new(187, 200, 209, 255);
+    private static readonly TrackRailSpecularData RailSpecular = new(80, 255);
 
 
     public MiniatureRailway() : base(RCTRideType.MiniatureRailway)
@@ -44,7 +50,8 @@ internal class MiniatureRailway : RideDefinition
                 new Vector2(-0.5f, -0.08f),
                 new Vector2(-1.2f, -0.28f),
             ], false) {
-                Color = new TrackRgba8(130, 113, 87, 255),
+                Color = BallastColor,
+                Specular = BallastSpecular,
             });
 
             // ties
@@ -81,8 +88,8 @@ internal class MiniatureRailway : RideDefinition
 
             new Vector2(centerX - halfWidth, baseY),
         ], false) {
-            Color = new TrackRgba8(187, 200, 209, 255),
-            Specular = new TrackRailSpecularData(80, 255),
+            Color = RailColor,
+            Specular = RailSpecular,
         };
     }
 }

@@ -1,5 +1,4 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Tracks;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -19,8 +18,6 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     public const byte DirectionNorth = 1;
     public const byte DirectionEast = 2;
     public const byte DirectionSouth = 3;
-
-    protected static readonly TrackRgba8 QueueRailing_Color = new(218, 223, 224, 255);
 
     private static readonly byte[] expectedSurfaceSlopeByPathDirection = [12, 9, 3, 6];
 
@@ -52,7 +49,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         if (!Materials.IsVisible(path.RailingsIdHash)
             || !(path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0)) return;
 
-        //geometry.Color = GetRailingColor(path);
+        geometry.Material = Materials.GetLayer(path.RailingsIdHash);
         AddRailings(path, geometry);
     }
 
@@ -73,7 +70,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             supportBaseHeight = highestObstacleTop;
         }
 
-        //geometry.Color = GetSupportColor(path);
+        geometry.Material = Materials.GetLayer(path.RailingsIdHash);
         AddSupports(path, surface, geometry, supportStations, supportBaseHeight);
     }
 
@@ -180,17 +177,23 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         if (rotateSurface)
             (topLeft, topRight, bottomRight, bottomLeft) = (bottomLeft, topLeft, topRight, bottomRight);
 
-        var sideTopLeft = new Vector2(0f, 0.5f);
-        var sideTopRight = new Vector2(1f, 0.5f);
-        var sideBottomRight = new Vector2(1f, 68f / 128f);
-        var sideBottomLeft = new Vector2(0f, 68f / 128f);
+        var eastWestRow = rotateSurface ? 66f : 74f;
+        var northSouthRow = rotateSurface ? 74f : 66f;
+        var eastWestTopLeft = new Vector2(0f, eastWestRow / 128f);
+        var eastWestTopRight = new Vector2(1f, eastWestRow / 128f);
+        var eastWestBottomRight = new Vector2(1f, (eastWestRow + 4f) / 128f);
+        var eastWestBottomLeft = new Vector2(0f, (eastWestRow + 4f) / 128f);
+        var northSouthTopLeft = new Vector2(0f, northSouthRow / 128f);
+        var northSouthTopRight = new Vector2(1f, northSouthRow / 128f);
+        var northSouthBottomRight = new Vector2(1f, (northSouthRow + 4f) / 128f);
+        var northSouthBottomLeft = new Vector2(0f, (northSouthRow + 4f) / 128f);
 
         geometry.AddPrismFace(topSouthWest, topSouthEast, topNorthEast, topNorthWest, center, material, topLeft, topRight, bottomRight, bottomLeft);
-        geometry.AddPrismFace(bottomSouthWest, bottomNorthWest, bottomNorthEast, bottomSouthEast, center, material, topLeft, topRight, bottomRight, bottomLeft);
-        geometry.AddPrismFace(topSouthWest, topNorthWest, bottomNorthWest, bottomSouthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
-        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material, sideTopRight, sideBottomRight, sideBottomLeft, sideTopLeft);
-        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material, sideTopRight, sideBottomRight, sideBottomLeft, sideTopLeft);
-        geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material, sideTopLeft, sideTopRight, sideBottomRight, sideBottomLeft);
+        geometry.AddPrismFace(bottomSouthWest, bottomNorthWest, bottomNorthEast, bottomSouthEast, center, material, topLeft, bottomLeft, bottomRight, topRight);
+        geometry.AddPrismFace(topSouthWest, topNorthWest, bottomNorthWest, bottomSouthWest, center, material, eastWestTopLeft, eastWestTopRight, eastWestBottomRight, eastWestBottomLeft);
+        geometry.AddPrismFace(topSouthEast, bottomSouthEast, bottomNorthEast, topNorthEast, center, material, eastWestTopRight, eastWestBottomRight, eastWestBottomLeft, eastWestTopLeft);
+        geometry.AddPrismFace(topSouthWest, bottomSouthWest, bottomSouthEast, topSouthEast, center, material, northSouthTopRight, northSouthBottomRight, northSouthBottomLeft, northSouthTopLeft);
+        geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material, northSouthTopLeft, northSouthTopRight, northSouthBottomRight, northSouthBottomLeft);
     }
 
     protected abstract void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry);
