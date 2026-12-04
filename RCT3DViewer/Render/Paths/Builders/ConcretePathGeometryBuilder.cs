@@ -1,7 +1,6 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Builders;

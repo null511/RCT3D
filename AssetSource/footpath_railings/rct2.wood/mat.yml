@@ -3,7 +3,7 @@ texture-height: 128
 wrap-x: false
 wrap-y: false
 normal:
-  noise: 2
+  noise: 3
 smooth:
   value: 0.1
 filters:

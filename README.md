@@ -148,7 +148,9 @@ The viewer loads path-surface directories from `RCT3DViewer\Assets\footpath_surf
 
 ## Path platform textures
 
-Platform textures can be placed in `RCT3DViewer\Assets\footpath_railings` as `<edition>.<name>.png`, with optional `_n` and `_s` companion maps. For example, `rct2.wood.png` maps to `rct2.footpath_railings.wood`. Atlases are 64x128: the top and bottom use pixels (0,0)–(64,64), and the sides use (0,64)–(64,68). Platforms select textures using their railing object IDs; the canonical bamboo IDs fall back to solid colors when their textures are missing. Other missing platform materials use `Assets\terrain_surface\missing.png`. Railings and supports use solid colors.
+Platform textures can be placed in `RCT3DViewer\Assets\footpath_railings` as `<edition>.<name>.png`, with optional `_n` and `_s` companion maps. For example, `rct2.wood.png` maps to `rct2.footpath_railings.wood`. Atlases are 64x128: the top and bottom use pixels (0,0)–(64,64), and the sides use (0,64)–(64,68). Platforms select textures using their railing object IDs; the canonical bamboo IDs fall back to solid colors when their textures are missing. Railings and supports use solid colors.
+
+The optional `footpath_railings\config.json` maps `<edition>.<name>` railing IDs to another railing ID, for example `"rct1ll.bamboo": "rct2.bamboo_brown"`. Overrides also select the target's railing and support geometry. Full object IDs can be used for legacy IDs, such as `"rct2.railings.wood": "rct2.wood"`. The special `_fallback` entry selects a material for missing textures without changing geometry; it must name a loaded texture or a built-in bamboo material. If omitted, missing materials use `Assets\terrain_surface\missing.png`. An override whose target texture is missing uses the fallback and logs a warning. Mappings do not chain, and invalid or duplicate entries are reported. Invisible railing IDs remain invisible and cannot be remapped.
 
 ## Vegetation textures
 

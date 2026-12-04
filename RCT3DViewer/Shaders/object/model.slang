@@ -79,8 +79,6 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 
     if (albedo.a < AlphaThreshold) discard;
 
-
-
     float3 geoNormal = normalize(input.normal);
     float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
 

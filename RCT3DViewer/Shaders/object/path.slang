@@ -55,16 +55,21 @@ GBufferOutput fragmentMain(VertexOutput input)
 	float2 dx = ddx(input.texCoord) * exp2(sceneUniforms.mipBias);
 	float2 dy = ddy(input.texCoord) * exp2(sceneUniforms.mipBias);
 	float3 uv = float3(input.texCoord, input.layer);
+
 	uint index = NonUniformResourceIndex(input.descriptorIndex);
 	float4 albedo = pathColors[index].SampleGrad(pathSampler, uv, dx, dy);
 	float4 normalMap = pathNormals[index].SampleGrad(pathSampler, uv, dx, dy);
 	float4 specular = pathSpecular[index].SampleGrad(pathSampler, uv, dx, dy);
-	float3 geoNormal = normalize(input.normal);
+
 	float3 tangent, bitangent;
+	float3 geoNormal = normalize(input.normal);
 	getTangent(input.texCoord, input.worldPosition, geoNormal, tangent, bitangent);
+
 	float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
 	float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
+
 	if (albedo.a < AlphaThreshold) discard;
+
 	GBufferOutput output;
 	output.albedo = float4(albedo.rgb, normalMap.b);
 	output.normals.xy = octohedral::encode(geoNormal);

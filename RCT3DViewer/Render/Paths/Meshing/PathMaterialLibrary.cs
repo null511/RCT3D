@@ -1,11 +1,14 @@
 using RCT3D.Render.Paths.Builders;
 using RCT3D.Render.Terrain;
+using Serilog;
+using System.Text.Json;
 
 namespace RCT3D.Render.Paths.Meshing;
 
 public sealed class PathMaterialLibrary : IMaterialLibrary
 {
     private readonly IReadOnlyDictionary<uint, uint> _layers;
+    private readonly IReadOnlyDictionary<uint, uint> _overrides;
 
     public int Width { get; }
     public int Height { get; }
@@ -17,7 +20,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
     public int LayerCount => ColorPixels.Length / (Width * Height * 4);
 
 
-    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> layers, uint fallbackLayer)
+    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> layers, IReadOnlyDictionary<uint, uint> overrides, uint fallbackLayer)
     {
         Width = width;
         Height = height;
@@ -26,11 +29,15 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
         SpecularPixels = specularPixels;
         FallbackLayer = fallbackLayer;
         _layers = layers;
+        _overrides = overrides;
     }
+
+    internal uint ResolveRailingId(uint railingIdHash) =>
+        _overrides.TryGetValue(railingIdHash, out var target) ? target : railingIdHash;
 
     public uint GetLayer(uint railingIdHash)
     {
-        return _layers.TryGetValue(railingIdHash, out var layer) ? layer : FallbackLayer;
+        return _layers.TryGetValue(ResolveRailingId(railingIdHash), out var layer) ? layer : FallbackLayer;
     }
 
     public bool IsVisible(uint railingsIdHash)
@@ -55,10 +62,11 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
             throw new InvalidDataException($"Path platform textures require a 64x128 fallback image, got {builder.Width}x{builder.Height / 2}.");
 
         LoadPlatforms(textureRoot, builder, railingLayers);
+        var overrides = LoadOverrides(textureRoot, railingLayers, ref fallbackLayer);
 
         var (color, normal, specular) = builder.Build();
 
-        return new PathMaterialLibrary(builder.Width!.Value, builder.Height!.Value, color, normal, specular, railingLayers, fallbackLayer);
+        return new PathMaterialLibrary(builder.Width!.Value, builder.Height!.Value, color, normal, specular, railingLayers, overrides, fallbackLayer);
     }
 
     private static void LoadPlatforms(string assetRoot, MaterialLibraryBuilder builder, Dictionary<uint, uint> railingLayers)
@@ -86,6 +94,70 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
 
         if (!railingLayers.ContainsKey(TerrainMaterialLibrary.HashObjectId(BlackBambooPathGeometryBuilder.ObjectId)))
             builder.AddSolidColor(BlackBambooPathGeometryBuilder.ObjectId, 38, 32, 25, railingLayers);
+    }
+
+    private static Dictionary<uint, uint> LoadOverrides(string assetRoot, IReadOnlyDictionary<uint, uint> layers, ref uint fallbackLayer)
+    {
+        var configPath = Path.Combine(assetRoot, "footpath_railings", "config.json");
+        var overrides = new Dictionary<uint, uint>();
+        if (!File.Exists(configPath)) return overrides;
+
+        JsonDocument document;
+        try {
+            using var stream = File.OpenRead(configPath);
+            document = JsonDocument.Parse(stream);
+        }
+        catch (JsonException error) {
+            throw new InvalidDataException($"Invalid path railing configuration '{configPath}': {error.Message}", error);
+        }
+
+        using (document) {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Path railing configuration must be a JSON object: '{configPath}'.");
+
+            var sourceIds = new HashSet<uint>();
+            var fallbackDefined = false;
+            foreach (var property in document.RootElement.EnumerateObject()) {
+                if (property.Value.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException($"Path railing mapping '{property.Name}' must have a string target in '{configPath}'.");
+
+                var targetId = ParseRailingId(property.Value.GetString()!, configPath);
+                var targetHash = TerrainMaterialLibrary.HashObjectId(targetId);
+                if (invisibleIdHashes.Contains(targetHash))
+                    throw new InvalidDataException($"Path railing mapping '{property.Name}' targets invisible railing '{targetId}' in '{configPath}'.");
+
+                if (property.Name == "_fallback") {
+                    if (fallbackDefined)
+                        throw new InvalidDataException($"Duplicate path railing fallback in '{configPath}'.");
+                    if (!layers.TryGetValue(targetHash, out var targetLayer))
+                        throw new InvalidDataException($"Path railing fallback material '{targetId}' is unavailable in '{configPath}'.");
+                    fallbackDefined = true;
+                    fallbackLayer = targetLayer;
+                    continue;
+                }
+
+                if (!layers.ContainsKey(targetHash))
+                    Log.Warning("Path railing mapping {Source} targets {Target}, which has no material; using the fallback", property.Name, targetId);
+
+                var sourceId = ParseRailingId(property.Name, configPath);
+                var sourceHash = TerrainMaterialLibrary.HashObjectId(sourceId);
+                if (invisibleIdHashes.Contains(sourceHash))
+                    throw new InvalidDataException($"Invisible path railing '{sourceId}' cannot be remapped in '{configPath}'.");
+                if (!sourceIds.Add(sourceHash))
+                    throw new InvalidDataException($"Duplicate or colliding path railing mapping '{sourceId}' in '{configPath}'.");
+                overrides.Add(sourceHash, targetHash);
+            }
+        }
+
+        return overrides;
+    }
+
+    private static string ParseRailingId(string name, string configPath)
+    {
+        var parts = name.Split('.');
+        if (parts.Length < 2 || parts.Any(part => part.Length == 0 || part.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_' && c != '-')))
+            throw new InvalidDataException($"Invalid path railing identifier '{name}' in '{configPath}'.");
+        return parts.Length == 2 ? $"{parts[0]}.footpath_railings.{parts[1]}" : name;
     }
 
     private static readonly HashSet<uint> invisibleIdHashes = [

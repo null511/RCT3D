@@ -57,9 +57,10 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 {
     float3 layer = float3(input.texCoord, input.materialId);
     float4 albedo = terrainTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
-    albedo.rgb *= input.tint;
     float4 normalMap = terrainNormalTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
     float4 specularMap = terrainSpecularTextures.SampleBias(terrainSampler, layer, sceneUniforms.mipBias);
+
+    albedo.rgb *= input.tint;
 
     float3 geoNormal = normalize(input.normal);
     float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
@@ -68,10 +69,8 @@ GBufferOutput fragmentMain(VertexStageOutput input)
     getTangent(input.texCoord, input.worldPosition, geoNormal, tangent, bitangent);
     float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
 
-    // TODO: AO is not being stored in the GBuffer
-
     GBufferOutput output;
-	output.albedo = albedo;
+	output.albedo = float4(albedo.rgb, normalMap.b);
     output.normals.xy = octohedral::encode(geoNormal);
     output.normals.zw = octohedral::encode(texNormal);
     output.specular = specularMap;
