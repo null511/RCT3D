@@ -55,8 +55,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 texNormal = octohedral::decode(normalsMap.zw);
 
         float ao = albedoMap.a;
-        //float roughness = max(specularMap.r, 0.04);
-        float roughness = pow2(specularMap.r);
+        float roughness = max(specularMap.r, 0.02);
         float metalness = specularMap.g;
         float sss = specularMap.b;
         float emission = fract(specularMap.a);

@@ -17,5 +17,5 @@ public struct RCTTileSurfaceData
     public byte GrassState;
     public byte CanGrowGrass;
     public byte SurfacePaletteIndex;
-    public byte Reserved1;
+    public byte ParkFences;
 }

@@ -136,6 +136,14 @@ Place each bin, lamp or bench model at `RCT3DViewer\Assets\footpath_item\<editio
 
 Only matching models are rendered; unmatched accessories are skipped and their identifier hashes are logged. The old lamp and bench manifests and default models are not used as fallbacks. Raw legacy DAT objects can have no modern identifier, so they cannot necessarily match these filenames. Unsupported path additions such as fountains are not rendered by this catalog. Invalid model filenames or models that fail to load report an error.
 
+## Park-boundary fence models
+
+Automatic park boundaries use `RCT3DViewer\Assets\fence\boundary-flat.glb` and `boundary-diag.glb`. Placement follows OpenRCT2's surface-tile boundary mask, including park-entrance gaps, rather than ordinary scenery elements. Each fence belongs to the unowned tile and its origin is inset a fixed 0.125 world units toward that tile's center.
+
+Models retain their authored scale and bottom-face-center origin: Y is up, X spans one three-unit tile edge, and Z is thickness. The diagonal model has a 1.5-unit fall along +X (bottom Y=+0.75 at X=-1.5 and Y=-0.75 at X=+1.5). Fences use the unowned tile's edge endpoint heights, including raised-flat and steep-slope edges, and rotate around Y without pitching posts. The inset changes lateral placement only; height remains anchored to the original boundary edge. Required models that cannot load report a park-load error.
+
+Fences use scenery render distance, region culling, wireframe, and shadows. Boundaries reflect the park-load snapshot; reload after changing land ownership externally. Placed wall/fence scenery and other boundary styles are not supported yet.
+
 ## Stall models
 
 Place each shop or facility model at `RCT3DViewer\Assets\ride\<edition>.<name>.glb`. For example, `rct1.toilets.glb` corresponds to the OpenRCT2 object ID `rct1.ride.toilets`. Different objects in the same ride category need their own filenames. Models keep their authored scale and origin: Y is up, the origin is at the center of the tile at base height, and the front faces +Z. One tile is three world units wide. The viewer rotates the model with the stall direction.

@@ -439,6 +439,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
             foreach (var batch in region.Trees)
                 batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
+
+            foreach (var batch in region.BoundaryFences)
+                batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
         }
 
         if (ui.DebugTrackPaths && resources.VehiclePathGraphicsResources is { IndexCount: > 0 } lineResources) {
@@ -744,6 +747,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
 
         foreach (var (_, modelResources) in resources.TreeSceneryGraphicsResources)
+            DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
+
+        foreach (var modelResources in resources.BoundaryFenceGraphicsResources)
             DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
 
         if (pathMesh is { } && resources.PathGraphicsResources is { } pathAtlas) {

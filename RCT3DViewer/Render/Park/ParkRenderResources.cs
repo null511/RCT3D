@@ -49,6 +49,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public VegetationBuilder? TreeSceneryAssets { get; private set; }
     public List<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> PathAccessoryGraphicsResources { get; } = new();
     public List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources { get; } = new();
+    public List<ModelGraphicsResources> BoundaryFenceGraphicsResources { get; } = new();
     public List<ModelGraphicsResources> RideEntranceModelResources { get; } = new();
     public PipelineLayout PipelineLayout => TerrainGraphicsResources?.PipelineLayout ?? default;
     public DescriptorSet TerrainDescriptorSet => TerrainGraphicsResources?.DescriptorSet ?? default;
@@ -434,6 +435,10 @@ internal sealed unsafe class ParkRenderResources : IDisposable
             resources.Dispose();
 
         TreeSceneryGraphicsResources.Clear();
+        foreach (var resources in BoundaryFenceGraphicsResources)
+            resources.Dispose();
+
+        BoundaryFenceGraphicsResources.Clear();
         foreach (var resources in RideEntranceModelResources)
             resources.Dispose();
 

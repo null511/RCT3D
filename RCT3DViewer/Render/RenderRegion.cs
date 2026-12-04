@@ -85,6 +85,7 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
     public List<RenderRegionModelBatch> RideEntranceModels { get; } = new();
     public List<RenderRegionModelBatch> PathAccessories { get; } = new();
     public List<RenderRegionModelBatch> Trees { get; } = new();
+    public List<RenderRegionModelBatch> BoundaryFences { get; } = new();
     public List<RenderRegionModelBatch> Vehicles { get; } = new();
 
     public void IncludeStaticBounds(AxisAlignedBounds bounds)
