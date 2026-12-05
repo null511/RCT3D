@@ -1,10 +1,13 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Paths.Builders;
+using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
 
 internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurfaceMaterials surfaceMaterials)
 {
+    private static readonly uint woodenRailingIdHash = TerrainMaterialLibrary.HashObjectId("rct2.footpath_railings.wood");
     private readonly Dictionary<uint, PathTypeGeometryBuilder> buildersByRailingIdHash = new();
 
 
@@ -32,7 +35,9 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         return visible.ToArray();
     }
 
-    public PathMeshData Build(ReadOnlySpan<RCTTilePathData> paths, ReadOnlySpan<RCTTileSurfaceData> surfaces, MapOccupancyMap occupancy, int mapWidth, int mapHeight)
+    public PathMeshData Build(ReadOnlySpan<RCTTilePathData> paths, ReadOnlySpan<RCTTrackElementData> tracks,
+        ReadOnlySpan<RCTRideEntranceData> entrances, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        MapOccupancyMap occupancy, int mapWidth, int mapHeight)
     {
         if (surfaces.Length < checked(mapWidth * mapHeight))
             throw new InvalidDataException("OpenRCT2 returned fewer terrain surfaces than the map dimensions require.");
@@ -61,6 +66,52 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
             regionPaths.Add(path);
         }
 
+        var buildingPlatformsByRegion = new Dictionary<RenderRegionCoordinate, List<RCTTilePathData>>();
+        foreach (var track in tracks) {
+            if (track.IsShopOrFacility == 0) continue;
+            AddBuildingPlatform(track.TileX, track.TileY, track.BaseHeight, track.Direction);
+        }
+
+        foreach (var entrance in entrances) {
+            if (entrance.EntranceType is not (RCTRideEntranceType.Entrance or RCTRideEntranceType.Exit))
+                throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance type {(byte)entrance.EntranceType}.");
+            AddBuildingPlatform(entrance.TileX, entrance.TileY, entrance.BaseHeight, entrance.Direction);
+        }
+
+        void AddBuildingPlatform(int tileX, int tileY, byte baseHeight, byte direction)
+        {
+            if ((uint)tileX >= (uint)mapWidth || (uint)tileY >= (uint)mapHeight)
+                throw new InvalidDataException($"OpenRCT2 returned a building platform outside the {mapWidth}x{mapHeight} map.");
+            if (direction > 3)
+                throw new InvalidDataException($"OpenRCT2 returned an invalid building platform direction {direction}.");
+
+            var height = baseHeight * WorldUnits.HeightPerBaseUnit;
+            if (occupancy.GetTerrainHeight(tileX, tileY, 0f, 0f) >= height
+                && occupancy.GetTerrainHeight(tileX, tileY, 1f, 0f) >= height
+                && occupancy.GetTerrainHeight(tileX, tileY, 1f, 1f) >= height
+                && occupancy.GetTerrainHeight(tileX, tileY, 0f, 1f) >= height) return;
+
+            var region = new RenderRegionCoordinate(
+                tileX / RenderRegionLayout.RegionSizeInTiles,
+                tileY / RenderRegionLayout.RegionSizeInTiles);
+            if (!buildingPlatformsByRegion.TryGetValue(region, out var platforms)) {
+                platforms = new List<RCTTilePathData>();
+                buildingPlatformsByRegion.Add(region, platforms);
+            }
+
+            // Native neSw wooden supports rotate to nwSe for odd directions.
+            platforms.Add(new RCTTilePathData {
+                TileX = tileX,
+                TileY = tileY,
+                BaseZ = baseHeight,
+                RailingsIdHash = woodenRailingIdHash,
+                SupportOrientation = (direction & 1) == 0
+                    ? RCTPathSupportOrientation.NorthEastSouthWest
+                    : RCTPathSupportOrientation.NorthWestSouthEast
+            });
+        }
+
+        var woodenBuilder = new WoodenPathGeometryBuilder(materials);
         var geometry = new PathMeshGeometry();
         var surfaceGeometry = new PathSurfaceMeshGeometry();
         var railingGeometry = new PathRailingMeshGeometry(80f);
@@ -68,7 +119,11 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         var supportStations = new PathSupportStationRegistry();
 
         foreach (var region in RenderRegionLayout.Enumerate(mapWidth, mapHeight)) {
-            if (!pathsByRegion.TryGetValue(region, out var regionPaths)) continue;
+            if (!pathsByRegion.TryGetValue(region, out var regionPaths))
+                regionPaths = [];
+            if (!buildingPlatformsByRegion.TryGetValue(region, out var buildingPlatforms))
+                buildingPlatforms = [];
+            if (regionPaths.Count == 0 && buildingPlatforms.Count == 0) continue;
 
             geometry.BeginRegion(region);
             surfaceGeometry.BeginRegion(region);
@@ -85,6 +140,9 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
                 builder.AddPathRailings(path, surface, railingGeometry);
             }
 
+            foreach (var platform in buildingPlatforms)
+                woodenBuilder.AddPlatform(platform, geometry);
+
             geometry.EndRegion();
             surfaceGeometry.EndRegion();
             railingGeometry.EndRegion();
@@ -93,6 +151,9 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
             foreach (var path in regionPaths)
                 buildersByRailingIdHash[path.RailingsIdHash].AddPathSupports(
                     path, surfaces[path.TileY * mapWidth + path.TileX], occupancy, supportGeometry, supportStations);
+            foreach (var platform in buildingPlatforms)
+                woodenBuilder.AddPathSupports(
+                    platform, surfaces[platform.TileY * mapWidth + platform.TileX], occupancy, supportGeometry, supportStations);
             supportGeometry.EndRegion();
         }
 

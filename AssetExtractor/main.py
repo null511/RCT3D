@@ -9,6 +9,8 @@ from exporters.RideStations import RideStations
 from exporters.Terrain import Terrain
 from exporters.Vegetation import Vegetation
 from exporters.Vehicles import Vehicles
+from exporters.WallSprites import WallSprites
+from exporters.Walls import Walls
 from exporters.UiSprites import export_ui
 from exporter import Exporter
 
@@ -81,6 +83,18 @@ def main():
     )
 
     exports.add_argument(
+        "--export-wall-sprites",
+        action="store_true",
+        help="Export all original RCT2 Brick Wall sprites for review.",
+    )
+
+    exports.add_argument(
+        "--export-walls",
+        action="store_true",
+        help="Export one square reference and recolour mask per installed wall object.",
+    )
+
+    exports.add_argument(
         "--export-vehicle", metavar="OBJECT_PATH",
         help="Export the four primary flat-track views for every car in a ride object.",
     )
@@ -129,6 +143,12 @@ def main():
 
     if args.export_vegetation:
         return 0 if Vegetation.run() else 1
+
+    if args.export_wall_sprites:
+        return 0 if WallSprites.export_brick_wall() else 1
+
+    if args.export_walls:
+        return 0 if Walls.export_all() else 1
 
     if args.export_vehicle:
         return 0 if Vehicles.export_vehicle(args.export_vehicle, args.vehicle_metadata) else 1

@@ -41,8 +41,11 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             AddSurface(path, surfaceGeometry, surfaceMaterials.GetMaterial(path));
 
         if (ShouldDrawSupports(path, surface))
-            BuildElevatedPlatformSlab(path, geometry, Materials.GetLayer(path.RailingsIdHash));
+            AddPlatform(path, geometry);
     }
+
+    public void AddPlatform(RCTTilePathData path, PathMeshGeometry geometry) =>
+        BuildElevatedPlatformSlab(path, geometry, Materials.GetLayer(path.RailingsIdHash));
 
     public void AddPathRailings(RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry)
     {

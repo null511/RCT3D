@@ -33,6 +33,28 @@ The full raw sprite set and original drawing offsets are saved under `RAW_DIR\Ve
 
 Reruns replace only the named final outputs. Missing files, incompatible metadata, or export failures report an error and return a nonzero exit code. Running without `--export-vehicle` keeps the existing extraction/processing workflow; the vehicle command does not process vegetation or deploy assets into the viewer.
 
+## Brick wall sprite review
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-wall-sprites
+```
+
+Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for OpenRCT2. The command validates the installed `rct2.scenery_wall.wbr1` object definition and exports `GAME_PATH\ObjData\WBR1.DAT` directly. It exports only the original Brick Wall, not a gate or the alternate Brick Wall object.
+
+The complete sprite set is written to `RAW_DIR\scenery_wall\rct2.wbr1`. Numbered PNGs retain the original sprite pixels; `sprite_offsets.json` maps zero-based indices to filenames and original drawing offsets, with `null` for empty slots. This action does not produce a square texture or deploy assets to the viewer. Exports are staged before publication. Reruns replace the six numbered sprite slots and offsets, removing a numbered PNG if that slot is empty; other files are left untouched. Missing input, incompatible metadata and export failures report an error and return a nonzero exit code.
+
+## Wall reference textures
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-walls
+```
+
+Configure `OPENRCT2_BIN`, `GAME_PATH` for RCT2 and `RCT1_PATH` for RCT1 Loopy Landscapes in `configuration.py`. The command discovers installed wall object definitions and exports their first referenced image directly from the RCT2 DAT, packed object archive or RCT1 CSG data; it does not substitute OpenRCT2 fallback sprites. CSG objects require `Data\CSG1I.DAT` and `Data\CSG1.DAT` (or `CSG1.1`), with the alternate index location `RCTdeluxe_install\Data\CSG1I.DAT` also supported. Unsupported references, missing game data and other failures are reported per object; remaining walls are attempted and any failure returns a nonzero exit code.
+
+`OUTPUT_DIR\scenery_wall` receives `<edition>.<name>.png` and `<edition>.<name>-mask.png` per successful object. The first is a 32x32 RGBA reference, straightened from object image 0 and uniformly scaled to fit with transparent padding. The second is a matching RGB mask with binary primary, secondary and tertiary recolour membership in R, G and B; non-recolourable walls have a black mask. Source colours and shade detail are retained in the reference image. Both use nearest-neighbour sampling.
+
+Only image 0 is used, including for doors, glass and animated objects: separate layers, scrolling text, alternate faces and frames are not composed, so these may be incomplete references. Outputs are staged before replacement; a failed conversion leaves previous outputs in place, and unrelated files are not deleted. These exports are not automatically deployed to the viewer.
+
 ## Path sprites and textures
 
 ```powershell
