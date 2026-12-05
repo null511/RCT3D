@@ -7,7 +7,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 53;
+    private const uint ExpectedAbiVersion = 56;
     private const int DateTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 40;
     private const int ExpectedPeepDataSize = 26;
@@ -79,6 +79,20 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int CopyVehicleDataDelegate(IntPtr context, RCTVehicleData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyVehicleAudioDelegate(IntPtr context, RCTVehicleAudio* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyRideAudioDelegate(IntPtr context, RCTRideAudio* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ReadMusicAssetDelegate(IntPtr context, ushort rideId, uint track, ulong offset,
+        byte* output, ulong capacity, out ulong totalSize, out ulong bytesRead);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ReadSoundAssetDelegate(IntPtr context, byte soundId, ulong offset, byte* output, ulong capacity,
+        out ulong totalSize, out ulong bytesRead, out uint kind, out uint sampleIndex, out int modifier);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CopyVehiclePathSamplesDelegate(IntPtr context, RCTVehiclePathSample* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -134,6 +148,11 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly GetParkStatusDelegate _getParkStatus;
     private readonly GetVehicleCountDelegate _getVehicleCount;
     private readonly CopyVehicleDataDelegate _copyVehicleData;
+    private readonly CopyVehicleAudioDelegate _copyVehicleAudio;
+    private readonly GetVehicleCountDelegate _getRideAudioCount;
+    private readonly CopyRideAudioDelegate _copyRideAudio;
+    private readonly ReadMusicAssetDelegate _readMusicAsset;
+    private readonly ReadSoundAssetDelegate _readSoundAsset;
     private readonly GetVehicleCountDelegate _getVehiclePathSampleCount;
     private readonly CopyVehiclePathSamplesDelegate _copyVehiclePathSamples;
     private readonly GetVehicleLookAheadDelegate _getVehicleLookAhead;
@@ -209,6 +228,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
                 throw new InvalidOperationException("RCTPaletteEntry must be 4 bytes to match the OpenRCT2 adapter ABI.");
             if (Marshal.SizeOf<RCTParkStatus>() != 36)
                 throw new InvalidOperationException("RCTParkStatus must be 36 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RCTVehicleAudio>() != 30 || Marshal.SizeOf<RCTRideAudio>() != 56
+                || Marshal.OffsetOf<RCTRideAudio>(nameof(RCTRideAudio.MusicStoppedByBreakdown)).ToInt32() != 55)
+                throw new InvalidOperationException("Managed audio snapshots do not match the OpenRCT2 adapter ABI.");
 
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
             if (Marshal.SizeOf<RCTVehiclePathSample>() != 48
@@ -236,6 +258,11 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _getParkStatus = Bind<GetParkStatusDelegate>("rct3d_openrct2_get_park_status");
             _getVehicleCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_vehicle_count");
             _copyVehicleData = Bind<CopyVehicleDataDelegate>("rct3d_openrct2_copy_vehicle_data");
+            _copyVehicleAudio = Bind<CopyVehicleAudioDelegate>("rct3d_openrct2_copy_vehicle_audio");
+            _getRideAudioCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_ride_audio_count");
+            _copyRideAudio = Bind<CopyRideAudioDelegate>("rct3d_openrct2_copy_ride_audio");
+            _readMusicAsset = Bind<ReadMusicAssetDelegate>("rct3d_openrct2_read_music_asset");
+            _readSoundAsset = Bind<ReadSoundAssetDelegate>("rct3d_openrct2_read_sound_asset");
             _getVehiclePathSampleCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_vehicle_path_sample_count");
             _copyVehiclePathSamples = Bind<CopyVehiclePathSamplesDelegate>("rct3d_openrct2_copy_vehicle_path_samples");
             _getVehicleLookAhead = Bind<GetVehicleLookAheadDelegate>("rct3d_openrct2_get_vehicle_look_ahead");
@@ -433,6 +460,53 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RCTVehicleData* pointer = output)
             ThrowIfFailed(_copyVehicleData(_context, pointer, (ulong)output.Length));
+    }
+
+    public RCTVehicleAudio[] ReadVehicleAudio()
+    {
+        var count = GetVehicleCount();
+        if (count > int.MaxValue) throw new InvalidOperationException($"Too many vehicle audio records: {count}.");
+        var result = new RCTVehicleAudio[(int)count];
+        fixed (RCTVehicleAudio* pointer = result)
+            ThrowIfFailed(_copyVehicleAudio(_context, pointer, count));
+        return result;
+    }
+
+    public RCTRideAudio[] ReadRideAudio()
+    {
+        ThrowIfFailed(_getRideAudioCount(_context, out var count));
+        if (count > int.MaxValue) throw new InvalidOperationException($"Too many ride audio records: {count}.");
+        var result = new RCTRideAudio[(int)count];
+        fixed (RCTRideAudio* pointer = result)
+            ThrowIfFailed(_copyRideAudio(_context, pointer, count));
+        return result;
+    }
+
+    public byte[] ReadMusicAsset(ushort rideId, uint track)
+    {
+        ThrowIfFailed(_readMusicAsset(_context, rideId, track, 0, null, 0, out var length, out _));
+        if (length == 0 || length > RCT3D.Audio.AudioAsset.MaxEncodedBytes)
+            throw new InvalidOperationException($"Invalid or oversized music asset: {length} bytes.");
+        var data = new byte[(int)length];
+        fixed (byte* pointer = data) {
+            ThrowIfFailed(_readMusicAsset(_context, rideId, track, 0, pointer, length, out var actual, out var read));
+            if (actual != length || read != length) throw new InvalidOperationException("Music asset changed while reading.");
+        }
+        return data;
+    }
+
+    public (byte[] Data, uint Kind, uint SampleIndex, int Modifier) ReadSoundAsset(byte soundId)
+    {
+        ThrowIfFailed(_readSoundAsset(_context, soundId, 0, null, 0, out var length, out _, out var kind, out var index, out var modifier));
+        if (length == 0 || length > RCT3D.Audio.AudioAsset.MaxEncodedBytes)
+            throw new InvalidOperationException($"Invalid or oversized sound asset: {length} bytes.");
+        var data = new byte[(int)length];
+        fixed (byte* pointer = data) {
+            ThrowIfFailed(_readSoundAsset(_context, soundId, 0, pointer, length, out var actual, out var read, out var actualKind, out var actualIndex, out var actualModifier));
+            if (actual != length || read != length || kind != actualKind || index != actualIndex || modifier != actualModifier)
+                throw new InvalidOperationException("Sound asset changed while reading.");
+        }
+        return (data, kind, index, modifier);
     }
 
     public ushort CreatePeep(int x, int y, int z)

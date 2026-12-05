@@ -13,6 +13,14 @@ internal sealed class ViewerUiController
 {
     private readonly ILogger logger;
     private readonly ViewerCommandQueue commands;
+    private readonly AudioOptionsStore audioOptionsStore;
+    private AudioOptionsSettings appliedAudioOptions = new();
+    private bool showAudioOptions;
+    private bool audioMuted;
+    private float effectsVolume = 1.0f;
+    private float musicVolume = 1.0f;
+    private string? audioError;
+    private bool showAudioError;
 
     private string? _loadedParkPath;
     private string? _parkLoadError;
@@ -99,6 +107,9 @@ internal sealed class ViewerUiController
     //public bool HasParkLoadError => _parkLoadError is not null;
     public bool IsParkLoading => _isParkLoading;
     public GraphicsOptionsSettings AppliedGraphicsOptions => _appliedGraphicsOptions;
+    public bool AudioMuted => audioMuted;
+    public float EffectsVolume => effectsVolume;
+    public float MusicVolume => musicVolume;
 
     private bool HasPendingGraphicsOptions => CaptureGraphicsOptions() != _appliedGraphicsOptions
                                               || _selectedShadowResolution != _appliedShadowResolution
@@ -116,10 +127,19 @@ internal sealed class ViewerUiController
     public ViewerUiController(
         ILogger<ViewerUiController> logger,
         GraphicsOptionsStore graphicsOptionsStore,
+        AudioOptionsStore audioOptionsStore,
         ViewerCommandQueue commands)
     {
         this.logger = logger;
         this.commands = commands;
+        this.audioOptionsStore = audioOptionsStore;
+        try {
+            appliedAudioOptions = audioOptionsStore.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) {
+            ShowAudioError($"Could not load audio settings: {ex.Message}");
+        }
+        RestoreAudioOptions();
 
         var settings = graphicsOptionsStore.Load();
 
@@ -198,6 +218,20 @@ internal sealed class ViewerUiController
         ShadowRadius = _shadowRadius
     };
 
+    private void RestoreAudioOptions()
+    {
+        audioMuted = appliedAudioOptions.Muted;
+        effectsVolume = appliedAudioOptions.EffectsVolume;
+        musicVolume = appliedAudioOptions.MusicVolume;
+    }
+
+    public void ShowAudioError(string error)
+    {
+        logger.LogWarning("Audio: {AudioError}", error);
+        audioError = error;
+        showAudioError = true;
+    }
+
     public void ToggleDebug() => _showDebugPanel = !_showDebugPanel;
 
     public void ShowUiSpriteError(string error)
@@ -211,6 +245,8 @@ internal sealed class ViewerUiController
     {
         CancelGraphicsOptionsEdit(applyFieldOfView);
         _showGraphicsOptions = false;
+        RestoreAudioOptions();
+        showAudioOptions = false;
         _showDebugPanel = false;
         _showDebug = false;
         _showProfiler = false;
@@ -352,6 +388,10 @@ internal sealed class ViewerUiController
                     BeginGraphicsOptionsEdit();
                 else if (graphicsOptionsWereOpen && !_showGraphicsOptions)
                     CancelGraphicsOptionsEdit(applyFieldOfView);
+                var audioOptionsWereOpen = showAudioOptions;
+                ImGui.MenuItem("Audio Options", string.Empty, ref showAudioOptions);
+                if (audioOptionsWereOpen && !showAudioOptions)
+                    RestoreAudioOptions();
                 ImGui.MenuItem("Debug Options", "F3", ref _showDebugPanel);
                 ImGui.EndPopup();
             }
@@ -421,6 +461,8 @@ internal sealed class ViewerUiController
                     BeginGraphicsOptionsEdit();
                 _showGraphicsOptions = true;
             }
+            if (ImGui.Button("Audio Options", new Vector2(240.0f, 0.0f)))
+                showAudioOptions = true;
             if (ImGui.Button("Configuration", new Vector2(240.0f, 0.0f)))
                 showConfiguration();
             ImGui.EndDisabled();
@@ -490,6 +532,43 @@ internal sealed class ViewerUiController
             ImGui.End();
             if (graphicsOptionsWereOpen && !_showGraphicsOptions)
                 CancelGraphicsOptionsEdit(applyFieldOfView);
+        }
+
+        if (showAudioError) {
+            if (ImGui.Begin("Audio error", ref showAudioError, ImGuiWindowFlags.AlwaysAutoResize)) {
+                ImGui.TextWrapped(audioError ?? string.Empty);
+                if (ImGui.Button("OK"))
+                    showAudioError = false;
+            }
+            ImGui.End();
+        }
+
+        if (showAudioOptions) {
+            var wasOpen = showAudioOptions;
+            if (ImGui.Begin("Audio Options", ref showAudioOptions, ImGuiWindowFlags.AlwaysAutoResize)) {
+                ImGui.Checkbox("Mute", ref audioMuted);
+                ImGui.SliderFloat("Vehicle effects", ref effectsVolume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Ride music", ref musicVolume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
+                if (ImGui.Button("Apply")) {
+                    var settings = new AudioOptionsSettings { Muted = audioMuted, EffectsVolume = effectsVolume, MusicVolume = musicVolume };
+                    try {
+                        audioOptionsStore.Save(settings);
+                        appliedAudioOptions = settings;
+                        showAudioOptions = false;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                        ShowAudioError($"Could not save audio settings: {ex.Message}");
+                    }
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Cancel")) {
+                    RestoreAudioOptions();
+                    showAudioOptions = false;
+                }
+            }
+            ImGui.End();
+            if (wasOpen && !showAudioOptions)
+                RestoreAudioOptions();
         }
 
         if (_isParkLoading)

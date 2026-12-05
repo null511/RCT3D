@@ -27,6 +27,7 @@ try {
 
     services.AddSingleton<IConfiguration>(config);
     services.AddSingleton<GraphicsOptionsStore>();
+    services.AddSingleton<AudioOptionsStore>();
     services.AddSingleton<GamePathSettingsStore>();
     services.AddSingleton<GamePathConfiguration>();
     services.AddSingleton<ViewerCommandQueue>();

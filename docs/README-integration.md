@@ -9,6 +9,7 @@ Runtime prerequisites
 
 Runtime loader behavior
 - The viewer loads the platform-specific adapter next to its executable, unless `RCT3D_OPENRCT2_DLL` specifies a different compatible adapter. A stock OpenRCT2 library is not a substitute for the viewer adapter.
+- The viewer loads the packaged OpenAL Soft native library for Windows x64 or Linux x64 and uses the default audio output device. Audio errors are reported without requiring the standalone OpenRCT2 audio configuration. Original audio comes from the user's configured installations and is not written to a disk cache.
 - Optional RCT2/OpenRCT2 UI sprites are extracted by the user into the local application data `RCT3DViewer\\ui-sprites` directory, never bundled with a release. Re-run extraction after viewer updates to include new icons such as the g1 View toolbar sprite. See the README for extraction and fallback details.
 - Embedded OpenRCT2 configuration is isolated under `%LOCALAPPDATA%\\RCT3DViewer\\openrct2\\config.ini` on Windows and `~/.local/share/RCT3DViewer/openrct2/config.ini` on Linux. Park HUD date order and localization use this embedded configuration, not the standalone game's settings. The default ImGui font may not include every configured language's glyphs.
 

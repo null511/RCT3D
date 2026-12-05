@@ -20,12 +20,15 @@ public sealed class SimulationBridge : IDisposable
     private float gameTimeOfDayHours;
     private ParkStatusSnapshot? parkStatus;
     private VehicleSnapshotPair? vehicleSnapshots;
+    private AudioSnapshot? audioSnapshot;
+    private long parkGeneration;
     private RCTVehiclePathSample[] vehiclePathSamples = [];
     private PeepSnapshot? peepSnapshot;
     private int activePeepEntityId = -1;
     private float rideCameraLookAheadDistanceNative;
 
     public VehicleSnapshotPair? VehicleSnapshots => Volatile.Read(ref vehicleSnapshots);
+    public AudioSnapshot? Audio => Volatile.Read(ref audioSnapshot);
     public ReadOnlyMemory<RCTVehiclePathSample> VehiclePathSamples => Volatile.Read(ref vehiclePathSamples);
     public PeepSnapshot? Peep => Volatile.Read(ref peepSnapshot);
     public float? GameTimeOfDayHours => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref gameTimeOfDayHours) : null;
@@ -70,6 +73,7 @@ public sealed class SimulationBridge : IDisposable
                     Volatile.Write(ref parkLoaded, false);
                     Volatile.Write(ref parkStatus, null);
                     Volatile.Write(ref vehicleSnapshots, null);
+                    Volatile.Write(ref audioSnapshot, null);
                     Volatile.Write(ref vehiclePathSamples, []);
                     Volatile.Write(ref peepSnapshot, null);
                     Volatile.Write(ref activePeepEntityId, -1);
@@ -132,6 +136,8 @@ public sealed class SimulationBridge : IDisposable
                     var status = openRCT2.GetParkStatus(out var dateText);
                     Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                     Volatile.Write(ref vehicleSnapshots, new VehicleSnapshotPair(null, ReadVehicleSnapshot(openRCT2)));
+                    parkGeneration++;
+                    PublishAudioSnapshot(openRCT2);
                     reportProgress("Reading native vehicle paths...");
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
                     Volatile.Write(ref parkLoaded, true);
@@ -343,6 +349,7 @@ public sealed class SimulationBridge : IDisposable
                         var status = openRCT2.GetParkStatus(out var dateText);
                         Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                         PublishVehicleSnapshot(openRCT2);
+                        PublishAudioSnapshot(openRCT2);
                         PublishPeepSnapshot(openRCT2);
                         nextUpdate += updateInterval;
 
@@ -352,6 +359,7 @@ public sealed class SimulationBridge : IDisposable
                     catch (Exception ex) {
                         Volatile.Write(ref simulationFailure, ex);
                         Volatile.Write(ref vehicleSnapshots, null);
+                        Volatile.Write(ref audioSnapshot, null);
                         Volatile.Write(ref parkLoaded, false);
                         nextUpdate = 0;
                     }
@@ -376,6 +384,36 @@ public sealed class SimulationBridge : IDisposable
         var previous = Volatile.Read(ref vehicleSnapshots)?.Current;
         var current = ReadVehicleSnapshot(openRCT2);
         Volatile.Write(ref vehicleSnapshots, new VehicleSnapshotPair(previous, current));
+    }
+
+    private void PublishAudioSnapshot(LibOpenRCT2 openRCT2) =>
+        Volatile.Write(ref audioSnapshot, new AudioSnapshot(parkGeneration, openRCT2.ReadVehicleAudio(), openRCT2.ReadRideAudio()));
+
+    public Task<SoundAsset> ReadSoundAssetAsync(long generation, byte soundId) => RequestAudioAsset(generation, openRCT2 => {
+        var (data, kind, index, modifier) = openRCT2.ReadSoundAsset(soundId);
+        return new SoundAsset(data, kind, index, modifier);
+    });
+
+    public Task<byte[]> ReadMusicAssetAsync(long generation, ushort rideId, uint track) =>
+        RequestAudioAsset(generation, openRCT2 => openRCT2.ReadMusicAsset(rideId, track));
+
+    private Task<T> RequestAudioAsset<T>(long generation, Func<LibOpenRCT2, T> read)
+    {
+        var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (sync) {
+            ObjectDisposedException.ThrowIf(isDisposed, this);
+            requests.Add(openRCT2 => {
+                try {
+                    if (!Volatile.Read(ref parkLoaded) || parkGeneration != generation)
+                        throw new InvalidOperationException("The park changed before its audio asset was read.");
+                    completion.TrySetResult(read(openRCT2));
+                }
+                catch (Exception ex) {
+                    completion.TrySetException(ex);
+                }
+            });
+        }
+        return completion.Task;
     }
 
     private void PublishPeepSnapshot(LibOpenRCT2 openRCT2)

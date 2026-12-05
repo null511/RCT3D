@@ -20,6 +20,12 @@ The renderer uses Silk.NET Vulkan and Slang shaders. The build compiles `.slang`
 
 TAA uses object motion only for visible vehicle pixels. Every non-vehicle fragment that wins the G-buffer depth test writes a zero motion marker, so opaque scenery uses camera-only reprojection even if a vehicle was drawn behind it first. Discarded alpha-cutout fragments do not overwrite the motion attachment, preserving vehicle motion through visible gaps.
 
+## Audio
+
+Ride music and looping vehicle friction and lift effects use the configured game and OpenRCT2 installations. Playback is spatialized relative to the active camera; stereo music is downmixed for 3D positioning. The viewer selects and advances music tracks independently, so timing does not match the original game exactly. Crowd, rider screams, weather and one-shot ride effects are not included. Missing or unsupported sound assets are reported in the viewer and log.
+
+Audio Options in the menu or park View menu provides mute and separate vehicle-effects and ride-music volumes. Changes preview immediately; Apply saves them to `audio-options.json` in the viewer's per-user application data directory, while Cancel restores the saved settings. Original audio is read on demand and is neither bundled nor cached on disk. The current decoder supports CSS PCM effects and WAV or Ogg Vorbis assets; FLAC and other formats are reported as unsupported. Individual encoded assets are limited to 128 MiB.
+
 ## Run a release
 
 - **Windows x64:** Extract `RCT3DViewer-<version>-windows-x64.zip` and run `RCT3D-Viewer.exe` from the extracted folder.

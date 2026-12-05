@@ -1,3 +1,4 @@
+using RCT3D.Audio;
 using RCT3D.Camera;
 using RCT3D.Configuration;
 using RCT3D.Render.UI;
@@ -15,6 +16,7 @@ internal sealed class ParkScreen : IViewerScreen
     private readonly FrameRenderer frameRenderer;
     private readonly ParkSceneController scene;
     private readonly PeepModeController peepMode;
+    private readonly ParkAudioController audio;
 
     private ParkInputController? input;
     private UiSpriteAtlas? uiSprites;
@@ -42,6 +44,7 @@ internal sealed class ParkScreen : IViewerScreen
             frameRenderer = new FrameRenderer(resources, ui, camera);
             scene = new ParkSceneController(startup.Simulation, resources, ui, camera, frameRenderer);
             peepMode = new PeepModeController(camera, scene);
+            audio = new ParkAudioController(startup.Simulation, ui);
         }
         catch {
             resources.Dispose();
@@ -81,6 +84,7 @@ internal sealed class ParkScreen : IViewerScreen
 
         if (IsReady)
             peepMode.UpdateRideCamera(ui.LookAheadDistance);
+        audio.Update(camera, scene);
     }
 
     public void PrepareFrame(double deltaTime, double activeFrameTimeMilliseconds)
@@ -158,10 +162,15 @@ internal sealed class ParkScreen : IViewerScreen
             input = null;
 
             try {
-                scene.Dispose();
+                audio.Dispose();
             }
             finally {
-                resources.Dispose();
+                try {
+                    scene.Dispose();
+                }
+                finally {
+                    resources.Dispose();
+                }
             }
         }
     }
