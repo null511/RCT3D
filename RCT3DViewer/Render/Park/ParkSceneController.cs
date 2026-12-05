@@ -251,20 +251,28 @@ internal sealed class ParkSceneController(
                     }
                 }
 
-                foreach (var batch in result.Trees) {
-                    var treeResources = new ModelGraphicsResources(resources.DeviceContext!, resources.DeferredTargets!.GBufferRenderPass,
-                        resources.UniformBufferResources!.DescriptorSetLayout, batch.Material, resources.ModelTextureHeap!, createWireframePipeline: true);
+                if (result.Trees.Length > 0 && resources.DeviceContext!.SupportsMultiDrawIndirect
+                    && resources.DeviceContext.SupportsIndirectFirstInstance && resources.DeviceContext.SupportsPathTextureNonUniformIndexing) {
+                    resources.VegetationGraphicsResources = new VegetationGraphicsResources(resources.DeviceContext,
+                        resources.DeferredTargets!.GBufferRenderPass, resources.UniformBufferResources!.DescriptorSetLayout,
+                        resources.ModelTextureHeap!, result.Trees);
+                }
+                else {
+                    foreach (var batch in result.Trees) {
+                        var treeResources = new ModelGraphicsResources(resources.DeviceContext!, resources.DeferredTargets!.GBufferRenderPass,
+                            resources.UniformBufferResources!.DescriptorSetLayout, batch.Material, resources.ModelTextureHeap!, createWireframePipeline: true);
 
-                    try {
-                        treeResources.CreatePipeline();
-                        treeResources.CreateTextureResources(resources.CommandPool);
-                        treeResources.UploadMesh(batch.Mesh);
-                        treeResources.UploadInstances(batch.Regions);
-                        resources.TreeSceneryGraphicsResources.Add((batch, treeResources));
-                    }
-                    catch {
-                        treeResources.Dispose();
-                        throw;
+                        try {
+                            treeResources.CreatePipeline();
+                            treeResources.CreateTextureResources(resources.CommandPool);
+                            treeResources.UploadMesh(batch.Mesh);
+                            treeResources.UploadInstances(batch.Regions);
+                            resources.TreeSceneryGraphicsResources.Add((batch, treeResources));
+                        }
+                        catch {
+                            treeResources.Dispose();
+                            throw;
+                        }
                     }
                 }
 
@@ -508,6 +516,15 @@ internal sealed class ParkSceneController(
             }
         }
 
+        if (resources.VegetationGraphicsResources is { } vegetation) {
+            foreach (var batch in vegetation.Regions) {
+                if (batch.InstanceCount == 0) continue;
+                var region = GetOrCreateRenderRegion(batch.Region);
+                region.Vegetation = batch;
+                region.IncludeStaticBounds(batch.Bounds);
+            }
+        }
+
         foreach (var modelResources in resources.BoundaryFenceGraphicsResources) {
             foreach (var batch in modelResources.RegionBatches) {
                 if (batch.InstanceCount == 0) continue;
@@ -665,6 +682,8 @@ internal sealed class ParkSceneController(
             resources1.Dispose();
 
         resources.TreeSceneryGraphicsResources.Clear();
+        resources.VegetationGraphicsResources?.Dispose();
+        resources.VegetationGraphicsResources = null;
     }
 
     private void DisposeBoundaryFenceResources()

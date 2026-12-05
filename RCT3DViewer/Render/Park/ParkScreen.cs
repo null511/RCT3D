@@ -61,6 +61,8 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Update(double deltaTime) => input?.Update(deltaTime);
 
+    public void ResetPerformanceProfile() => frameRenderer.Profile.Reset();
+
     public void BeforeRender()
     {
         if (pendingShadows is { } settings) {
@@ -86,6 +88,14 @@ internal sealed class ParkScreen : IViewerScreen
         var tileX = (int)MathF.Floor(camera.Position.X / WorldUnits.TileSize);
         var tileY = (int)MathF.Floor(camera.Position.Z / WorldUnits.TileSize);
         var sections = frameRenderer.SectionMetrics;
+        ui.RendererProfile = frameRenderer.Profile;
+        ui.RestoreProfilerView = IsReady ? RestoreProfilerView : null;
+        var extent = resources.SwapchainExtent;
+        ui.ProfilerContext = new ProfilerCaptureContext(
+            ui.LoadedParkName, extent.Width, extent.Height, resources.SharedResources.SwapchainResources!.PresentMode.ToString(),
+            camera.Position, camera.Mode.ToString(), camera.CaptureView(), camera.FieldOfViewDegrees, scene.IsPaused, ui.TaaEnabled, ui.WireframeEnabled,
+            ui.ShadowMappingEnabled, ui.ShadowResolution, ui.ShadowRadius,
+            ui.RidesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance);
 
         ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused, scene.ParkStatus, uiSprites,
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,
@@ -97,6 +107,16 @@ internal sealed class ParkScreen : IViewerScreen
     private void QueueShadowSettings(uint resolution, float radius) => pendingShadows = (resolution, radius);
 
     private void ApplyFieldOfView(float fieldOfView) => camera.FieldOfViewDegrees = fieldOfView;
+
+    private void RestoreProfilerView(CameraViewState view)
+    {
+        CameraManager.ValidateView(view);
+        if (peepMode.IsEnabled || peepMode.IsEntering)
+            peepMode.Exit(CameraMode.FreeFly);
+        camera.RestoreView(view);
+        frameRenderer.InvalidateHistory();
+        ui.PerformanceStatistics?.Reset();
+    }
 
     public void Record(CommandBuffer commandBuffer, uint imageIndex, uint currentFrame) =>
         frameRenderer.Record(commandBuffer, imageIndex, currentFrame, scene.TerrainMesh, scene.PathMesh,
@@ -124,6 +144,9 @@ internal sealed class ParkScreen : IViewerScreen
     {
         if (isDisposed) return;
         isDisposed = true;
+        if (ReferenceEquals(ui.RendererProfile, frameRenderer.Profile))
+            ui.RendererProfile = null;
+        ui.RestoreProfilerView = null;
 
         ui.CloseScreenWindows(ApplyFieldOfView);
 

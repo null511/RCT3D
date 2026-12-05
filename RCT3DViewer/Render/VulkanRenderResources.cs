@@ -20,6 +20,7 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
     public Fence[] InFlightFences { get; private set; } = Array.Empty<Fence>();
     public Fence[] ImagesInFlight { get; private set; } = Array.Empty<Fence>();
     public ImGuiVulkanRenderer? ImGuiRenderer { get; private set; }
+    public GpuTimestampQueries? GpuTimestamps { get; private set; }
 
     public Vk? Vk => DeviceContext?.Api;
     public Device LogicalDevice => DeviceContext?.LogicalDevice ?? default;
@@ -72,6 +73,7 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         if (Vk!.DeviceWaitIdle(LogicalDevice) != Result.Success)
             throw new Exception("Failed to wait for the Vulkan device before recreating the swapchain.");
 
+        GpuTimestamps?.InvalidateAfterDeviceIdle();
         DestroySyncPrimitives();
 
         if (CommandPool.Handle != 0)
@@ -169,6 +171,8 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         var logicalDevice = LogicalDevice;
         if (vk is not null && logicalDevice.Handle != 0) {
             vk.DeviceWaitIdle(logicalDevice);
+            GpuTimestamps?.Dispose();
+            GpuTimestamps = null;
             ImGuiRenderer?.Dispose();
             ImGuiRenderer = null;
             DestroySyncPrimitives();
@@ -195,6 +199,12 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
             throw new InvalidOperationException("Shared Vulkan resources have not been initialized by the window load event.");
     }
 
+    public GpuTimestampQueries EnsureGpuTimestamps()
+    {
+        EnsureInitialized();
+        return GpuTimestamps ??= new GpuTimestampQueries(DeviceContext!, MaxFramesInFlight);
+    }
+
     public void BeginCommands(CommandBuffer commandBuffer)
     {
         EnsureInitialized();
@@ -210,7 +220,8 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
             throw new InvalidOperationException("Failed to begin command buffer.");
     }
 
-    public void EndCommands(CommandBuffer commandBuffer, uint imageIndex, Action<CommandBuffer>? drawSceneOutput = null)
+    public void EndCommands(CommandBuffer commandBuffer, uint imageIndex, Action<CommandBuffer>? drawSceneOutput = null,
+        uint? timestampFrame = null)
     {
         EnsureInitialized();
 
@@ -255,6 +266,8 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         ImGuiRenderer?.Render(commandBuffer, imageIndex);
 
         Vk.CmdEndRenderPass(commandBuffer);
+        if (timestampFrame is uint frameSlot)
+            GpuTimestamps!.EndFrame(commandBuffer, frameSlot);
 
         if (Vk.EndCommandBuffer(commandBuffer) != Result.Success)
             throw new InvalidOperationException("Failed to end command buffer.");

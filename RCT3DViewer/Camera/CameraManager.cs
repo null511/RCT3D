@@ -59,6 +59,53 @@ internal sealed class CameraManager
         orbital.Focus(target, distance);
     }
 
+    public CameraViewState CaptureView() => new(Mode, Position, orientation.Yaw, orientation.Pitch,
+        orientation.BaseRotation, orbital.Target, orbital.Distance);
+
+    public static void ValidateView(CameraViewState state)
+    {
+        static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+        if (!Enum.IsDefined(state.Mode) || !Finite(state.Position) || !float.IsFinite(state.Yaw) || !float.IsFinite(state.Pitch)
+            || !float.IsFinite(state.Yaw * MathF.PI / 180.0f) || state.Pitch < -89.0f || state.Pitch > 89.0f)
+            throw new InvalidDataException("The saved camera position or rotation is invalid.");
+
+        var rotation = state.BaseRotation;
+        var x = new Vector3(rotation.M11, rotation.M12, rotation.M13);
+        var y = new Vector3(rotation.M21, rotation.M22, rotation.M23);
+        var z = new Vector3(rotation.M31, rotation.M32, rotation.M33);
+        if (!Finite(x) || !Finite(y) || !Finite(z)
+            || MathF.Abs(x.LengthSquared() - 1) > 0.01f || MathF.Abs(y.LengthSquared() - 1) > 0.01f || MathF.Abs(z.LengthSquared() - 1) > 0.01f
+            || MathF.Abs(Vector3.Dot(x, y)) > 0.01f || MathF.Abs(Vector3.Dot(x, z)) > 0.01f || MathF.Abs(Vector3.Dot(y, z)) > 0.01f
+            || Vector3.Dot(Vector3.Cross(x, y), z) < 0.99f)
+            throw new InvalidDataException("The saved camera base rotation is invalid.");
+
+        if (state.Mode == CameraMode.Orbital) {
+            if (!Finite(state.OrbitTarget) || !OrbitalCameraController.IsValidDistance(state.OrbitDistance)
+                || !OrbitalCameraController.IsValidPitch(state.Pitch) || rotation != Matrix4x4.Identity)
+                throw new InvalidDataException("The saved orbital camera state is invalid.");
+            var yaw = state.Yaw * MathF.PI / 180.0f;
+            var pitch = state.Pitch * MathF.PI / 180.0f;
+            var front = new Vector3(MathF.Cos(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Sin(yaw) * MathF.Cos(pitch));
+            var expectedPosition = state.OrbitTarget - front * state.OrbitDistance;
+            if (!Finite(expectedPosition) || Vector3.DistanceSquared(state.Position, expectedPosition) > 0.0001f)
+                throw new InvalidDataException("The saved orbital position does not match its target and distance.");
+        }
+    }
+
+    public void RestoreView(CameraViewState state)
+    {
+        ValidateView(state);
+        Mode = state.Mode == CameraMode.Peep ? CameraMode.FreeFly : state.Mode;
+        orientation.Yaw = state.Yaw;
+        orientation.Pitch = state.Pitch;
+        orientation.BaseRotation = state.BaseRotation;
+        orientation.Update(this);
+        Position = state.Position;
+        if (Mode == CameraMode.Orbital)
+            orbital.Restore(state.OrbitTarget, state.OrbitDistance);
+        ResetMouseTracking();
+    }
+
     public Matrix4x4 GetViewMatrix()
     {
         var view = Matrix4x4.CreateLookAt(Position, Position + Vector3.Normalize(Front), Up);
@@ -115,6 +162,10 @@ internal sealed class CameraManager
 
     public void ResetMouseTracking() => firstMouse = true;
 }
+
+internal readonly record struct CameraViewState(
+    CameraMode Mode, Vector3 Position, float Yaw, float Pitch, Matrix4x4 BaseRotation,
+    Vector3 OrbitTarget, float OrbitDistance);
 
 internal enum CameraMode
 {

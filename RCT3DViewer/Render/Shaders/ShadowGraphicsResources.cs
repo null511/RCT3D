@@ -19,6 +19,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     public Pipeline TerrainPipeline { get; private set; }
     public Pipeline TrackPipeline { get; private set; }
     public Pipeline ModelPipeline { get; private set; }
+    public Pipeline VegetationPipeline { get; private set; }
 
 
     public ShadowGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout,
@@ -89,6 +90,8 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         var modelFragmentShader = default(ShaderModule);
         var pathStructureVertexShader = default(ShaderModule);
         var pathStructureFragmentShader = default(ShaderModule);
+        var vegetationVertexShader = default(ShaderModule);
+        var vegetationFragmentShader = default(ShaderModule);
 
         try {
             meshShader = CreateVertexShader("mesh");
@@ -101,8 +104,16 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
             TerrainPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TerrainVertex>(), false);
             TrackPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TrackVertex>(), false);
             ModelPipeline = CreatePipeline(modelShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true, modelFragmentShader);
+            if (_context.SupportsPathTextureNonUniformIndexing) {
+                vegetationVertexShader = CreateShader("vegetation.vert.spv");
+                vegetationFragmentShader = CreateShader("vegetation.frag.spv");
+                VegetationPipeline = CreatePipeline(vegetationVertexShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true,
+                    vegetationFragmentShader, vegetation: true);
+            }
         }
         finally {
+            if (vegetationVertexShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, vegetationVertexShader, null);
+            if (vegetationFragmentShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, vegetationFragmentShader, null);
             if (pathStructureVertexShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, pathStructureVertexShader, null);
             if (pathStructureFragmentShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, pathStructureFragmentShader, null);
             if (meshShader.Handle != 0) _context.Api.DestroyShaderModule(_context.LogicalDevice, meshShader, null);
@@ -135,7 +146,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     }
 
     private Pipeline CreatePipeline(ShaderModule vertexShader, RenderPass renderPass, uint vertexStride, bool useInstances,
-        ShaderModule fragmentShader = default, PipelineLayout pipelineLayout = default, bool pathStructure = false)
+        ShaderModule fragmentShader = default, PipelineLayout pipelineLayout = default, bool pathStructure = false, bool vegetation = false)
     {
         var bindings = useInstances
             ? new[] {
@@ -164,6 +175,13 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
             : new[] {
                 new VertexInputAttributeDescription { Location = 0, Binding = 0, Format = Format.R32G32B32Sfloat, Offset = 0 }
             };
+
+        if (vegetation) {
+            attributes = attributes.Concat(new[] {
+                new VertexInputAttributeDescription { Location = 7, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorBody)) },
+                new VertexInputAttributeDescription { Location = 8, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTrim)) }
+            }).ToArray();
+        }
 
         var stageName = Marshal.StringToHGlobalAnsi("main");
 
@@ -286,11 +304,13 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         if (TerrainPipeline.Handle != 0) vk.DestroyPipeline(device, TerrainPipeline, null);
         if (TrackPipeline.Handle != 0) vk.DestroyPipeline(device, TrackPipeline, null);
         if (ModelPipeline.Handle != 0) vk.DestroyPipeline(device, ModelPipeline, null);
+        if (VegetationPipeline.Handle != 0) vk.DestroyPipeline(device, VegetationPipeline, null);
         if (PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
 
         TerrainPipeline = default;
         TrackPipeline = default;
         ModelPipeline = default;
+        VegetationPipeline = default;
         PipelineLayout = default;
     }
 }

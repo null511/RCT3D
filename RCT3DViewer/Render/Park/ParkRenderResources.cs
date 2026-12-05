@@ -15,6 +15,7 @@ namespace RCT3D.Render.Park;
 internal sealed unsafe class ParkRenderResources : IDisposable
 {
     public const int MaxFramesInFlight = VulkanRenderResources.MaxFramesInFlight;
+
     private bool isDisposed;
 
     public VulkanRenderResources SharedResources { get; }
@@ -32,6 +33,8 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public DeferredPassResources? DeferredPassResources { get; private set; }
     public UniformBufferResources? UniformBufferResources { get; private set; }
     public TerrainGraphicsResources? TerrainGraphicsResources { get; private set; }
+    public IndexedIndirectBuffer? TerrainIndirectBuffer { get; private set; }
+    public IndexedIndirectBuffer? SceneryIndirectBuffer { get; private set; }
     public TerrainGraphicsResources? PathGraphicsResources { get; private set; }
     public PathSurfaceGraphicsResources? PathSurfaceGraphicsResources { get; private set; }
     public TerrainGraphicsResources? PathRailingGraphicsResources { get; private set; }
@@ -49,6 +52,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public VegetationBuilder? TreeSceneryAssets { get; private set; }
     public List<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> PathAccessoryGraphicsResources { get; } = new();
     public List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources { get; } = new();
+    public VegetationGraphicsResources? VegetationGraphicsResources { get; set; }
     public List<ModelGraphicsResources> BoundaryFenceGraphicsResources { get; } = new();
     public List<ModelGraphicsResources> RideEntranceModelResources { get; } = new();
     public PipelineLayout PipelineLayout => TerrainGraphicsResources?.PipelineLayout ?? default;
@@ -92,6 +96,10 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         DeferredTargets = new DeferredRenderTargets(DeviceContext!, SwapchainExtent,
             graphicsOptions.ShadowResolution, graphicsOptions.ShadowRadius);
         SkyTargets = new SkyRenderTargets(DeviceContext!);
+        if (DeviceContext!.SupportsMultiDrawIndirect)
+            TerrainIndirectBuffer = new IndexedIndirectBuffer(DeviceContext);
+        if (DeviceContext.SupportsMultiDrawIndirect && DeviceContext.SupportsIndirectFirstInstance)
+            SceneryIndirectBuffer = new IndexedIndirectBuffer(DeviceContext);
         RideViewpointBuffer = new RideViewpointBuffer(DeviceContext!, MaxFramesInFlight);
         UniformBufferResources = new UniformBufferResources(DeviceContext!, MaxFramesInFlight);
         DeferredPassResources = new DeferredPassResources(DeviceContext!, RenderPass, DeferredTargets, SkyTargets, UniformBufferResources);
@@ -435,6 +443,8 @@ internal sealed unsafe class ParkRenderResources : IDisposable
             resources.Dispose();
 
         TreeSceneryGraphicsResources.Clear();
+        VegetationGraphicsResources?.Dispose();
+        VegetationGraphicsResources = null;
         foreach (var resources in BoundaryFenceGraphicsResources)
             resources.Dispose();
 
@@ -467,6 +477,10 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         PathGraphicsResources = null;
         TerrainGraphicsResources?.Dispose();
         TerrainGraphicsResources = null;
+        TerrainIndirectBuffer?.Dispose();
+        TerrainIndirectBuffer = null;
+        SceneryIndirectBuffer?.Dispose();
+        SceneryIndirectBuffer = null;
         ModelTextureHeap?.Dispose();
         ModelTextureHeap = null;
         DeferredPassResources?.Dispose();

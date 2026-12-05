@@ -15,7 +15,16 @@ internal sealed class OrbitalCameraController(CameraManager camera, CameraOrient
     private float distance = 100.0f;
 
     public Vector3 Target { get; private set; }
+    public float Distance => distance;
 
+    public static bool IsValidDistance(float value) => float.IsFinite(value) && value >= MinimumDistance && value <= MaximumDistance;
+    public static bool IsValidPitch(float value) => value >= MinimumPitch && value <= MaximumPitch;
+
+    public void Restore(Vector3 target, float restoredDistance)
+    {
+        Target = target;
+        distance = restoredDistance;
+    }
 
     public void Initialize(Vector3 target, float initialDistance)
     {

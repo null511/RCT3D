@@ -23,6 +23,9 @@ internal sealed class ViewerUiController
     private bool _showGraphicsOptions;
     private bool _showDebugPanel;
     private bool _showDebug;
+    private bool _showProfiler;
+    private string? _profilerExportStatus;
+    private bool _profilerExportFailed;
     private bool _debugTrackPaths;
     private bool _rideViewpoints;
     private bool _showParkLoadError;
@@ -74,6 +77,12 @@ internal sealed class ViewerUiController
     public float ZenithDegrees => _zenithDegrees;
     public bool WireframeEnabled => _wireframeEnabled;
     public bool TaaEnabled => _taaEnabled;
+    public bool ProfilingEnabled => _showProfiler;
+    public FramePerformanceStatistics? PerformanceStatistics { get; set; }
+    public RendererFrameProfile? RendererProfile { get; set; }
+    public ProfilerCaptureContext ProfilerContext { get; set; }
+    public Action<CameraViewState>? RestoreProfilerView { get; set; }
+    public string? LoadedParkName => _loadedParkPath is null ? null : Path.GetFileName(_loadedParkPath);
     public uint DebugView => (uint)_debugView;
     public bool DebugTrackPaths => _debugTrackPaths;
     public bool RideViewpoints => _rideViewpoints;
@@ -100,6 +109,8 @@ internal sealed class ViewerUiController
     };
 
     private static readonly string[] ShadowResolutionOptions = { "512", "1024", "2048", "4096" };
+    private static readonly string[] CascadeLabels = Enumerable.Range(1, RendererFrameSnapshot.CascadeCount)
+        .Select(index => $"Cascade {index}").ToArray();
 
 
     public ViewerUiController(
@@ -202,6 +213,8 @@ internal sealed class ViewerUiController
         _showGraphicsOptions = false;
         _showDebugPanel = false;
         _showDebug = false;
+        _showProfiler = false;
+        _profilerExportStatus = null;
         _showSkyModal = false;
         _showUiSpriteError = false;
         _gameTimeOfDayHours = null;
@@ -277,7 +290,7 @@ internal sealed class ViewerUiController
         _fpsTextUpdateTimer += Math.Max(deltaTime, 0.0);
         if (_fpsTextUpdateTimer >= 0.5) {
             _fpsTextUpdateTimer %= 0.5;
-            _fpsText = $"FPS: {_displayedFps:0} | Frame: {_displayedFrameTimeMilliseconds:0.00} ms";
+            _fpsText = $"FPS: {_displayedFps:0} | CPU active: {_displayedFrameTimeMilliseconds:0.00} ms";
         }
 
         var viewport = ImGui.GetMainViewport();
@@ -364,12 +377,15 @@ internal sealed class ViewerUiController
             }
         }
         ImGui.End();
-        var (hudTop, hudBottom) = ParkStatusHud.Draw(parkStatus, _fpsText, _performanceOverlay, sprites, () => _showSkyModal = true);
+        var (hudTop, hudBottom) = ParkStatusHud.Draw(parkStatus, _fpsText, _performanceOverlay, sprites,
+            () => _showSkyModal = true);
         if (_showDebugPanel) {
             if (toolbarMax.X > viewport.Pos.X + Math.Max(0.0f, viewport.Size.X - 240.0f))
                 hudTop = Math.Max(hudTop, toolbarMax.Y);
             DrawDebugPanel(hudTop, hudBottom, wireframeAvailable);
         }
+        if (_showProfiler)
+            DrawProfiler();
 
         if (_showUiSpriteError) {
             if (ImGui.Begin("UI sprite assets", ref _showUiSpriteError, ImGuiWindowFlags.AlwaysAutoResize)) {
@@ -497,6 +513,7 @@ internal sealed class ViewerUiController
             ImGui.SetNextItemWidth(-1.0f);
             ImGui.Combo("##DebugView", ref _debugView, DebugViewOptions, DebugViewOptions.Length);
             ImGui.Checkbox("Debug overlay", ref _showDebug);
+            ImGui.Checkbox("Performance profiler", ref _showProfiler);
             ImGui.BeginDisabled(!wireframeAvailable);
             ImGui.Checkbox("Wireframe", ref _wireframeEnabled);
             ImGui.EndDisabled();
@@ -505,6 +522,158 @@ internal sealed class ViewerUiController
         }
         ImGui.End();
         ImGui.PopStyleVar();
+    }
+
+    private void DrawProfiler()
+    {
+        var viewport = ImGui.GetMainViewport();
+        ImGui.SetNextWindowSize(new Vector2(Math.Min(480.0f, viewport.WorkSize.X), Math.Min(400.0f, viewport.WorkSize.Y)), ImGuiCond.FirstUseEver);
+        if (ImGui.Begin("Performance profiler", ref _showProfiler, ImGuiWindowFlags.NoSavedSettings)) {
+            var stats = PerformanceStatistics;
+            var renderer = RendererProfile;
+            ImGui.BeginDisabled(stats is not { Enabled: true } || renderer is not { HasCompletedFrame: true });
+            if (ImGui.Button("Export snapshot..."))
+                ExportProfilerSnapshot(stats!, renderer!);
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            ImGui.BeginDisabled(RestoreProfilerView is null);
+            if (ImGui.Button("Restore view..."))
+                RestoreProfilerSnapshot();
+            ImGui.EndDisabled();
+            if (_profilerExportStatus is not null) {
+                if (_profilerExportFailed)
+                    ImGui.TextWrapped(_profilerExportStatus);
+                else {
+                    ImGui.PushTextWrapPos();
+                    ImGui.TextDisabled(_profilerExportStatus);
+                    ImGui.PopTextWrapPos();
+                }
+            }
+            if (ImGui.BeginTabBar("Profiler sections")) {
+                if (ImGui.BeginTabItem("Overview")) {
+                    ImGui.TextDisabled("Milliseconds: average / p95 (up to 240 frames)");
+                    ImGui.TextUnformatted(stats?.Overview ?? "Waiting for completed frames");
+                    ImGui.TextDisabled("GPU timing is delayed; frame interval includes pacing.");
+                    ImGui.EndTabItem();
+                }
+                if (ImGui.BeginTabItem("CPU")) {
+                    ImGui.TextDisabled("Milliseconds: average / p95");
+                    if (ImGui.CollapsingHeader("Frame phases", ImGuiTreeNodeFlags.DefaultOpen))
+                        ImGui.TextUnformatted(stats?.CpuPhases ?? "Waiting for completed frames");
+                    if (ImGui.CollapsingHeader("Renderer breakdown")) {
+                        ImGui.TextUnformatted(renderer?.CpuSummary ?? "Waiting for completed submissions");
+                        ImGui.TextDisabled("Indented phases are part of renderer recording.");
+                        if (ImGui.TreeNode("Shadow cascades")) {
+                            ImGui.TextUnformatted(renderer?.ShadowTimingSummary ?? "Waiting for completed submissions");
+                            ImGui.TreePop();
+                        }
+                    }
+                    if (ImGui.CollapsingHeader("Scenery breakdown")) {
+                        ImGui.TextDisabled("Timings: rolling average / p95; work: latest submission");
+                        ImGui.TextUnformatted(renderer?.SceneryTypeSummary ?? "Waiting for completed submissions");
+                        if (renderer is { HasCompletedFrame: true } && renderer.Completed.ShadowsEnabled) {
+                            for (var i = 0; i < RendererFrameSnapshot.CascadeCount; i++) {
+                                if (ImGui.TreeNode(CascadeLabels[i])) {
+                                    ImGui.TextUnformatted(renderer.CascadeSceneryTypeSummaries[i]);
+                                    ImGui.TreePop();
+                                }
+                            }
+                        }
+                    }
+                    if (ImGui.CollapsingHeader("Synchronization waits"))
+                        ImGui.TextUnformatted(stats?.Waits ?? "Waiting for completed frames");
+                    ImGui.EndTabItem();
+                }
+                if (ImGui.BeginTabItem("Draws")) {
+                    ImGui.TextDisabled("Submitted: draws / instances / triangles");
+                    ImGui.SeparatorText("Main pass");
+                    ImGui.TextUnformatted(renderer?.MainWorkSummary ?? "Waiting for completed submissions");
+                    ImGui.SeparatorText("Shadows");
+                    ImGui.TextUnformatted(renderer?.ShadowWorkSummary ?? "Waiting for completed submissions");
+                    if (renderer is { HasCompletedFrame: true } && renderer.Completed.ShadowsEnabled) {
+                        for (var i = 0; i < RendererFrameSnapshot.CascadeCount; i++) {
+                            if (ImGui.TreeNode(CascadeLabels[i])) {
+                                ImGui.TextUnformatted(renderer.CascadeWorkSummaries[i]);
+                                ImGui.TreePop();
+                            }
+                        }
+                    }
+                    ImGui.TextDisabled("Excludes UI draws and compute dispatches.");
+                    ImGui.EndTabItem();
+                }
+                if (ImGui.BeginTabItem("Visibility")) {
+                    ImGui.TextDisabled("Regions: visible / total");
+                    ImGui.TextDisabled("Tests: node / leaf / plane; accepted / rejected subtrees");
+                    ImGui.TextUnformatted(renderer?.VisibilitySummary ?? "Waiting for completed submissions");
+                    ImGui.EndTabItem();
+                }
+                ImGui.EndTabBar();
+            }
+        }
+        ImGui.End();
+    }
+
+    private void ExportProfilerSnapshot(FramePerformanceStatistics statistics, RendererFrameProfile renderer)
+    {
+        try {
+            var snapshot = ProfilerSnapshotExporter.Capture(statistics, renderer, ProfilerContext);
+            var result = Dialog.FileSave("json", string.Empty);
+            if (result.IsError) {
+                _profilerExportFailed = true;
+                _profilerExportStatus = $"Export failed: {result.ErrorMessage}";
+                logger.LogError("Profiler export dialog failed: {Error}", result.ErrorMessage);
+            }
+            else if (result.IsOk) {
+                File.WriteAllText(result.Path, snapshot);
+                _profilerExportFailed = false;
+                _profilerExportStatus = $"Exported: {result.Path}";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Text.Json.JsonException or DllNotFoundException or EntryPointNotFoundException) {
+            logger.LogError(ex, "Failed to export profiler snapshot");
+            _profilerExportFailed = true;
+            _profilerExportStatus = $"Export failed: {ex.Message}";
+        }
+        finally {
+            statistics.DiscardDialogTiming();
+        }
+    }
+
+    private void RestoreProfilerSnapshot()
+    {
+        try {
+            var result = Dialog.FileOpen("json", string.Empty);
+            if (result.IsError) {
+                _profilerExportFailed = true;
+                _profilerExportStatus = $"Restore failed: {result.ErrorMessage}";
+                logger.LogError("Profiler restore dialog failed: {Error}", result.ErrorMessage);
+            }
+            else if (result.IsOk) {
+                var saved = ProfilerViewRestore.Read(result.Path);
+                RestoreProfilerView!(saved.Camera);
+                var warnings = new List<string>();
+                if (!string.Equals(saved.ParkName, LoadedParkName, StringComparison.OrdinalIgnoreCase))
+                    warnings.Add("park differs from snapshot");
+                if (saved.Width != ProfilerContext.Width || saved.Height != ProfilerContext.Height)
+                    warnings.Add("resolution differs");
+                if (MathF.Abs(saved.FieldOfView - ProfilerContext.FieldOfViewDegrees) > 0.001f)
+                    warnings.Add("field of view differs");
+                if (saved.Camera.Mode == CameraMode.Peep)
+                    warnings.Add("peep view restored as detached free fly");
+                _profilerExportFailed = false;
+                _profilerExportStatus = warnings.Count == 0 ? "View restored." : $"View restored; {string.Join(", ", warnings)}.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Text.Json.JsonException or DllNotFoundException or EntryPointNotFoundException) {
+            logger.LogError(ex, "Failed to restore profiler view");
+            _profilerExportFailed = true;
+            _profilerExportStatus = $"Restore failed: {ex.Message}";
+        }
+        finally {
+            PerformanceStatistics?.DiscardDialogTiming();
+        }
     }
 
     private static void DrawPeepModeOverlay(bool enabled, string? status)

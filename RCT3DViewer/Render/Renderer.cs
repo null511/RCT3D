@@ -5,6 +5,7 @@ using RCT3D.Render.UI;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
+using System.Diagnostics;
 
 namespace RCT3D.Render;
 
@@ -32,6 +33,8 @@ internal sealed class Renderer : IDisposable
     private bool isDisposed;
     private bool hasRun;
     private double currentDeltaTime;
+    private IViewerScreen? profiledScreen;
+
 
     public Renderer(
         ILogger<Renderer> logger,
@@ -57,13 +60,16 @@ internal sealed class Renderer : IDisposable
         this.parkFactory = parkFactory;
         this.commands = commands;
         this.options = options;
+        ui.PerformanceStatistics = frameCoordinator.PerformanceStatistics;
     }
 
     public void Run()
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
+
         if (hasRun)
             throw new InvalidOperationException("The viewer window can only run once.");
+
         hasRun = true;
         window.FramebufferResize += OnFramebufferResize;
         window.Load += Initialize;
@@ -111,12 +117,29 @@ internal sealed class Renderer : IDisposable
 
         ProcessLoading();
 
+        if ((window.FramebufferSize.X == 0 || window.FramebufferSize.Y == 0) && activeScreen is ParkScreen park)
+            park.ResetPerformanceProfile();
+
+        var performance = frameCoordinator.PerformanceStatistics;
+        performance.SetEnabled(ui.ProfilingEnabled && activeScreen is ParkScreen);
+
+        if (profiledScreen != activeScreen) {
+            performance.Reset();
+            profiledScreen = activeScreen;
+        }
+
+        performance.BeginFrame(deltaTime);
+        var beforeRenderStart = performance.Enabled ? Stopwatch.GetTimestamp() : 0;
+
         try {
             activeScreen.BeforeRender();
         }
         catch (Exception ex) {
             FailParkLoad(ex);
         }
+
+        if (performance.Enabled)
+            performance.Set(FramePerformanceMetric.BeforeRender, Stopwatch.GetElapsedTime(beforeRenderStart).TotalMilliseconds);
 
         currentDeltaTime = deltaTime;
         frameCoordinator.RenderFrame(deltaTime, PrepareFrame, RecordFrame, OnFrameSubmitted, OnSwapchainRecreated, DrawPresentation);

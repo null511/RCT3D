@@ -106,6 +106,12 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     {
         if (IndexCount == 0 || region.InstanceCount == 0) return;
 
+        BindInstanced(commandBuffer, uniformDescriptorSet, ref descriptorsBound, wireframe);
+        _context.Api.CmdDrawIndexed(commandBuffer, IndexCount, region.InstanceCount, 0, 0, region.FirstInstance);
+    }
+
+    public void BindInstanced(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, ref bool descriptorsBound, bool wireframe = false)
+    {
         var vk = _context.Api;
         var pipeline = wireframe && WireframePipeline.Handle != 0 ? WireframePipeline : Pipeline;
         vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
@@ -130,7 +136,6 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
         offsets[1] = 0;
         vk.CmdBindVertexBuffers(commandBuffer, 0, 2, vertexBuffers, offsets);
         vk.CmdBindIndexBuffer(commandBuffer, IndexBuffer, 0, IndexType.Uint32);
-        vk.CmdDrawIndexed(commandBuffer, IndexCount, region.InstanceCount, 0, 0, region.FirstInstance);
     }
 
     public void ClearMesh() => _graphicsResources.ClearMesh();

@@ -48,7 +48,8 @@ internal static class ParkStatusHud
         ImGui.Dummy(bounds);
     }
 
-    public static (float Top, float Bottom) Draw(ParkStatusSnapshot? snapshot, string fps, bool showPerformanceOverlay, UiSpriteAtlas? atlas, Action openSkyWindow)
+    public static (float Top, float Bottom) Draw(ParkStatusSnapshot? snapshot, string fps, bool showPerformanceOverlay, UiSpriteAtlas? atlas,
+        Action openSkyWindow)
     {
         var viewport = ImGui.GetMainViewport();
         var top = viewport.Pos.Y;

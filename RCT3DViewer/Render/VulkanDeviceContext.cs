@@ -29,6 +29,9 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
     public uint GraphicsQueueFamilyIndex { get; private set; }
     public KhrSwapchain? SwapchainExtension { get; private set; }
     public bool SupportsWireframe { get; private set; }
+    public bool SupportsMultiDrawIndirect { get; private set; }
+    public bool SupportsIndirectFirstInstance { get; private set; }
+    public uint MaxDrawIndirectCount { get; private set; }
     public bool SupportsModelTextureIndexing { get; private set; }
     public bool SupportsPathTextureNonUniformIndexing { get; private set; }
 
@@ -254,6 +257,10 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             var swapchainExtension = (byte*)swapchainExtensionPointer;
             Api.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures supportedFeatures);
             SupportsWireframe = supportedFeatures.FillModeNonSolid;
+            Api.GetPhysicalDeviceProperties(PhysicalDevice, out var properties);
+            MaxDrawIndirectCount = properties.Limits.MaxDrawIndirectCount;
+            SupportsMultiDrawIndirect = supportedFeatures.MultiDrawIndirect && MaxDrawIndirectCount > 0;
+            SupportsIndirectFirstInstance = supportedFeatures.DrawIndirectFirstInstance;
 
             PhysicalDeviceVulkan12Features supportedVulkan12Features = new() {
                 SType = StructureType.PhysicalDeviceVulkan12Features
@@ -276,6 +283,8 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             PhysicalDeviceFeatures deviceFeatures = new() {
                 SamplerAnisotropy = supportedFeatures.SamplerAnisotropy,
                 FillModeNonSolid = supportedFeatures.FillModeNonSolid,
+                MultiDrawIndirect = SupportsMultiDrawIndirect,
+                DrawIndirectFirstInstance = SupportsIndirectFirstInstance,
                 ShaderStorageImageExtendedFormats = supportedFeatures.ShaderStorageImageExtendedFormats,
                 ShaderSampledImageArrayDynamicIndexing = true,
             };

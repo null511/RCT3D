@@ -16,6 +16,7 @@ internal sealed unsafe class SwapchainResources(VulkanDeviceContext context, IWi
     public Format Format { get; private set; }
     public Extent2D Extent { get; private set; }
     public Format DepthFormat { get; private set; }
+    public PresentModeKHR PresentMode { get; private set; }
     public RenderPass RenderPass { get; private set; }
 
 
@@ -70,6 +71,7 @@ internal sealed unsafe class SwapchainResources(VulkanDeviceContext context, IWi
             throw new Exception("Failed to generate Vulkan Presentation Swapchain.");
 
         Swapchain = newSwapchain;
+        PresentMode = createInfo.PresentMode;
 
         uint imageCount = 0;
         context.SwapchainExtension.GetSwapchainImages(context.LogicalDevice, Swapchain, ref imageCount, null);
