@@ -11,7 +11,7 @@ internal sealed class RiverRapids : RideDefinition
     private static readonly TrackRailSpecularData specular = new(220, 0);
 
 
-    public RiverRapids() : base(RCTRideType.RiverRapids)
+    public RiverRapids() : base(RctRideType.RiverRapids)
     {
         CenterlineHeightOffset = 0.75f;
 
@@ -20,7 +20,7 @@ internal sealed class RiverRapids : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart {
             WaterPlane = [

@@ -11,7 +11,7 @@ internal sealed class MineRide : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(80, 20);
 
 
-    public MineRide() : base(RCTRideType.MineRide)
+    public MineRide() : base(RctRideType.MineRide)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -21,7 +21,7 @@ internal sealed class MineRide : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

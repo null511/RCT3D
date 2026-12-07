@@ -4,19 +4,19 @@ namespace RCT3D.Render.Rides.Tracks;
 
 internal readonly record struct TrackPieceLocation(
     ushort RideId,
-    RCTRideType RideType,
-    RCTTrackElementType Part,
+    RctRideType RideType,
+    RctTrackElementType Part,
     int TileX,
     int TileY,
     int BaseHeight);
 
 internal interface IDirectTrackMeshBuilder
 {
-    bool Supports(RCTTrackElementType part);
+    bool Supports(RctTrackElementType part);
 
     void AddPiece(
-        ReadOnlySpan<RCTTrackElementData> tracks,
+        ReadOnlySpan<RctTrackElementData> tracks,
         IReadOnlySet<TrackPieceLocation> pieceLocations,
         TrackMeshGeometry geometry,
-        ReadOnlySpan<RCTPaletteEntry> palette);
+        ReadOnlySpan<RctPaletteEntry> palette);
 }

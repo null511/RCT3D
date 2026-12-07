@@ -11,7 +11,7 @@ internal class MultiDimensionRollerCoaster : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(100, 20);
 
 
-    public MultiDimensionRollerCoaster() : base(RCTRideType.MultiDimensionRollerCoaster)
+    public MultiDimensionRollerCoaster() : base(RctRideType.MultiDimensionRollerCoaster)
     {
         CenterlineHeightOffset = 0.5f;
 
@@ -21,7 +21,7 @@ internal class MultiDimensionRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float innerRailRadius = 0.07f;
         const float outerRailRadius = 0.05f;

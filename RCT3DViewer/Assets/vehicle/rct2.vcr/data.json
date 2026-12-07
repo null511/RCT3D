@@ -1,0 +1,13 @@
+{
+  "matches": [ "rct2.ride.vcr", "rct1aa.ride.vintage_cars" ],
+  "cars": [
+    {
+      "size": [ 0.9, 0.60, 1.0 ],
+      "localOffset": 0.32,
+      "seats": [ { "position": [ 0, 0.75, 0 ] } ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

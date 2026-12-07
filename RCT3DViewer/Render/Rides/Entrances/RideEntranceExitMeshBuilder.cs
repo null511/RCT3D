@@ -16,7 +16,7 @@ internal sealed class RideEntranceExitMeshBuilder(int mapWidth, int mapHeight)
     private readonly Dictionary<RenderRegionCoordinate, List<PlaceholderBox>> boxesByRegion = new();
 
 
-    public RideEntranceExitMeshData Build(ReadOnlySpan<RCTTrackElementData> tracks)
+    public RideEntranceExitMeshData Build(ReadOnlySpan<RctTrackElementData> tracks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(mapWidth);
         ArgumentOutOfRangeException.ThrowIfNegative(mapHeight);

@@ -1,0 +1,23 @@
+{
+  "matches": [ "rct1.ride.steel_rc_trains" ],
+  "cars": [
+    {
+      "model": "car1.glb",
+      "seats": [
+        { "position": [ -0.22, 0.93, -0.10 ] },
+        { "position": [  0.22, 0.93, -0.10 ] },
+        { "position": [ -0.22, 0.93, -0.95 ] },
+        { "position": [  0.22, 0.93, -0.95 ] }
+      ]
+    },
+    {
+      "model": "car2.glb",
+      "seats": [
+        { "position": [ -0.22, 0.93,  0.15 ] },
+        { "position": [  0.22, 0.93,  0.15 ] },
+        { "position": [ -0.22, 0.93, -0.65 ] },
+        { "position": [  0.22, 0.93, -0.65 ] }
+      ]
+    }
+  ]
+}

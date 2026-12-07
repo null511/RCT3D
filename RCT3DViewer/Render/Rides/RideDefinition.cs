@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 
 namespace RCT3D.Render.Rides;
 
-internal abstract class RideDefinition(RCTRideType rideType)
+internal abstract class RideDefinition(RctRideType rideType)
 {
     protected RideSupportStyle SupportStyle = RideSupportStyle.None;
     protected RidePlatformSurfaceType PlatformSurface = RidePlatformSurfaceType.Wood;
@@ -40,9 +40,9 @@ internal abstract class RideDefinition(RCTRideType rideType)
 
     public TrackRideConfiguration Build()
     {
-        var trackShapesByType = new ConcurrentDictionary<(RCTTrackElementType TrackType, byte HasChainLift), TrackPart>();
+        var trackShapesByType = new ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackPart>();
 
-        TrackPart GetCachedTrackShape(RCTTrackElementData track) {
+        TrackPart GetCachedTrackShape(RctTrackElementData track) {
             var trackData = track;
             return trackShapesByType.GetOrAdd(
                 (track.Part, track.HasChainLift),
@@ -59,10 +59,10 @@ internal abstract class RideDefinition(RCTRideType rideType)
             PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track).WaterPlane : null, DirectMeshBuilder);
     }
 
-    protected virtual TrackPart GetTrackShape(RCTTrackElementData track) =>
+    protected virtual TrackPart GetTrackShape(RctTrackElementData track) =>
         throw new InvalidOperationException("Swept-track rides must define their track shape.");
 
-    protected virtual void GetSupportPlacements(RCTTrackElementData track, List<TrackSupportPlacement> placements)
+    protected virtual void GetSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements)
     {
         placements.Clear();
     }

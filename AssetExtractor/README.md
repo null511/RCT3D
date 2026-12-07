@@ -17,7 +17,7 @@ Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for the installed OpenRCT2 exe
 .\.venv\Scripts\python.exe main.py --export-vegetation yes
 ```
 
-The exporter discovers built-in RCT2 tree and shrub objects and reads their referenced DAT files from `GAME_PATH\ObjData`. For an object such as `rct2.scenery_small.tac`, raw sprites and offsets go to `RAW_DIR\scenery_small\rct2.tac\<DAT-name>`, and the combined north/west atlas goes to `OUTPUT_DIR\scenery_small\rct2.tac.png`. Large scenery uses `scenery_large` instead. Objects with multiple DAT sources retain a `-<DAT-name>` suffix on each atlas. Existing directional `_n` and `_s` companions, when available, are combined into corresponding atlas files.
+The exporter discovers built-in RCT2 tree and shrub objects and reads their referenced DAT files from `GAME_PATH\ObjData`. For an object such as `rct2.scenery_small.tac`, raw sprites and offsets go to `RAW_DIR\scenery_small\rct2.tac\<DAT-name>`, and the combined north/west atlas and ground-anchor metadata go to `OUTPUT_DIR\scenery_small\rct2.tac.png` and `rct2.tac.json`. Panels are aligned using their native sprite origins; the metadata records the common ground anchor and panel dimensions in pixels. Copy both files into the viewer's corresponding assets directory. Large scenery uses `scenery_large` instead. Objects with multiple DAT sources retain a `-<DAT-name>` suffix on each atlas and sidecar. Existing directional `_n` and `_s` companions, when available, are combined using the same alignment.
 
 ## Vehicle reference sprites
 

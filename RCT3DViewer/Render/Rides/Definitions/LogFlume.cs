@@ -11,7 +11,7 @@ internal sealed class LogFlume : RideDefinition
     private static readonly TrackRailSpecularData specular = new(220, 0);
 
 
-    public LogFlume() : base(RCTRideType.LogFlume)
+    public LogFlume() : base(RctRideType.LogFlume)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -23,7 +23,7 @@ internal sealed class LogFlume : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var shape = new TrackPart {
             WaterPlane = [

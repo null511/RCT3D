@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class MiniRollerCoaster : RideDefinition
 {
-    public MiniRollerCoaster() : base(RCTRideType.MiniRollerCoaster)
+    public MiniRollerCoaster() : base(RctRideType.MiniRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -18,7 +18,7 @@ internal sealed class MiniRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return MiniSteelTrack.Build(track);
     }

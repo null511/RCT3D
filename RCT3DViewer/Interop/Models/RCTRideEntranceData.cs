@@ -2,20 +2,20 @@ using System.Runtime.InteropServices;
 
 namespace RCT3D.Interop.Models;
 
-public enum RCTRideEntranceType : byte
+public enum RctRideEntranceType : byte
 {
     Entrance = 0,
     Exit = 1,
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTRideEntranceData
+public struct RctRideEntranceData
 {
     public int TileX;
     public int TileY;
     public ushort RideId;
     public byte StationIndex;
-    public RCTRideEntranceType EntranceType;
+    public RctRideEntranceType EntranceType;
     public byte BaseHeight;
     public byte Direction;
     public byte ClearanceHeight;

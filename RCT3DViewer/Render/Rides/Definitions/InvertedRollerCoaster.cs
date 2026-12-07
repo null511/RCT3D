@@ -10,7 +10,7 @@ internal sealed class InvertedRollerCoaster : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(100, 0);
 
 
-    public InvertedRollerCoaster() : base(RCTRideType.InvertedRollerCoaster)
+    public InvertedRollerCoaster() : base(RctRideType.InvertedRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 2.0f;
@@ -21,7 +21,7 @@ internal sealed class InvertedRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.53f;
         const float railRadius = 0.07f;

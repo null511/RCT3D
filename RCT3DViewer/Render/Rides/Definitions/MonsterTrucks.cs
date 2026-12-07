@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class MonsterTrucks : RideDefinition
 {
-    public MonsterTrucks() : base(RCTRideType.MonsterTrucks)
+    public MonsterTrucks() : base(RctRideType.MonsterTrucks)
     {
         SupportStyle = RideSupportStyle.MetalBoxed;
 
@@ -15,7 +15,7 @@ internal sealed class MonsterTrucks : RideDefinition
         //Vehicles.LocalOffset = 0.2f;
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return CarRideTrack.Build(track);
     }

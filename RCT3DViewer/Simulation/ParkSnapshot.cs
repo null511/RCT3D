@@ -5,10 +5,10 @@ namespace RCT3D.Simulation;
 public sealed record ParkSnapshot(
     int Width,
     int Height,
-    RCTTileSurfaceData[] SurfaceData,
-    RCTTilePathData[] PathData,
-    RCTTreeSceneryData[] TreeData,
-    RCTTrackElementData[] TrackData,
-    RCTRideEntranceData[] RideEntranceData,
-    RCTPaletteEntry[] PaletteData,
-    RCTTileObstacleData[] ObstacleData);
+    RctTileSurfaceData[] SurfaceData,
+    RctTilePathData[] PathData,
+    RctTreeSceneryData[] TreeData,
+    RctTrackElementData[] TrackData,
+    RctRideEntranceData[] RideEntranceData,
+    RctPaletteEntry[] PaletteData,
+    RctTileObstacleData[] ObstacleData);

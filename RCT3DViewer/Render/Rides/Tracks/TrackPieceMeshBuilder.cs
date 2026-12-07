@@ -5,21 +5,21 @@ namespace RCT3D.Render.Rides.Tracks;
 
 internal interface ITrackPieceMeshBuilder
 {
-    RCTTrackElementType PieceType { get; }
+    RctTrackElementType PieceType { get; }
     bool RequiresCompletePiece { get; }
 
-    void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette);
-    void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette);
+    void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette);
+    void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette);
 }
 
-internal abstract class TrackPieceMeshBuilder(RCTTrackElementType pieceType) : ITrackPieceMeshBuilder
+internal abstract class TrackPieceMeshBuilder(RctTrackElementType pieceType) : ITrackPieceMeshBuilder
 {
-    public RCTTrackElementType PieceType { get; } = pieceType;
+    public RctTrackElementType PieceType { get; } = pieceType;
     public virtual bool RequiresCompletePiece => false;
 
-    public abstract void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette);
+    public abstract void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette);
 
-    public virtual void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public virtual void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         foreach (ref readonly var track in tracks)
             Add(in track, geometry, partGenerators, palette);
@@ -28,7 +28,7 @@ internal abstract class TrackPieceMeshBuilder(RCTTrackElementType pieceType) : I
 
 internal interface ITrackPartGenerator
 {
-    void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RCTPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition);
+    void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition);
 
-    float GetMaximumProfileProjection(in RCTTrackElementData track, Vector3 direction, TrackCenterlineFrame frame) => float.NegativeInfinity;
+    float GetMaximumProfileProjection(in RctTrackElementData track, Vector3 direction, TrackCenterlineFrame frame) => float.NegativeInfinity;
 }

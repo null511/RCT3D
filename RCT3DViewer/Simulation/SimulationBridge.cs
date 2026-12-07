@@ -22,14 +22,14 @@ public sealed class SimulationBridge : IDisposable
     private VehicleSnapshotPair? vehicleSnapshots;
     private AudioSnapshot? audioSnapshot;
     private long parkGeneration;
-    private RCTVehiclePathSample[] vehiclePathSamples = [];
+    private RctVehiclePathSample[] vehiclePathSamples = [];
     private PeepSnapshot? peepSnapshot;
     private int activePeepEntityId = -1;
     private float rideCameraLookAheadDistanceNative;
 
     public VehicleSnapshotPair? VehicleSnapshots => Volatile.Read(ref vehicleSnapshots);
     public AudioSnapshot? Audio => Volatile.Read(ref audioSnapshot);
-    public ReadOnlyMemory<RCTVehiclePathSample> VehiclePathSamples => Volatile.Read(ref vehiclePathSamples);
+    public ReadOnlyMemory<RctVehiclePathSample> VehiclePathSamples => Volatile.Read(ref vehiclePathSamples);
     public PeepSnapshot? Peep => Volatile.Read(ref peepSnapshot);
     public float? GameTimeOfDayHours => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref gameTimeOfDayHours) : null;
     public bool? IsPaused => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref isPaused) : null;
@@ -42,9 +42,9 @@ public sealed class SimulationBridge : IDisposable
     }
 
 
-    public SimulationBridge(string libraryPath, string openRCT2Path, string rct2Path, string rct1Path)
+    public SimulationBridge(string libraryPath, string openRCT2Path)
     {
-        worker = new Thread(() => WorkerLoop(libraryPath, openRCT2Path, rct2Path, rct1Path)) {
+        worker = new Thread(() => WorkerLoop(libraryPath, openRCT2Path)) {
             Name = "OpenRCT2 worker",
             IsBackground = true,
         };
@@ -85,7 +85,7 @@ public sealed class SimulationBridge : IDisposable
                     if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned invalid map dimensions {width}x{height}.");
 
-                    var surfaceData = new RCTTileSurfaceData[checked(width * height)];
+                    var surfaceData = new RctTileSurfaceData[checked(width * height)];
                     openRCT2.CopySurfaceData(surfaceData);
 
                     reportProgress("Reading path data...");
@@ -93,7 +93,7 @@ public sealed class SimulationBridge : IDisposable
                     if (pathCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many path elements: {pathCount}.");
 
-                    var pathData = new RCTTilePathData[(int)pathCount];
+                    var pathData = new RctTilePathData[(int)pathCount];
                     openRCT2.CopyPathData(pathData);
 
                     reportProgress("Reading tree scenery data...");
@@ -101,7 +101,7 @@ public sealed class SimulationBridge : IDisposable
                     if (treeCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many tree scenery elements: {treeCount}.");
 
-                    var treeData = new RCTTreeSceneryData[(int)treeCount];
+                    var treeData = new RctTreeSceneryData[(int)treeCount];
                     openRCT2.CopyTreeData(treeData);
 
                     reportProgress("Reading scenery and entrance clearance data...");
@@ -109,7 +109,7 @@ public sealed class SimulationBridge : IDisposable
                     if (obstacleCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many obstacle elements: {obstacleCount}.");
 
-                    var obstacleData = new RCTTileObstacleData[(int)obstacleCount];
+                    var obstacleData = new RctTileObstacleData[(int)obstacleCount];
                     openRCT2.CopyObstacleData(obstacleData);
 
                     reportProgress("Reading ride track and palette data...");
@@ -117,7 +117,7 @@ public sealed class SimulationBridge : IDisposable
                     if (trackCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many monorail track elements: {trackCount}.");
 
-                    var trackData = new RCTTrackElementData[(int)trackCount];
+                    var trackData = new RctTrackElementData[(int)trackCount];
                     openRCT2.CopyTrackData(trackData);
 
                     reportProgress("Reading ride entrance and exit tiles...");
@@ -125,10 +125,10 @@ public sealed class SimulationBridge : IDisposable
                     if (rideEntranceCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many ride entrance and exit tiles: {rideEntranceCount}.");
 
-                    var rideEntranceData = new RCTRideEntranceData[(int)rideEntranceCount];
+                    var rideEntranceData = new RctRideEntranceData[(int)rideEntranceCount];
                     openRCT2.CopyRideEntranceData(rideEntranceData);
 
-                    var paletteData = new RCTPaletteEntry[256];
+                    var paletteData = new RctPaletteEntry[256];
                     openRCT2.CopyPaletteData(paletteData);
 
                     Volatile.Write(ref isPaused, openRCT2.GetPauseState());
@@ -304,12 +304,12 @@ public sealed class SimulationBridge : IDisposable
         }
     }
 
-    private void WorkerLoop(string libraryPath, string openRCT2Path, string rct2Path, string rct1Path)
+    private void WorkerLoop(string libraryPath, string openRCT2Path)
     {
         LibOpenRCT2? openRCT2 = null;
 
         try {
-            openRCT2 = new LibOpenRCT2(libraryPath, openRCT2Path, rct2Path, rct1Path);
+            openRCT2 = new LibOpenRCT2(libraryPath, openRCT2Path);
 
             started.TrySetResult();
 
@@ -400,8 +400,10 @@ public sealed class SimulationBridge : IDisposable
     private Task<T> RequestAudioAsset<T>(long generation, Func<LibOpenRCT2, T> read)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+
         lock (sync) {
             ObjectDisposedException.ThrowIf(isDisposed, this);
+
             requests.Add(openRCT2 => {
                 try {
                     if (!Volatile.Read(ref parkLoaded) || parkGeneration != generation)
@@ -413,6 +415,7 @@ public sealed class SimulationBridge : IDisposable
                 }
             });
         }
+
         return completion.Task;
     }
 
@@ -431,7 +434,7 @@ public sealed class SimulationBridge : IDisposable
         }
     }
 
-    private static PeepSnapshot ToPeepSnapshot(RCTPeepData data) => new(
+    private static PeepSnapshot ToPeepSnapshot(RctPeepData data) => new(
         data.EntityId, data.X, data.Y, data.Z, data.State, data.RideId,
         data.StationIndex, data.TrainIndex, data.CarIndex, data.SeatIndex, data.TrainHeadEntityId, data.VehicleEntityId);
 
@@ -441,17 +444,19 @@ public sealed class SimulationBridge : IDisposable
         if (count > int.MaxValue)
             throw new InvalidOperationException($"OpenRCT2 returned too many positioned ride vehicles: {count}.");
 
-        var vehicles = new RCTVehicleData[(int)count];
+        var vehicles = new RctVehicleData[(int)count];
         openRCT2.CopyVehicleData(vehicles);
         VehicleLookAheadSnapshot? lookAhead = null;
         var distance = RideCameraLookAheadDistanceNative;
         var peep = Peep;
+
         if (float.IsFinite(distance) && distance is > 0.0f and <= 128.0f
             && peep is not null && peep.EntityId == Volatile.Read(ref activePeepEntityId)
             && (NativePeepState)peep.State == NativePeepState.OnRide
             && openRCT2.TryGetVehicleLookAhead(peep.VehicleEntityId, distance, out var start, out var end, out var amount)) {
             lookAhead = new VehicleLookAheadSnapshot(peep.VehicleEntityId, distance, start, end, amount);
         }
+
         return new VehicleSnapshot(Stopwatch.GetTimestamp(), vehicles, lookAhead);
     }
 

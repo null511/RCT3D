@@ -1,0 +1,19 @@
+{
+  "matches": [ "rct2.ride.mft" ],
+  "cars": [
+    {
+      "model": "car1.glb",
+      "seats": [
+        { "position": [ -0.32, 1.2, -0.5 ] },
+        { "position": [  0.32, 1.2, -0.5 ] }
+      ]
+    },
+    {
+      "model": "car2.glb",
+      "seats": [
+        { "position": [ -0.32, 1.2, -0.35 ] },
+        { "position": [  0.32, 1.2, -0.35 ] }
+      ]
+    }
+  ]
+}

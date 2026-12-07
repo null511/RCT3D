@@ -6,15 +6,16 @@ namespace RCT3D.Render;
 
 internal sealed class MapOccupancyMap
 {
-    private readonly RCTTileSurfaceData[] terrainSurfaces;
+    private readonly RctTileSurfaceData[] terrainSurfaces;
     private readonly Dictionary<(int TileX, int TileY), List<OccupiedObject>> occupiedByTile = new();
-    private readonly Dictionary<RCTTrackElementData, Vector3[][]> trackCenterlines = new();
+    private readonly Dictionary<RctTrackElementData, Vector3[][]> trackCenterlines = new();
 
     public int Width { get; }
     public int Height { get; }
     public IEnumerable<RouteTileOccupancy> RouteTiles => EnumerateRouteTiles();
 
-    public MapOccupancyMap(ReadOnlySpan<RCTTileSurfaceData> surfaces, int width, int height)
+
+    public MapOccupancyMap(ReadOnlySpan<RctTileSurfaceData> surfaces, int width, int height)
     {
         if (width <= 0 || height <= 0 || surfaces.Length < checked(width * height))
             throw new ArgumentOutOfRangeException(nameof(width));
@@ -24,23 +25,24 @@ internal sealed class MapOccupancyMap
         terrainSurfaces = surfaces[..checked(width * height)].ToArray();
     }
 
-    public void AddPath(in RCTTilePathData path)
+    public void AddPath(in RctTilePathData path)
     {
         var baseHeight = path.BaseZ * WorldUnits.HeightPerBaseUnit;
         var topHeight = path.ClearanceHeight * WorldUnits.HeightPerBaseUnit;
         Add(path.TileX, path.TileY, baseHeight, topHeight, null, true, false, 0, 0, path.Edges, 0, path);
     }
 
-    public void AddObstacle(in RCTTileObstacleData obstacle) =>
+    public void AddObstacle(in RctTileObstacleData obstacle) =>
         Add(obstacle.TileX, obstacle.TileY,
             obstacle.BaseHeight * WorldUnits.HeightPerBaseUnit,
             obstacle.ClearanceHeight * WorldUnits.HeightPerBaseUnit,
             null, false, false, 0, 0, 0, 0);
 
-    public void AddTrack(in RCTTrackElementData track)
+    public void AddTrack(in RctTrackElementData track)
     {
         var bottomHeight = track.BaseHeight * WorldUnits.HeightPerBaseUnit;
         var topHeight = track.ClearanceHeight * WorldUnits.HeightPerBaseUnit;
+
         Add(track.TileX, track.TileY, bottomHeight, topHeight, track, true, true, track.Direction,
             track.TunnelSideMask, track.ConnectionSideMask, track.RideId);
     }
@@ -56,7 +58,7 @@ internal sealed class MapOccupancyMap
     public bool IsTerrainAbove(int tileX, int tileY, float tileU, float tileV, float height) =>
         GetTerrainHeight(tileX, tileY, tileU, tileV) > height;
 
-    public void AddTrackCenterlines(RCTTrackElementData track, Vector3[][] paths) =>
+    public void AddTrackCenterlines(RctTrackElementData track, Vector3[][] paths) =>
         trackCenterlines[track] = paths;
 
     public IEnumerable<Vector3> GetTrackSurfaceCrossings(RouteTileOccupancy route)
@@ -67,6 +69,7 @@ internal sealed class MapOccupancyMap
         var surface = terrainSurfaces[route.TileY * Width + route.TileX];
         TerrainSurfaceSampler.GetCornerHeights(surface, out var north, out var east, out var south, out var west);
         var flip = TerrainSurfaceSampler.ShouldFlipDiagonal(north, east, south, west);
+
         foreach (var points in paths)
         for (var index = 1; index < points.Length; index++) {
             var first = points[index - 1];
@@ -77,6 +80,7 @@ internal sealed class MapOccupancyMap
             var dv = delta.Z / WorldUnits.TileSize;
             var begin = 0.0f;
             var end = 1.0f;
+
             if (!ClipInterval(u, du, ref begin, ref end) || !ClipInterval(v, dv, ref begin, ref end))
                 continue;
 
@@ -84,25 +88,33 @@ internal sealed class MapOccupancyMap
             var diagonalDelta = flip ? du - dv : du + dv;
             var split = MathF.Abs(diagonalDelta) > 0.00001f ? -diagonalStart / diagonalDelta : begin;
             var breaks = split > begin && split < end ? new[] { begin, split, end } : new[] { begin, end };
+
             for (var part = 1; part < breaks.Length; part++) {
                 var a = breaks[part - 1];
                 var b = breaks[part];
+
                 var heightA = first.Y + delta.Y * a - TerrainSurfaceSampler.GetHeight(surface,
                     Math.Clamp(u + du * a, 0.0f, 1.0f), Math.Clamp(v + dv * a, 0.0f, 1.0f));
+
                 var heightB = first.Y + delta.Y * b - TerrainSurfaceSampler.GetHeight(surface,
                     Math.Clamp(u + du * b, 0.0f, 1.0f), Math.Clamp(v + dv * b, 0.0f, 1.0f));
+
                 if (MathF.Abs(heightA - heightB) < 0.00001f || heightA * heightB > 0.0f)
                     continue;
+
                 var amount = a + (b - a) * heightA / (heightA - heightB);
                 var crossing = first + delta * amount;
+
                 if (crossing.Y < route.FloorHeight || crossing.Y > route.ClearanceHeight)
                     continue;
 
                 // Confirm a crossing, not a tangent touch at a polyline vertex or terrain diagonal.
                 var before = amount > 0.00001f ? first + delta * MathF.Max(0.0f, amount - 0.001f)
                     : index > 1 ? Vector3.Lerp(first, points[index - 2], 0.001f) : first;
+
                 var after = amount < 0.99999f ? first + delta * MathF.Min(1.0f, amount + 0.001f)
                     : index + 1 < points.Length ? Vector3.Lerp(points[index], points[index + 1], 0.001f) : points[index];
+
                 if (TryGetSurfaceDistance(before, out var beforeDistance)
                     && TryGetSurfaceDistance(after, out var afterDistance)
                     && beforeDistance * afterDistance < 0.0f)
@@ -116,15 +128,19 @@ internal sealed class MapOccupancyMap
         var x = (int)MathF.Floor(point.X / WorldUnits.TileSize);
         var y = (int)MathF.Floor(point.Z / WorldUnits.TileSize);
         distance = 0.0f;
+
         if ((uint)x >= (uint)Width || (uint)y >= (uint)Height) return false;
+
         distance = point.Y - GetTerrainHeight(x, y,
             point.X / WorldUnits.TileSize - x, point.Z / WorldUnits.TileSize - y);
+
         return true;
     }
 
     private static bool ClipInterval(float origin, float delta, ref float begin, ref float end)
     {
         if (MathF.Abs(delta) < 0.00001f) return origin >= 0.0f && origin <= 1.0f;
+
         var first = -origin / delta;
         var second = (1.0f - origin) / delta;
         begin = MathF.Max(begin, MathF.Min(first, second));
@@ -141,6 +157,7 @@ internal sealed class MapOccupancyMap
         var edge = (xAxis ? route.TileX + (side == TerrainSide.East ? 1 : 0)
             : route.TileY + (side == TerrainSide.North ? 1 : 0)) * WorldUnits.TileSize;
         var start = (xAxis ? route.TileY : route.TileX) * WorldUnits.TileSize;
+
         foreach (var points in paths)
         for (var index = 1; index < points.Length; index++) {
             var first = points[index - 1];
@@ -163,12 +180,12 @@ internal sealed class MapOccupancyMap
         int tileY,
         float supportBottom,
         float supportTop,
-        RCTTrackElementData? hostTrack,
+        RctTrackElementData? hostTrack,
         out float highestObjectTop)
         => TryGetHighestIntersection(tileX, tileY, supportBottom, supportTop, hostTrack, null, out highestObjectTop);
 
     public bool TryGetHighestIntersection(
-        in RCTTilePathData hostPath,
+        in RctTilePathData hostPath,
         float supportBottom,
         float supportTop,
         out float highestObjectTop)
@@ -179,8 +196,8 @@ internal sealed class MapOccupancyMap
         int tileY,
         float supportBottom,
         float supportTop,
-        RCTTrackElementData? hostTrack,
-        RCTTilePathData? hostPath,
+        RctTrackElementData? hostTrack,
+        RctTilePathData? hostPath,
         out float highestObjectTop)
     {
         highestObjectTop = float.NegativeInfinity;
@@ -208,17 +225,18 @@ internal sealed class MapOccupancyMap
         int tileY,
         float bottomHeight,
         float topHeight,
-        RCTTrackElementData? trackElement,
+        RctTrackElementData? trackElement,
         bool isRoute,
         bool isTrack,
         byte direction,
         byte tunnelSideMask,
         byte connectionSideMask,
         ushort rideId,
-        RCTTilePathData? pathElement = null)
+        RctTilePathData? pathElement = null)
     {
         if ((uint)tileX >= (uint)Width || (uint)tileY >= (uint)Height)
             throw new ArgumentOutOfRangeException(nameof(tileX));
+
         if (!float.IsFinite(bottomHeight) || !float.IsFinite(topHeight) || topHeight < bottomHeight)
             throw new ArgumentOutOfRangeException(nameof(topHeight));
 
@@ -234,6 +252,7 @@ internal sealed class MapOccupancyMap
     private IEnumerable<RouteTileOccupancy> EnumerateRouteTiles()
     {
         var routeId = 0;
+
         foreach (var (tile, objects) in occupiedByTile)
         foreach (var item in objects) {
             if (!item.IsRoute)
@@ -248,8 +267,8 @@ internal sealed class MapOccupancyMap
     private readonly record struct OccupiedObject(
         float BottomHeight,
         float TopHeight,
-        RCTTrackElementData? TrackElement,
-        RCTTilePathData? PathElement,
+        RctTrackElementData? TrackElement,
+        RctTilePathData? PathElement,
         bool IsRoute,
         bool IsTrack,
         byte Direction,
@@ -269,4 +288,4 @@ internal readonly record struct RouteTileOccupancy(
     byte TunnelSideMask,
     byte ConnectionSideMask,
     ushort RideId,
-    RCTTrackElementData? TrackElement);
+    RctTrackElementData? TrackElement);

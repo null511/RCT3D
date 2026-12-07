@@ -21,14 +21,16 @@ class Vegetation:
         if not os.path.exists(configuration.RAW_DIR):
             os.makedirs(configuration.RAW_DIR)
 
-        Vegetation.extract()
+        if not Vegetation.extract():
+            return False
 
         print("\nExtraction complete.")
         print("\nProcessing sprites...")
 
-        Vegetation.process()
+        success = Vegetation.process()
 
         print("\nProcessing complete!")
+        return success
 
     @staticmethod
     def find_objects():
@@ -122,7 +124,7 @@ class Vegetation:
                 dat_output_dir = os.path.join(configuration.RAW_DIR, object_type, output_name, os.path.splitext(dat_name)[0])
                 if not os.path.isfile(object_path):
                     print(f" [!] Missing DAT file for {object_id}: {object_path}")
-                    skipped_count += 1
+                    failed_count += 1
                     continue
 
                 os.makedirs(dat_output_dir, exist_ok=True)
@@ -137,6 +139,7 @@ class Vegetation:
             f"Vegetation sprite extraction: {len(vegetation_objects)} tree/shrub objects found, "
             f"{exported_count} DAT files exported, {failed_count} failed, {skipped_count} skipped."
         )
+        return exported_count > 0 and failed_count == 0
 
     @staticmethod
     def _project_tile(tile, direction):
@@ -198,28 +201,25 @@ class Vegetation:
         for _, _, x, y, sprite in sorted(fragments, key=lambda fragment: (fragment[0], fragment[1])):
             composite.alpha_composite(sprite, (x - left, y - top))
 
-        return composite
-
-        # content_bounds = composite.getchannel("A").getbbox()
-        # if content_bounds is None:
-        #     print(f" [!] Composed image is fully transparent for {metadata.get('id')}")
-        #     return None
-
-        # return composite.crop(content_bounds)
+        return composite, left, top
 
     @staticmethod
     def _compose_direction_atlas(north, west, background=(0, 0, 0, 0)):
-        cell_width = max(north.width, west.width)
-        cell_height = max(north.height, west.height)
+        sprites = (north, west)
+        half_width = max(max(-x, x + image.width) for image, x, _ in sprites)
+        top = min(0, *(y for _, _, y in sprites))
+        bottom = max(0, *(y + image.height for image, _, y in sprites))
+        cell_width = 2 * half_width
+        cell_height = bottom - top
+        positions = [(index * cell_width + half_width + x, y - top)
+                     for index, (_, x, y) in enumerate(sprites)]
         atlas = Image.new("RGBA", (cell_width * 2, cell_height), background)
-        north_position = ((cell_width - north.width) // 2, (cell_height - north.height) // 2)
-        west_position = (cell_width + (cell_width - west.width) // 2, (cell_height - west.height) // 2)
-        atlas.alpha_composite(north, north_position)
-        atlas.alpha_composite(west, west_position)
-        return atlas
+        for (image, _, _), position in zip(sprites, positions):
+            atlas.alpha_composite(image, position)
+        return atlas, -top, positions
 
     @staticmethod
-    def _write_companion_atlases(output_dir, output_name, north_size, west_size):
+    def _write_companion_atlases(output_dir, output_name, north_size, west_size, atlas_size, positions):
         for suffix, fallback in (("_n", (128, 128, 255, 255)), ("_s", (255, 0, 0, 0))):
             companions = []
             has_companion = False
@@ -249,10 +249,22 @@ class Vegetation:
                 continue
 
             try:
-                atlas = Vegetation._compose_direction_atlas(companions[0], companions[1], background=fallback)
+                atlas = Image.new("RGBA", atlas_size, fallback)
+                for companion, position in zip(companions, positions):
+                    atlas.alpha_composite(companion, position)
                 atlas.save(output_path)
             except OSError as error:
                 print(f" [!] Could not save vegetation {suffix} atlas for {output_name}: {error}")
+
+    @staticmethod
+    def _write_atlas(output_dir, output_name, north, west):
+        atlas, ground_anchor_y, positions = Vegetation._compose_direction_atlas(north, west)
+        atlas.save(os.path.join(output_dir, f"{output_name}.png"))
+        with open(os.path.join(output_dir, f"{output_name}.json"), "w", encoding="utf-8") as metadata_file:
+            json.dump({"panelWidth": atlas.width // 2, "panelHeight": atlas.height,
+                       "groundAnchorY": ground_anchor_y}, metadata_file, indent=2)
+        Vegetation._write_companion_atlases(output_dir, output_name, north[0].size, west[0].size,
+                                           atlas.size, positions)
 
     @staticmethod
     def process():
@@ -281,27 +293,23 @@ class Vegetation:
                     output_name = f"{output_name}-{dat_stem}"
 
                 if object_type == "scenery_small":
-                    north_path = os.path.join(raw_object_dir, "1.png")
-                    west_path = os.path.join(raw_object_dir, "0.png")
-                    if not os.path.isfile(north_path) or not os.path.isfile(west_path):
-                        missing_path = north_path if not os.path.isfile(north_path) else west_path
-                        print(f" [!] Missing vegetation direction sprite for {object_id}: {missing_path}")
-                        failed_count += 1
-                        continue
-
                     try:
-                        with Image.open(north_path) as source:
-                            north = source.convert("RGBA")
-                        with Image.open(west_path) as source:
-                            west = source.convert("RGBA")
-                        atlas = Vegetation._compose_direction_atlas(north, west)
-                        atlas.save(os.path.join(output_dir, f"{output_name}.png"))
-                    except OSError as error:
+                        with open(os.path.join(raw_object_dir, "sprite_offsets.json"), "r", encoding="utf-8") as offsets_file:
+                            offsets = json.load(offsets_file)
+                        sprites = []
+                        for direction in (1, 0):
+                            info = offsets[str(direction)]
+                            if (not isinstance(info, dict) or not isinstance(info.get("file"), str)
+                                    or type(info.get("x")) is not int or type(info.get("y")) is not int):
+                                raise ValueError(f"Invalid sprite offset for direction {direction}")
+                            with Image.open(os.path.join(raw_object_dir, info["file"])) as source:
+                                sprites.append((source.convert("RGBA"), info["x"], info["y"]))
+                        Vegetation._write_atlas(output_dir, output_name, *sprites)
+                    except (OSError, ValueError, KeyError, TypeError) as error:
                         print(f" [!] Could not compose vegetation atlas for {object_id}: {error}")
                         failed_count += 1
                         continue
 
-                    Vegetation._write_companion_atlases(output_dir, output_name, north.size, west.size)
                     small_composed += 1
                     continue
 
@@ -321,17 +329,16 @@ class Vegetation:
 
                 north, west = direction_sprites
                 try:
-                    atlas = Vegetation._compose_direction_atlas(north, west)
-                    atlas.save(os.path.join(output_dir, f"{output_name}.png"))
+                    Vegetation._write_atlas(output_dir, output_name, north, west)
                 except OSError as error:
                     print(f" [!] Could not save vegetation atlas for {object_id}: {error}")
                     failed_count += 1
                     continue
 
-                Vegetation._write_companion_atlases(output_dir, output_name, north.size, west.size)
                 large_composed += 1
 
         print(
             f"Vegetation image output: {small_composed} small-tree/shrub atlases composed, "
             f"{large_composed} large-tree/shrub atlases composed, {failed_count} failed, {skipped_count} skipped."
         )
+        return small_composed + large_composed > 0 and failed_count == 0

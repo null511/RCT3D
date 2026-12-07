@@ -3,14 +3,14 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class HalfLoopTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class HalfLoopTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Half-loop geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty) return;
 
@@ -29,7 +29,7 @@ internal sealed class HalfLoopTrackPieceBuilder(RCTTrackElementType pieceType) :
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit;
 
-        var isUp = PieceType is RCTTrackElementType.HalfLoopUp;
+        var isUp = PieceType is RctTrackElementType.HalfLoopUp;
         var startTangent = isUp
             ? Vector3.Normalize(startDirection + Vector3.UnitY * Pitch.Slope25)
             : startDirection;

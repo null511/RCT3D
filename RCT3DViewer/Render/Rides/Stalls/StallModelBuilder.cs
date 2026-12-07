@@ -9,7 +9,7 @@ namespace RCT3D.Render.Rides.Stalls;
 
 internal sealed class StallModelBuilder
 {
-    public StallModelBuildResult Build(ReadOnlySpan<RCTTrackElementData> tracks, int mapWidth, int mapHeight)
+    public StallModelBuildResult Build(ReadOnlySpan<RctTrackElementData> tracks, int mapWidth, int mapHeight)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "ride");
         var pathsByHash = new Dictionary<uint, string>();
@@ -32,7 +32,7 @@ internal sealed class StallModelBuilder
         var models = new Dictionary<uint, PathAccessoryMeshBuilder.BatchBuilder[]>();
         var missingHashes = new HashSet<uint>();
         var unsupportedHashes = new HashSet<uint>();
-        var placeholders = new List<RCTTrackElementData>();
+        var placeholders = new List<RctTrackElementData>();
         foreach (ref readonly var track in tracks) {
             if (track.IsShopOrFacility == 0) continue;
 
@@ -84,4 +84,4 @@ internal sealed class StallModelBuilder
     }
 }
 
-internal sealed record StallModelBuildResult(RideEntranceModelBatch[] Models, RCTTrackElementData[] Placeholders);
+internal sealed record StallModelBuildResult(RideEntranceModelBatch[] Models, RctTrackElementData[] Placeholders);

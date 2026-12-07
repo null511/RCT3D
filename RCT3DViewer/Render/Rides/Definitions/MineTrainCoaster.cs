@@ -12,7 +12,7 @@ internal sealed class MineTrainCoaster : RideDefinition
     private static readonly TrackRailSpecularData woodSpecular = new(250, 0);
 
 
-    public MineTrainCoaster() : base(RCTRideType.MineTrainCoaster)
+    public MineTrainCoaster() : base(RctRideType.MineTrainCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -22,7 +22,7 @@ internal sealed class MineTrainCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railHalfSeparation = 0.30f;
         const float railHalfWidth = 0.03f;

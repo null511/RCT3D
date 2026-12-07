@@ -1,0 +1,10 @@
+{
+  "matches": [ "rct2.ride.spdrcr" ],
+  "cars": [
+    {
+      "size": [ 1.0, 0.5, 2.7 ],
+      "localOffset": 0.30,
+      "seats": [ { "position": [ 0, 0.65, 0 ] } ]
+    }
+  ]
+}

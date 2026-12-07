@@ -20,11 +20,11 @@ internal sealed class MetalForkSupportMeshBuilder : IRideSupportMeshBuilder
 
 
     public void AddSupport(
-        RCTTrackElementData track,
+        RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
-        RCTTileSurfaceData surface,
+        RctTileSurfaceData surface,
         TrackRgba8 color,
         float trackHeightOffset)
     {
@@ -62,7 +62,7 @@ internal sealed class MetalForkSupportMeshBuilder : IRideSupportMeshBuilder
         }
     }
 
-    private static float GetSurfaceHeight(RCTTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
+    private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
     {
         var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
         var northEast = baseHeight + surface.NorthCornerHeight * 1.5f;

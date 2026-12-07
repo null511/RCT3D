@@ -12,7 +12,7 @@ internal class VirginiaReel : RideDefinition
     private static readonly TrackRailSpecularData RailSpecular = new(90, 240);
 
 
-    public VirginiaReel() : base(RCTRideType.VirginiaReel)
+    public VirginiaReel() : base(RctRideType.VirginiaReel)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -22,7 +22,7 @@ internal class VirginiaReel : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float baseHalfWidth = 0.90f;
         const float baseHalfHeight = 0.16f;

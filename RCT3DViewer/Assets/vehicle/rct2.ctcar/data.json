@@ -1,0 +1,13 @@
+{
+  "matches": [ "rct2.ride.ctcar", "rct1.ride.cat_cars" ],
+  "cars": [
+    {
+      "size": [ 1.0, 0.80, 1.40 ],
+      "localOffset": 0.42,
+      "seats": [ { "position": [ 0, 0.85, 0 ] } ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

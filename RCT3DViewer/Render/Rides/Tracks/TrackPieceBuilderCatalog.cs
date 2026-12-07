@@ -5,362 +5,362 @@ namespace RCT3D.Render.Rides.Tracks;
 
 internal sealed class TrackPieceBuilderCatalog
 {
-    private readonly Dictionary<RCTTrackElementType, ITrackPieceMeshBuilder> builders = new();
+    private readonly Dictionary<RctTrackElementType, ITrackPieceMeshBuilder> builders = new();
 
     public static TrackPieceBuilderCatalog Shared { get; } = Create();
 
     public IEnumerable<ITrackPieceMeshBuilder> Builders => builders.Values;
 
-    public bool TryResolve(RCTTrackElementType type, out ITrackPieceMeshBuilder builder) => builders.TryGetValue(type, out builder!);
+    public bool TryResolve(RctTrackElementType type, out ITrackPieceMeshBuilder builder) => builders.TryGetValue(type, out builder!);
 
     private static TrackPieceBuilderCatalog Create()
     {
         var catalog = new TrackPieceBuilderCatalog();
 
         catalog.RegisterMany(type => new StraightTrackPieceBuilder(type),
-            RCTTrackElementType.BeginStation,
-            RCTTrackElementType.BlockBrakes,
-            RCTTrackElementType.Booster,
-            RCTTrackElementType.Brakes,
-            RCTTrackElementType.DiagBooster,
-            RCTTrackElementType.Down25Brakes,
-            RCTTrackElementType.EndStation,
-            RCTTrackElementType.Flat,
-            RCTTrackElementType.FlatCovered,
-            RCTTrackElementType.LeftBank,
-            RCTTrackElementType.MiddleStation,
-            RCTTrackElementType.OnRidePhoto,
-            RCTTrackElementType.Rapids,
-            RCTTrackElementType.RightBank,
-            RCTTrackElementType.Waterfall,
-            RCTTrackElementType.Whirlpool);
+            RctTrackElementType.BeginStation,
+            RctTrackElementType.BlockBrakes,
+            RctTrackElementType.Booster,
+            RctTrackElementType.Brakes,
+            RctTrackElementType.DiagBooster,
+            RctTrackElementType.Down25Brakes,
+            RctTrackElementType.EndStation,
+            RctTrackElementType.Flat,
+            RctTrackElementType.FlatCovered,
+            RctTrackElementType.LeftBank,
+            RctTrackElementType.MiddleStation,
+            RctTrackElementType.OnRidePhoto,
+            RctTrackElementType.Rapids,
+            RctTrackElementType.RightBank,
+            RctTrackElementType.Waterfall,
+            RctTrackElementType.Whirlpool);
 
         // Special pieces are registered in dedicated sections below.
 
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25, Pitch.Slope25, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.PoweredLift, Pitch.Slope25, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up60, Pitch.Slope60, Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToUp25, Pitch.None, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25ToFlat, Pitch.Slope25, Pitch.None));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25ToUp60, Pitch.Slope25, Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up60ToUp25, Pitch.Slope60, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25, -Pitch.Slope25, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down60, -Pitch.Slope60, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToDown25, Pitch.None, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25ToFlat, -Pitch.Slope25, Pitch.None));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25ToDown60, -Pitch.Slope25, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down60ToDown25, -Pitch.Slope60, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToUp60, Pitch.None, Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up60ToFlat, Pitch.Slope60, Pitch.None));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToDown60, Pitch.None, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down60ToFlat, -Pitch.Slope60, Pitch.None));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.BrakeForDrop, Pitch.None, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25Covered, Pitch.Slope25, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up60Covered, Pitch.Slope60, Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToUp25Covered, Pitch.None, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25ToUp60Covered, Pitch.Slope25, Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up60ToUp25Covered, Pitch.Slope60, Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Up25ToFlatCovered, Pitch.Slope25, Pitch.None));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25Covered, -Pitch.Slope25, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down60Covered, -Pitch.Slope60, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.FlatToDown25Covered, Pitch.None, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25ToDown60Covered, -Pitch.Slope25, -Pitch.Slope60));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down60ToDown25Covered, -Pitch.Slope60, -Pitch.Slope25));
-        catalog.Register(new SlopeTrackPieceBuilder(RCTTrackElementType.Down25ToFlatCovered, -Pitch.Slope25, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25, Pitch.Slope25, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.PoweredLift, Pitch.Slope25, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up60, Pitch.Slope60, Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToUp25, Pitch.None, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25ToFlat, Pitch.Slope25, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25ToUp60, Pitch.Slope25, Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up60ToUp25, Pitch.Slope60, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25, -Pitch.Slope25, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down60, -Pitch.Slope60, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToDown25, Pitch.None, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25ToFlat, -Pitch.Slope25, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25ToDown60, -Pitch.Slope25, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down60ToDown25, -Pitch.Slope60, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToUp60, Pitch.None, Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up60ToFlat, Pitch.Slope60, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToDown60, Pitch.None, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down60ToFlat, -Pitch.Slope60, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.BrakeForDrop, Pitch.None, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25Covered, Pitch.Slope25, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up60Covered, Pitch.Slope60, Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToUp25Covered, Pitch.None, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25ToUp60Covered, Pitch.Slope25, Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up60ToUp25Covered, Pitch.Slope60, Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25ToFlatCovered, Pitch.Slope25, Pitch.None));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25Covered, -Pitch.Slope25, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down60Covered, -Pitch.Slope60, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.FlatToDown25Covered, Pitch.None, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25ToDown60Covered, -Pitch.Slope25, -Pitch.Slope60));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down60ToDown25Covered, -Pitch.Slope60, -Pitch.Slope25));
+        catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Down25ToFlatCovered, -Pitch.Slope25, Pitch.None));
 
         catalog.RegisterMany(type => new VerticalTrackPieceBuilder(type),
-            RCTTrackElementType.Up90,
-            RCTTrackElementType.Down90,
-            RCTTrackElementType.Up60ToUp90,
-            RCTTrackElementType.Down60ToDown90,
-            RCTTrackElementType.Up90ToUp60,
-            RCTTrackElementType.Down90ToDown60,
-            RCTTrackElementType.ReverseFreefallVertical,
-            RCTTrackElementType.AirThrustVerticalDown);
+            RctTrackElementType.Up90,
+            RctTrackElementType.Down90,
+            RctTrackElementType.Up60ToUp90,
+            RctTrackElementType.Down60ToDown90,
+            RctTrackElementType.Up90ToUp60,
+            RctTrackElementType.Down90ToDown60,
+            RctTrackElementType.ReverseFreefallVertical,
+            RctTrackElementType.AirThrustVerticalDown);
 
         catalog.RegisterMany(type => new VerticalSlopeTrackPieceBuilder(type),
-            RCTTrackElementType.ReverseFreefallSlope,
-            RCTTrackElementType.AirThrustVerticalDownToLevel);
+            RctTrackElementType.ReverseFreefallSlope,
+            RctTrackElementType.AirThrustVerticalDownToLevel);
         catalog.Register(new AirThrustTopCapTrackPieceBuilder());
 
         catalog.RegisterMany(type => new LongBaseSlopeTrackPieceBuilder(type, Pitch.None, Pitch.Slope60),
-            RCTTrackElementType.FlatToUp60LongBase);
-        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RCTTrackElementType.Up60ToFlatLongBase, Pitch.Slope60, Pitch.None));
-        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RCTTrackElementType.FlatToDown60LongBase, Pitch.None, -Pitch.Slope60));
-        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RCTTrackElementType.Down60ToFlatLongBase, -Pitch.Slope60, Pitch.None));
+            RctTrackElementType.FlatToUp60LongBase);
+        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RctTrackElementType.Up60ToFlatLongBase, Pitch.Slope60, Pitch.None));
+        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RctTrackElementType.FlatToDown60LongBase, Pitch.None, -Pitch.Slope60));
+        catalog.Register(new LongBaseSlopeTrackPieceBuilder(RctTrackElementType.Down60ToFlatLongBase, -Pitch.Slope60, Pitch.None));
 
         catalog.RegisterMany(type => new CurveTrackPieceBuilder(type),
-            RCTTrackElementType.LeftCurvedLiftHill,
-            RCTTrackElementType.LeftQuarterTurn1Tile,
-            RCTTrackElementType.LeftQuarterTurn3Tiles,
-            RCTTrackElementType.LeftQuarterTurn3TilesCovered,
-            RCTTrackElementType.LeftQuarterTurn3TilesDown25,
-            RCTTrackElementType.LeftQuarterTurn3TilesUp25,
-            RCTTrackElementType.LeftQuarterTurn5Tiles,
-            RCTTrackElementType.LeftQuarterTurn5TilesCovered,
-            RCTTrackElementType.LeftQuarterTurn5TilesDown25,
-            RCTTrackElementType.LeftQuarterTurn5TilesUp25,
-            RCTTrackElementType.RightCurvedLiftHill,
-            RCTTrackElementType.RightQuarterTurn1Tile,
-            RCTTrackElementType.RightQuarterTurn3Tiles,
-            RCTTrackElementType.RightQuarterTurn3TilesCovered,
-            RCTTrackElementType.RightQuarterTurn3TilesDown25,
-            RCTTrackElementType.RightQuarterTurn3TilesUp25,
-            RCTTrackElementType.RightQuarterTurn5Tiles,
-            RCTTrackElementType.RightQuarterTurn5TilesCovered,
-            RCTTrackElementType.RightQuarterTurn5TilesDown25,
-            RCTTrackElementType.RightQuarterTurn5TilesUp25,
-            RCTTrackElementType.LeftQuarterHelixLargeUp,
-            RCTTrackElementType.RightQuarterHelixLargeUp,
-            RCTTrackElementType.LeftQuarterHelixLargeDown,
-            RCTTrackElementType.RightQuarterHelixLargeDown,
-            RCTTrackElementType.SBendLeft,
-            RCTTrackElementType.SBendLeftCovered,
-            RCTTrackElementType.SBendRight,
-            RCTTrackElementType.SBendRightCovered);
+            RctTrackElementType.LeftCurvedLiftHill,
+            RctTrackElementType.LeftQuarterTurn1Tile,
+            RctTrackElementType.LeftQuarterTurn3Tiles,
+            RctTrackElementType.LeftQuarterTurn3TilesCovered,
+            RctTrackElementType.LeftQuarterTurn3TilesDown25,
+            RctTrackElementType.LeftQuarterTurn3TilesUp25,
+            RctTrackElementType.LeftQuarterTurn5Tiles,
+            RctTrackElementType.LeftQuarterTurn5TilesCovered,
+            RctTrackElementType.LeftQuarterTurn5TilesDown25,
+            RctTrackElementType.LeftQuarterTurn5TilesUp25,
+            RctTrackElementType.RightCurvedLiftHill,
+            RctTrackElementType.RightQuarterTurn1Tile,
+            RctTrackElementType.RightQuarterTurn3Tiles,
+            RctTrackElementType.RightQuarterTurn3TilesCovered,
+            RctTrackElementType.RightQuarterTurn3TilesDown25,
+            RctTrackElementType.RightQuarterTurn3TilesUp25,
+            RctTrackElementType.RightQuarterTurn5Tiles,
+            RctTrackElementType.RightQuarterTurn5TilesCovered,
+            RctTrackElementType.RightQuarterTurn5TilesDown25,
+            RctTrackElementType.RightQuarterTurn5TilesUp25,
+            RctTrackElementType.LeftQuarterHelixLargeUp,
+            RctTrackElementType.RightQuarterHelixLargeUp,
+            RctTrackElementType.LeftQuarterHelixLargeDown,
+            RctTrackElementType.RightQuarterHelixLargeDown,
+            RctTrackElementType.SBendLeft,
+            RctTrackElementType.SBendLeftCovered,
+            RctTrackElementType.SBendRight,
+            RctTrackElementType.SBendRightCovered);
 
         catalog.RegisterMany(type => new BankedCurveTrackPieceBuilder(type),
-            RCTTrackElementType.BankedLeftQuarterTurn5Tiles,
-            RCTTrackElementType.BankedRightQuarterTurn5Tiles,
-            RCTTrackElementType.FlatToLeftBank,
-            RCTTrackElementType.FlatToRightBank,
-            RCTTrackElementType.LeftBankedQuarterTurn3TileDown25,
-            RCTTrackElementType.LeftBankedQuarterTurn3Tiles,
-            RCTTrackElementType.LeftBankedQuarterTurn3TileUp25,
-            RCTTrackElementType.LeftBankedQuarterTurn5TileDown25,
-            RCTTrackElementType.LeftBankedQuarterTurn5TileUp25,
-            RCTTrackElementType.LeftBankToFlat,
-            RCTTrackElementType.LeftEighthBankToDiag,
-            RCTTrackElementType.LeftEighthBankToDiagDown25,
-            RCTTrackElementType.LeftEighthBankToDiagUp25,
-            RCTTrackElementType.LeftEighthBankToOrthogonal,
-            RCTTrackElementType.LeftEighthBankToOrthogonalDown25,
-            RCTTrackElementType.LeftEighthBankToOrthogonalUp25,
-            RCTTrackElementType.LeftEighthToDiag,
-            RCTTrackElementType.LeftEighthToDiagDown25,
-            RCTTrackElementType.LeftEighthToDiagUp25,
-            RCTTrackElementType.LeftEighthToOrthogonal,
-            RCTTrackElementType.LeftEighthToOrthogonalDown25,
-            RCTTrackElementType.LeftEighthToOrthogonalUp25,
-            RCTTrackElementType.RightBankedQuarterTurn3TileDown25,
-            RCTTrackElementType.RightBankedQuarterTurn3Tiles,
-            RCTTrackElementType.RightBankedQuarterTurn3TileUp25,
-            RCTTrackElementType.RightBankedQuarterTurn5TileDown25,
-            RCTTrackElementType.RightBankedQuarterTurn5TileUp25,
-            RCTTrackElementType.RightBankToFlat,
-            RCTTrackElementType.RightEighthBankToDiag,
-            RCTTrackElementType.RightEighthBankToDiagDown25,
-            RCTTrackElementType.RightEighthBankToDiagUp25,
-            RCTTrackElementType.RightEighthBankToOrthogonal,
-            RCTTrackElementType.RightEighthBankToOrthogonalDown25,
-            RCTTrackElementType.RightEighthBankToOrthogonalUp25,
-            RCTTrackElementType.RightEighthToDiag,
-            RCTTrackElementType.RightEighthToDiagDown25,
-            RCTTrackElementType.RightEighthToDiagUp25,
-            RCTTrackElementType.RightEighthToOrthogonal,
-            RCTTrackElementType.RightEighthToOrthogonalDown25,
-            RCTTrackElementType.RightEighthToOrthogonalUp25,
-            RCTTrackElementType.LeftQuarterBankedHelixLargeUp,
-            RCTTrackElementType.RightQuarterBankedHelixLargeUp,
-            RCTTrackElementType.LeftQuarterBankedHelixLargeDown,
-            RCTTrackElementType.RightQuarterBankedHelixLargeDown);
+            RctTrackElementType.BankedLeftQuarterTurn5Tiles,
+            RctTrackElementType.BankedRightQuarterTurn5Tiles,
+            RctTrackElementType.FlatToLeftBank,
+            RctTrackElementType.FlatToRightBank,
+            RctTrackElementType.LeftBankedQuarterTurn3TileDown25,
+            RctTrackElementType.LeftBankedQuarterTurn3Tiles,
+            RctTrackElementType.LeftBankedQuarterTurn3TileUp25,
+            RctTrackElementType.LeftBankedQuarterTurn5TileDown25,
+            RctTrackElementType.LeftBankedQuarterTurn5TileUp25,
+            RctTrackElementType.LeftBankToFlat,
+            RctTrackElementType.LeftEighthBankToDiag,
+            RctTrackElementType.LeftEighthBankToDiagDown25,
+            RctTrackElementType.LeftEighthBankToDiagUp25,
+            RctTrackElementType.LeftEighthBankToOrthogonal,
+            RctTrackElementType.LeftEighthBankToOrthogonalDown25,
+            RctTrackElementType.LeftEighthBankToOrthogonalUp25,
+            RctTrackElementType.LeftEighthToDiag,
+            RctTrackElementType.LeftEighthToDiagDown25,
+            RctTrackElementType.LeftEighthToDiagUp25,
+            RctTrackElementType.LeftEighthToOrthogonal,
+            RctTrackElementType.LeftEighthToOrthogonalDown25,
+            RctTrackElementType.LeftEighthToOrthogonalUp25,
+            RctTrackElementType.RightBankedQuarterTurn3TileDown25,
+            RctTrackElementType.RightBankedQuarterTurn3Tiles,
+            RctTrackElementType.RightBankedQuarterTurn3TileUp25,
+            RctTrackElementType.RightBankedQuarterTurn5TileDown25,
+            RctTrackElementType.RightBankedQuarterTurn5TileUp25,
+            RctTrackElementType.RightBankToFlat,
+            RctTrackElementType.RightEighthBankToDiag,
+            RctTrackElementType.RightEighthBankToDiagDown25,
+            RctTrackElementType.RightEighthBankToDiagUp25,
+            RctTrackElementType.RightEighthBankToOrthogonal,
+            RctTrackElementType.RightEighthBankToOrthogonalDown25,
+            RctTrackElementType.RightEighthBankToOrthogonalUp25,
+            RctTrackElementType.RightEighthToDiag,
+            RctTrackElementType.RightEighthToDiagDown25,
+            RctTrackElementType.RightEighthToDiagUp25,
+            RctTrackElementType.RightEighthToOrthogonal,
+            RctTrackElementType.RightEighthToOrthogonalDown25,
+            RctTrackElementType.RightEighthToOrthogonalUp25,
+            RctTrackElementType.LeftQuarterBankedHelixLargeUp,
+            RctTrackElementType.RightQuarterBankedHelixLargeUp,
+            RctTrackElementType.LeftQuarterBankedHelixLargeDown,
+            RctTrackElementType.RightQuarterBankedHelixLargeDown);
 
         catalog.RegisterMany(type => new SteepQuarterTurnTrackPieceBuilder(type),
-            RCTTrackElementType.LeftQuarterTurn1TileDown60,
-            RCTTrackElementType.LeftQuarterTurn1TileUp60,
-            RCTTrackElementType.RightQuarterTurn1TileDown60,
-            RCTTrackElementType.RightQuarterTurn1TileUp60);
+            RctTrackElementType.LeftQuarterTurn1TileDown60,
+            RctTrackElementType.LeftQuarterTurn1TileUp60,
+            RctTrackElementType.RightQuarterTurn1TileDown60,
+            RctTrackElementType.RightQuarterTurn1TileUp60);
 
         catalog.RegisterMany(type => new HelixTrackPieceBuilder(type),
-            RCTTrackElementType.LeftHalfBankedHelixDownLarge,
-            RCTTrackElementType.LeftHalfBankedHelixDownSmall,
-            RCTTrackElementType.LeftHalfBankedHelixUpLarge,
-            RCTTrackElementType.LeftHalfBankedHelixUpSmall,
-            RCTTrackElementType.RightHalfBankedHelixDownLarge,
-            RCTTrackElementType.RightHalfBankedHelixDownSmall,
-            RCTTrackElementType.RightHalfBankedHelixUpLarge,
-            RCTTrackElementType.RightHalfBankedHelixUpSmall);
+            RctTrackElementType.LeftHalfBankedHelixDownLarge,
+            RctTrackElementType.LeftHalfBankedHelixDownSmall,
+            RctTrackElementType.LeftHalfBankedHelixUpLarge,
+            RctTrackElementType.LeftHalfBankedHelixUpSmall,
+            RctTrackElementType.RightHalfBankedHelixDownLarge,
+            RctTrackElementType.RightHalfBankedHelixDownSmall,
+            RctTrackElementType.RightHalfBankedHelixUpLarge,
+            RctTrackElementType.RightHalfBankedHelixUpSmall);
 
         catalog.Register(new DiagonalFlatTrackPieceBuilder());
         catalog.RegisterMany(type => new DiagonalTrackPieceBuilder(type),
-            RCTTrackElementType.DiagBlockBrakes,
-            RCTTrackElementType.DiagBrakes,
-            RCTTrackElementType.DiagDown25,
-            RCTTrackElementType.DiagDown25ToDown60,
-            RCTTrackElementType.DiagDown25ToFlat,
-            RCTTrackElementType.DiagDown25ToLeftBank,
-            RCTTrackElementType.DiagDown25ToRightBank,
-            RCTTrackElementType.DiagDown25ToLeftBankedDown25,
-            RCTTrackElementType.DiagDown25ToRightBankedDown25,
-            RCTTrackElementType.DiagDown60,
-            RCTTrackElementType.DiagDown60ToDown25,
-            RCTTrackElementType.DiagDown60ToFlat,
-            RCTTrackElementType.DiagDown60ToFlatLongBase,
-            RCTTrackElementType.DiagFlatToDown25,
-            RCTTrackElementType.DiagFlatToDown60,
-            RCTTrackElementType.DiagFlatToDown60LongBase,
-            RCTTrackElementType.DiagFlatToLeftBank,
-            RCTTrackElementType.DiagFlatToRightBank,
-            RCTTrackElementType.DiagFlatToLeftBankedUp25,
-            RCTTrackElementType.DiagFlatToRightBankedUp25,
-            RCTTrackElementType.DiagFlatToLeftBankedDown25,
-            RCTTrackElementType.DiagFlatToRightBankedDown25,
-            RCTTrackElementType.DiagFlatToUp25,
-            RCTTrackElementType.DiagFlatToUp60,
-            RCTTrackElementType.DiagFlatToUp60LongBase,
-            RCTTrackElementType.DiagLeftBank,
-            RCTTrackElementType.DiagLeftBankToDown25,
-            RCTTrackElementType.DiagLeftBankToFlat,
-            RCTTrackElementType.DiagLeftBankToUp25,
-            RCTTrackElementType.DiagLeftBankedUp25ToUp25,
-            RCTTrackElementType.DiagRightBankedUp25ToUp25,
-            RCTTrackElementType.DiagLeftBankedDown25ToDown25,
-            RCTTrackElementType.DiagRightBankedDown25ToDown25,
-            RCTTrackElementType.DiagLeftBankedFlatToLeftBankedUp25,
-            RCTTrackElementType.DiagRightBankedFlatToRightBankedUp25,
-            RCTTrackElementType.DiagLeftBankedUp25ToLeftBankedFlat,
-            RCTTrackElementType.DiagRightBankedUp25ToRightBankedFlat,
-            RCTTrackElementType.DiagLeftBankedFlatToLeftBankedDown25,
-            RCTTrackElementType.DiagRightBankedFlatToRightBankedDown25,
-            RCTTrackElementType.DiagLeftBankedDown25ToLeftBankedFlat,
-            RCTTrackElementType.DiagRightBankedDown25ToRightBankedFlat,
-            RCTTrackElementType.DiagLeftBankedUp25ToFlat,
-            RCTTrackElementType.DiagRightBankedUp25ToFlat,
-            RCTTrackElementType.DiagLeftBankedDown25ToFlat,
-            RCTTrackElementType.DiagRightBankedDown25ToFlat,
-            RCTTrackElementType.DiagRightBank,
-            RCTTrackElementType.DiagRightBankToDown25,
-            RCTTrackElementType.DiagRightBankToFlat,
-            RCTTrackElementType.DiagRightBankToUp25,
-            RCTTrackElementType.DiagUp25ToLeftBankedUp25,
-            RCTTrackElementType.DiagUp25ToRightBankedUp25,
-            RCTTrackElementType.DiagUp25LeftBanked,
-            RCTTrackElementType.DiagUp25RightBanked,
-            RCTTrackElementType.DiagDown25LeftBanked,
-            RCTTrackElementType.DiagDown25RightBanked,
-            RCTTrackElementType.DiagUp25,
-            RCTTrackElementType.DiagUp25ToFlat,
-            RCTTrackElementType.DiagUp25ToLeftBank,
-            RCTTrackElementType.DiagUp25ToRightBank,
-            RCTTrackElementType.DiagUp25ToUp60,
-            RCTTrackElementType.DiagUp60,
-            RCTTrackElementType.DiagUp60ToFlat,
-            RCTTrackElementType.DiagUp60ToFlatLongBase,
-            RCTTrackElementType.DiagUp60ToUp25);
+            RctTrackElementType.DiagBlockBrakes,
+            RctTrackElementType.DiagBrakes,
+            RctTrackElementType.DiagDown25,
+            RctTrackElementType.DiagDown25ToDown60,
+            RctTrackElementType.DiagDown25ToFlat,
+            RctTrackElementType.DiagDown25ToLeftBank,
+            RctTrackElementType.DiagDown25ToRightBank,
+            RctTrackElementType.DiagDown25ToLeftBankedDown25,
+            RctTrackElementType.DiagDown25ToRightBankedDown25,
+            RctTrackElementType.DiagDown60,
+            RctTrackElementType.DiagDown60ToDown25,
+            RctTrackElementType.DiagDown60ToFlat,
+            RctTrackElementType.DiagDown60ToFlatLongBase,
+            RctTrackElementType.DiagFlatToDown25,
+            RctTrackElementType.DiagFlatToDown60,
+            RctTrackElementType.DiagFlatToDown60LongBase,
+            RctTrackElementType.DiagFlatToLeftBank,
+            RctTrackElementType.DiagFlatToRightBank,
+            RctTrackElementType.DiagFlatToLeftBankedUp25,
+            RctTrackElementType.DiagFlatToRightBankedUp25,
+            RctTrackElementType.DiagFlatToLeftBankedDown25,
+            RctTrackElementType.DiagFlatToRightBankedDown25,
+            RctTrackElementType.DiagFlatToUp25,
+            RctTrackElementType.DiagFlatToUp60,
+            RctTrackElementType.DiagFlatToUp60LongBase,
+            RctTrackElementType.DiagLeftBank,
+            RctTrackElementType.DiagLeftBankToDown25,
+            RctTrackElementType.DiagLeftBankToFlat,
+            RctTrackElementType.DiagLeftBankToUp25,
+            RctTrackElementType.DiagLeftBankedUp25ToUp25,
+            RctTrackElementType.DiagRightBankedUp25ToUp25,
+            RctTrackElementType.DiagLeftBankedDown25ToDown25,
+            RctTrackElementType.DiagRightBankedDown25ToDown25,
+            RctTrackElementType.DiagLeftBankedFlatToLeftBankedUp25,
+            RctTrackElementType.DiagRightBankedFlatToRightBankedUp25,
+            RctTrackElementType.DiagLeftBankedUp25ToLeftBankedFlat,
+            RctTrackElementType.DiagRightBankedUp25ToRightBankedFlat,
+            RctTrackElementType.DiagLeftBankedFlatToLeftBankedDown25,
+            RctTrackElementType.DiagRightBankedFlatToRightBankedDown25,
+            RctTrackElementType.DiagLeftBankedDown25ToLeftBankedFlat,
+            RctTrackElementType.DiagRightBankedDown25ToRightBankedFlat,
+            RctTrackElementType.DiagLeftBankedUp25ToFlat,
+            RctTrackElementType.DiagRightBankedUp25ToFlat,
+            RctTrackElementType.DiagLeftBankedDown25ToFlat,
+            RctTrackElementType.DiagRightBankedDown25ToFlat,
+            RctTrackElementType.DiagRightBank,
+            RctTrackElementType.DiagRightBankToDown25,
+            RctTrackElementType.DiagRightBankToFlat,
+            RctTrackElementType.DiagRightBankToUp25,
+            RctTrackElementType.DiagUp25ToLeftBankedUp25,
+            RctTrackElementType.DiagUp25ToRightBankedUp25,
+            RctTrackElementType.DiagUp25LeftBanked,
+            RctTrackElementType.DiagUp25RightBanked,
+            RctTrackElementType.DiagDown25LeftBanked,
+            RctTrackElementType.DiagDown25RightBanked,
+            RctTrackElementType.DiagUp25,
+            RctTrackElementType.DiagUp25ToFlat,
+            RctTrackElementType.DiagUp25ToLeftBank,
+            RctTrackElementType.DiagUp25ToRightBank,
+            RctTrackElementType.DiagUp25ToUp60,
+            RctTrackElementType.DiagUp60,
+            RctTrackElementType.DiagUp60ToFlat,
+            RctTrackElementType.DiagUp60ToFlatLongBase,
+            RctTrackElementType.DiagUp60ToUp25);
 
         catalog.RegisterMany(type => new BankedSlopeTrackPieceBuilder(type),
-            RCTTrackElementType.Down25ToLeftBank,
-            RCTTrackElementType.Down25ToRightBank,
-            RCTTrackElementType.Down25LeftBanked,
-            RCTTrackElementType.Down25RightBanked,
-            RCTTrackElementType.Down25ToLeftBankedDown25,
-            RCTTrackElementType.Down25ToRightBankedDown25,
-            RCTTrackElementType.FlatToLeftBankedDown25,
-            RCTTrackElementType.FlatToRightBankedDown25,
-            RCTTrackElementType.FlatToLeftBankedUp25,
-            RCTTrackElementType.FlatToRightBankedUp25,
-            RCTTrackElementType.LeftBankToDown25,
-            RCTTrackElementType.LeftBankToUp25,
-            RCTTrackElementType.LeftBankedDown25ToDown25,
-            RCTTrackElementType.RightBankedDown25ToDown25,
-            RCTTrackElementType.LeftBankedDown25ToLeftBankedFlat,
-            RCTTrackElementType.RightBankedDown25ToRightBankedFlat,
-            RCTTrackElementType.LeftBankedDown25ToFlat,
-            RCTTrackElementType.RightBankedDown25ToFlat,
-            RCTTrackElementType.LeftBankedFlatToLeftBankedDown25,
-            RCTTrackElementType.RightBankedFlatToRightBankedDown25,
-            RCTTrackElementType.LeftBankedFlatToLeftBankedUp25,
-            RCTTrackElementType.RightBankedFlatToRightBankedUp25,
-            RCTTrackElementType.LeftBankedUp25ToUp25,
-            RCTTrackElementType.RightBankedUp25ToUp25,
-            RCTTrackElementType.LeftBankedUp25ToLeftBankedFlat,
-            RCTTrackElementType.RightBankedUp25ToRightBankedFlat,
-            RCTTrackElementType.LeftBankedUp25ToFlat,
-            RCTTrackElementType.RightBankedUp25ToFlat,
-            RCTTrackElementType.RightBankToDown25,
-            RCTTrackElementType.RightBankToUp25,
-            RCTTrackElementType.Up25ToLeftBank,
-            RCTTrackElementType.Up25ToRightBank,
-            RCTTrackElementType.Up25LeftBanked,
-            RCTTrackElementType.Up25RightBanked,
-            RCTTrackElementType.Up25ToLeftBankedUp25,
-            RCTTrackElementType.Up25ToRightBankedUp25);
+            RctTrackElementType.Down25ToLeftBank,
+            RctTrackElementType.Down25ToRightBank,
+            RctTrackElementType.Down25LeftBanked,
+            RctTrackElementType.Down25RightBanked,
+            RctTrackElementType.Down25ToLeftBankedDown25,
+            RctTrackElementType.Down25ToRightBankedDown25,
+            RctTrackElementType.FlatToLeftBankedDown25,
+            RctTrackElementType.FlatToRightBankedDown25,
+            RctTrackElementType.FlatToLeftBankedUp25,
+            RctTrackElementType.FlatToRightBankedUp25,
+            RctTrackElementType.LeftBankToDown25,
+            RctTrackElementType.LeftBankToUp25,
+            RctTrackElementType.LeftBankedDown25ToDown25,
+            RctTrackElementType.RightBankedDown25ToDown25,
+            RctTrackElementType.LeftBankedDown25ToLeftBankedFlat,
+            RctTrackElementType.RightBankedDown25ToRightBankedFlat,
+            RctTrackElementType.LeftBankedDown25ToFlat,
+            RctTrackElementType.RightBankedDown25ToFlat,
+            RctTrackElementType.LeftBankedFlatToLeftBankedDown25,
+            RctTrackElementType.RightBankedFlatToRightBankedDown25,
+            RctTrackElementType.LeftBankedFlatToLeftBankedUp25,
+            RctTrackElementType.RightBankedFlatToRightBankedUp25,
+            RctTrackElementType.LeftBankedUp25ToUp25,
+            RctTrackElementType.RightBankedUp25ToUp25,
+            RctTrackElementType.LeftBankedUp25ToLeftBankedFlat,
+            RctTrackElementType.RightBankedUp25ToRightBankedFlat,
+            RctTrackElementType.LeftBankedUp25ToFlat,
+            RctTrackElementType.RightBankedUp25ToFlat,
+            RctTrackElementType.RightBankToDown25,
+            RctTrackElementType.RightBankToUp25,
+            RctTrackElementType.Up25ToLeftBank,
+            RctTrackElementType.Up25ToRightBank,
+            RctTrackElementType.Up25LeftBanked,
+            RctTrackElementType.Up25RightBanked,
+            RctTrackElementType.Up25ToLeftBankedUp25,
+            RctTrackElementType.Up25ToRightBankedUp25);
 
         catalog.RegisterMany(type => new VerticalLoopTrackPieceBuilder(type),
-            RCTTrackElementType.LeftVerticalLoop,
-            RCTTrackElementType.RightVerticalLoop);
+            RctTrackElementType.LeftVerticalLoop,
+            RctTrackElementType.RightVerticalLoop);
 
         catalog.RegisterMany(type => new VerticalQuarterTurnTrackPieceBuilder(type),
-            RCTTrackElementType.LeftQuarterTurn1TileUp90,
-            RCTTrackElementType.RightQuarterTurn1TileUp90,
-            RCTTrackElementType.LeftQuarterTurn1TileDown90,
-            RCTTrackElementType.RightQuarterTurn1TileDown90);
+            RctTrackElementType.LeftQuarterTurn1TileUp90,
+            RctTrackElementType.RightQuarterTurn1TileUp90,
+            RctTrackElementType.LeftQuarterTurn1TileDown90,
+            RctTrackElementType.RightQuarterTurn1TileDown90);
 
         catalog.RegisterMany(type => new QuarterLoopTrackPieceBuilder(type),
-            RCTTrackElementType.Up90ToInvertedFlatQuarterLoop,
-            RCTTrackElementType.InvertedFlatToDown90QuarterLoop,
-            RCTTrackElementType.MultiDimUp90ToInvertedFlatQuarterLoop,
-            RCTTrackElementType.MultiDimFlatToDown90QuarterLoop,
-            RCTTrackElementType.MultiDimInvertedUp90ToFlatQuarterLoop);
+            RctTrackElementType.Up90ToInvertedFlatQuarterLoop,
+            RctTrackElementType.InvertedFlatToDown90QuarterLoop,
+            RctTrackElementType.MultiDimUp90ToInvertedFlatQuarterLoop,
+            RctTrackElementType.MultiDimFlatToDown90QuarterLoop,
+            RctTrackElementType.MultiDimInvertedUp90ToFlatQuarterLoop);
 
         catalog.RegisterMany(type => new HalfLoopTrackPieceBuilder(type),
-            RCTTrackElementType.HalfLoopDown,
-            RCTTrackElementType.HalfLoopUp);
+            RctTrackElementType.HalfLoopDown,
+            RctTrackElementType.HalfLoopUp);
 
         catalog.RegisterMany(type => new MediumHalfLoopTrackPieceBuilder(type),
-            RCTTrackElementType.LeftMediumHalfLoopDown,
-            RCTTrackElementType.LeftMediumHalfLoopUp,
-            RCTTrackElementType.RightMediumHalfLoopDown,
-            RCTTrackElementType.RightMediumHalfLoopUp);
+            RctTrackElementType.LeftMediumHalfLoopDown,
+            RctTrackElementType.LeftMediumHalfLoopUp,
+            RctTrackElementType.RightMediumHalfLoopDown,
+            RctTrackElementType.RightMediumHalfLoopUp);
 
         catalog.RegisterMany(type => new LargeHalfLoopTrackPieceBuilder(type),
-            RCTTrackElementType.LeftLargeHalfLoopDown,
-            RCTTrackElementType.LeftLargeHalfLoopUp,
-            RCTTrackElementType.RightLargeHalfLoopDown,
-            RCTTrackElementType.RightLargeHalfLoopUp);
+            RctTrackElementType.LeftLargeHalfLoopDown,
+            RctTrackElementType.LeftLargeHalfLoopUp,
+            RctTrackElementType.RightLargeHalfLoopDown,
+            RctTrackElementType.RightLargeHalfLoopUp);
 
         catalog.RegisterMany(type => new CorkscrewTrackPieceBuilder(type),
-            RCTTrackElementType.LeftCorkscrewDown,
-            RCTTrackElementType.LeftCorkscrewUp,
-            RCTTrackElementType.RightCorkscrewDown,
-            RCTTrackElementType.RightCorkscrewUp,
-            RCTTrackElementType.LeftLargeCorkscrewDown,
-            RCTTrackElementType.LeftLargeCorkscrewUp,
-            RCTTrackElementType.RightLargeCorkscrewDown,
-            RCTTrackElementType.RightLargeCorkscrewUp);
+            RctTrackElementType.LeftCorkscrewDown,
+            RctTrackElementType.LeftCorkscrewUp,
+            RctTrackElementType.RightCorkscrewDown,
+            RctTrackElementType.RightCorkscrewUp,
+            RctTrackElementType.LeftLargeCorkscrewDown,
+            RctTrackElementType.LeftLargeCorkscrewUp,
+            RctTrackElementType.RightLargeCorkscrewDown,
+            RctTrackElementType.RightLargeCorkscrewUp);
 
         catalog.RegisterMany(type => new ZeroGRollTrackPieceBuilder(type),
-            RCTTrackElementType.LeftZeroGRollUp,
-            RCTTrackElementType.RightZeroGRollUp,
-            RCTTrackElementType.LeftZeroGRollDown,
-            RCTTrackElementType.RightZeroGRollDown,
-            RCTTrackElementType.LeftLargeZeroGRollUp,
-            RCTTrackElementType.RightLargeZeroGRollUp,
-            RCTTrackElementType.LeftLargeZeroGRollDown,
-            RCTTrackElementType.RightLargeZeroGRollDown);
+            RctTrackElementType.LeftZeroGRollUp,
+            RctTrackElementType.RightZeroGRollUp,
+            RctTrackElementType.LeftZeroGRollDown,
+            RctTrackElementType.RightZeroGRollDown,
+            RctTrackElementType.LeftLargeZeroGRollUp,
+            RctTrackElementType.RightLargeZeroGRollUp,
+            RctTrackElementType.LeftLargeZeroGRollDown,
+            RctTrackElementType.RightLargeZeroGRollDown);
 
         catalog.RegisterMany(type => new BarrelRollTrackPieceBuilder(type),
-            RCTTrackElementType.LeftBarrelRollUpToDown,
-            RCTTrackElementType.RightBarrelRollUpToDown,
-            RCTTrackElementType.LeftBarrelRollDownToUp,
-            RCTTrackElementType.RightBarrelRollDownToUp);
+            RctTrackElementType.LeftBarrelRollUpToDown,
+            RctTrackElementType.RightBarrelRollUpToDown,
+            RctTrackElementType.LeftBarrelRollDownToUp,
+            RctTrackElementType.RightBarrelRollDownToUp);
 
         catalog.RegisterMany(type => new TwistTrackPieceBuilder(type),
-            RCTTrackElementType.LeftTwistDownToUp,
-            RCTTrackElementType.LeftTwistUpToDown,
-            RCTTrackElementType.RightTwistDownToUp,
-            RCTTrackElementType.RightTwistUpToDown,
-            RCTTrackElementType.LeftFlyerTwistUp,
-            RCTTrackElementType.RightFlyerTwistUp,
-            RCTTrackElementType.LeftFlyerTwistDown,
-            RCTTrackElementType.RightFlyerTwistDown);
+            RctTrackElementType.LeftTwistDownToUp,
+            RctTrackElementType.LeftTwistUpToDown,
+            RctTrackElementType.RightTwistDownToUp,
+            RctTrackElementType.RightTwistUpToDown,
+            RctTrackElementType.LeftFlyerTwistUp,
+            RctTrackElementType.RightFlyerTwistUp,
+            RctTrackElementType.LeftFlyerTwistDown,
+            RctTrackElementType.RightFlyerTwistDown);
 
         return catalog;
     }
 
     private void Register(ITrackPieceMeshBuilder builder) => builders.Add(builder.PieceType, builder);
 
-    private void RegisterMany<TBuilder>(Func<RCTTrackElementType, TBuilder> createBuilder, params RCTTrackElementType[] pieceTypes)
+    private void RegisterMany<TBuilder>(Func<RctTrackElementType, TBuilder> createBuilder, params RctTrackElementType[] pieceTypes)
         where TBuilder : ITrackPieceMeshBuilder
     {
         foreach (var pieceType in pieceTypes)

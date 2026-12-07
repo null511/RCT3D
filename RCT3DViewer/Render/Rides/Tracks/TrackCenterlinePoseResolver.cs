@@ -4,8 +4,8 @@ using System.Numerics;
 namespace RCT3D.Render.Rides.Tracks;
 
 internal delegate bool TryGetCenterlinePoseDelegate(
-    in RCTVehicleData previous,
-    in RCTVehicleData current,
+    in RctVehicleData previous,
+    in RctVehicleData current,
     float amount,
     out Vector3 position,
     out TrackCenterlineFrame frame);
@@ -13,7 +13,7 @@ internal delegate bool TryGetCenterlinePoseDelegate(
 internal static class TrackCenterlinePoseResolver
 {
     public static bool TryResolve(
-        in RCTVehicleData vehicle,
+        in RctVehicleData vehicle,
         ReadOnlySpan<TrackCenterlinePiece> pieces,
         out Vector3 position,
         out TrackCenterlineFrame frame)
@@ -24,7 +24,7 @@ internal static class TrackCenterlinePoseResolver
         if (vehicle.TrackProgressTotal == 0 || vehicle.TrackProgress >= vehicle.TrackProgressTotal)
             return false;
 
-        var trackType = (RCTTrackElementType)(vehicle.TrackTypeAndDirection >> 2);
+        var trackType = (RctTrackElementType)(vehicle.TrackTypeAndDirection >> 2);
         var direction = (byte)(vehicle.TrackTypeAndDirection & 3);
         var trackTileX = vehicle.TrackLocationX >> 5;
         var trackTileY = vehicle.TrackLocationY >> 5;
@@ -47,8 +47,8 @@ internal static class TrackCenterlinePoseResolver
     }
 
     public static bool TryInterpolate(
-        in RCTVehicleData previous,
-        in RCTVehicleData current,
+        in RctVehicleData previous,
+        in RctVehicleData current,
         float amount,
         ReadOnlySpan<TrackCenterlinePiece> pieces,
         out Vector3 position,

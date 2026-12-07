@@ -23,19 +23,19 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
 
     protected PathMaterialLibrary Materials {get;} = materials;
 
-    protected virtual bool DrawSurfaceOverPlatform => true;
+    protected virtual bool DrawSurfaceOverPlatform(RctTilePathData path) => true;
 
     protected virtual float ElevatedPlatformThickness => 0.18f;
 
     protected virtual bool CanBuildAboveObstacles => false;
 
-    protected virtual float GetSupportTopHeight(RCTTilePathData path) =>
+    protected virtual float GetSupportTopHeight(RctTilePathData path) =>
         GetPathHeight(path, (path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
-    public bool ShouldDrawSurface(RCTTilePathData path, RCTTileSurfaceData surface) =>
-        DrawSurfaceOverPlatform || !ShouldDrawSupports(path, surface);
+    public bool ShouldDrawSurface(RctTilePathData path, RctTileSurfaceData surface) =>
+        DrawSurfaceOverPlatform(path) || !ShouldDrawSupports(path, surface);
 
-    public void AddPath(RCTTilePathData path, RCTTileSurfaceData surface, PathMeshGeometry geometry, PathSurfaceMeshGeometry surfaceGeometry, PathSurfaceMaterials surfaceMaterials)
+    public void AddPath(RctTilePathData path, RctTileSurfaceData surface, PathMeshGeometry geometry, PathSurfaceMeshGeometry surfaceGeometry, PathSurfaceMaterials surfaceMaterials)
     {
         if (ShouldDrawSurface(path, surface))
             AddSurface(path, surfaceGeometry, surfaceMaterials.GetMaterial(path));
@@ -44,10 +44,10 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             AddPlatform(path, geometry);
     }
 
-    public void AddPlatform(RCTTilePathData path, PathMeshGeometry geometry) =>
+    public void AddPlatform(RctTilePathData path, PathMeshGeometry geometry) =>
         BuildElevatedPlatformSlab(path, geometry, Materials.GetLayer(path.RailingsIdHash));
 
-    public void AddPathRailings(RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry)
+    public void AddPathRailings(RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry)
     {
         if (!Materials.IsVisible(path.RailingsIdHash)
             || !(path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0)) return;
@@ -56,7 +56,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         AddRailings(path, geometry);
     }
 
-    public void AddPathSupports(RCTTilePathData path, RCTTileSurfaceData surface, MapOccupancyMap occupancy, PathRailingMeshGeometry geometry, PathSupportStationRegistry supportStations)
+    public void AddPathSupports(RctTilePathData path, RctTileSurfaceData surface, MapOccupancyMap occupancy, PathRailingMeshGeometry geometry, PathSupportStationRegistry supportStations)
     {
         if (!ShouldDrawSupports(path, surface)) return;
 
@@ -77,7 +77,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         AddSupports(path, surface, geometry, supportStations, supportBaseHeight);
     }
 
-    private void AddRailings(RCTTilePathData path, PathRailingMeshGeometry geometry)
+    private void AddRailings(RctTilePathData path, PathRailingMeshGeometry geometry)
     {
         var west = path.TileX * WorldUnits.TileSize;
         var east = (path.TileX + 1) * WorldUnits.TileSize;
@@ -125,10 +125,10 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     }
 
     protected abstract void AddSupports(
-        RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry,
+        RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry,
         PathSupportStationRegistry supportStations, float? supportBaseHeight);
 
-    private void AddSurface(RCTTilePathData path, PathSurfaceMeshGeometry geometry, PathSurfaceMaterial material)
+    private void AddSurface(RctTilePathData path, PathSurfaceMeshGeometry geometry, PathSurfaceMaterial material)
     {
         var west = path.TileX * WorldUnits.TileSize;
         var east = (path.TileX + 1) * WorldUnits.TileSize;
@@ -146,7 +146,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         geometry.AddTriangle(southEast, new Vector2(1, 0), southWest, new Vector2(0, 0), northWest, new Vector2(0, 1), material);
     }
 
-    private void BuildElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry, uint material)
+    private void BuildElevatedPlatformSlab(RctTilePathData path, PathMeshGeometry geometry, uint material)
     {
         var west = path.TileX * WorldUnits.TileSize;
         var east = (path.TileX + 1) * WorldUnits.TileSize;
@@ -176,7 +176,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
 
         var rotateSurface = path.IsSloped
             ? path.SlopeDirection is DirectionWest or DirectionEast
-            : path.SupportOrientation == RCTPathSupportOrientation.NorthEastSouthWest;
+            : path.SupportOrientation == RctPathSupportOrientation.NorthEastSouthWest;
         if (rotateSurface)
             (topLeft, topRight, bottomRight, bottomLeft) = (bottomLeft, topLeft, topRight, bottomRight);
 
@@ -199,9 +199,9 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         geometry.AddPrismFace(topNorthWest, topNorthEast, bottomNorthEast, bottomNorthWest, center, material, northSouthTopLeft, northSouthTopRight, northSouthBottomRight, northSouthBottomLeft);
     }
 
-    protected abstract void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry);
+    protected abstract void AddRailingEdge(RctTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry);
 
-    protected static void BuildRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, int postCount, PathRailingMeshGeometry geometry)
+    protected static void BuildRailingEdge(RctTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, int postCount, PathRailingMeshGeometry geometry)
     {
         if (!PrepareRailingEdge(path, direction, ref start, ref end, baseHeight)) return;
 
@@ -214,7 +214,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         AddRailBeam(start, end, RailHeight, geometry);
     }
 
-    protected static bool PrepareRailingEdge(RCTTilePathData path, byte direction, ref Vector3 start, ref Vector3 end, float baseHeight)
+    protected static bool PrepareRailingEdge(RctTilePathData path, byte direction, ref Vector3 start, ref Vector3 end, float baseHeight)
     {
         var tileSize = WorldUnits.TileSize;
         var startHeight = GetPathCornerHeight(path, start.X == path.TileX * tileSize, start.Z == (path.TileY + 1) * tileSize, baseHeight);
@@ -334,7 +334,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         geometry.AddPrismFace(new(minX, top, minZ), new(maxX, top, minZ), new(maxX, top, maxZ), new(minX, top, maxZ), center, material);
     }
 
-    private static bool ShouldDrawSupports(RCTTilePathData path, RCTTileSurfaceData surface)
+    private static bool ShouldDrawSupports(RctTilePathData path, RctTileSurfaceData surface)
     {
         if (surface.BaseZ < path.BaseZ) return true;
         if (surface.BaseZ > path.BaseZ) return false;
@@ -343,7 +343,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         return path.SlopeDirection <= DirectionSouth && surface.SlopeFlags != expectedSurfaceSlopeByPathDirection[path.SlopeDirection];
     }
 
-    protected static float GetPathHeight(RCTTilePathData path, float worldX, float worldZ)
+    protected static float GetPathHeight(RctTilePathData path, float worldX, float worldZ)
     {
         var baseHeight = path.BaseZ * WorldUnits.HeightPerBaseUnit;
 
@@ -356,7 +356,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             GetPathCornerHeight(path, true, true, baseHeight));
     }
 
-    private static float GetPathCornerHeight(RCTTilePathData path, bool west, bool north, float baseHeight)
+    private static float GetPathCornerHeight(RctTilePathData path, bool west, bool north, float baseHeight)
     {
         if (!path.IsSloped) return baseHeight;
 
@@ -371,7 +371,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         return baseHeight + (uphill ? 2.0f * WorldUnits.HeightPerBaseUnit : 0.0f);
     }
 
-    protected static float GetSurfaceHeight(RCTTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
+    protected static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
     {
         var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
 

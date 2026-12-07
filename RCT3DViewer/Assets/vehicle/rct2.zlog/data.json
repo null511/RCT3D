@@ -1,0 +1,22 @@
+{
+  "matches": [ "rct2.ride.zlog" ],
+  "cars": [
+    {
+      "model": "car1.glb",
+      "seats": [
+        { "position": [ -0.28, 0.9, -0.26 ] },
+        { "position": [  0.28, 0.9, -0.26 ] }
+      ]
+    },
+    {
+      "model": "car2.glb",
+      "seats": [
+        { "position": [ -0.28, 0.9, -0.26 ] },
+        { "position": [  0.28, 0.9, -0.26 ] }
+      ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

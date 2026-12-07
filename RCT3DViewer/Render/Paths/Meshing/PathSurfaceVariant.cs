@@ -24,7 +24,7 @@ internal static class PathSurfaceVariant
          0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 50,
     ];
 
-    public static bool TryGetSpriteIndex(RCTTilePathData path, out int spriteIndex)
+    public static bool TryGetSpriteIndex(RctTilePathData path, out int spriteIndex)
     {
         if ((path.Edges & 0xf0) != 0 || (path.Corners & 0xf0) != 0
             || (path.IsQueue && BitOperations.PopCount((uint)path.Edges) > 2)) {

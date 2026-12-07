@@ -11,38 +11,38 @@ internal static class TrackBasedSupportProgressMap
     private static readonly float[] firstEighthTurnProgress = [EighthTurnInsetProgress];
     private static readonly float[] lastEighthTurnProgress = [1.0f - EighthTurnInsetProgress];
 
-    private static readonly IReadOnlyDictionary<RCTTrackElementType, Func<RCTTrackElementData, float[]>> mappings =
-        new Dictionary<RCTTrackElementType, Func<RCTTrackElementData, float[]>> {
-            [RCTTrackElementType.Flat] = GetStraightProgress,
-            [RCTTrackElementType.DiagFlat] = GetStraightProgress,
-            [RCTTrackElementType.Down25] = GetStraightProgress,
-            [RCTTrackElementType.Up25] = GetStraightProgress,
-            [RCTTrackElementType.SBendLeft] = GetSBendProgress,
-            [RCTTrackElementType.SBendRight] = GetSBendProgress,
-            [RCTTrackElementType.SBendLeftCovered] = GetSBendProgress,
-            [RCTTrackElementType.SBendRightCovered] = GetSBendProgress,
-            [RCTTrackElementType.LeftEighthToDiag] = GetEighthTurnProgress,
-            [RCTTrackElementType.RightEighthToDiag] = GetEighthTurnProgress,
-            [RCTTrackElementType.LeftEighthToOrthogonal] = GetEighthTurnProgress,
-            [RCTTrackElementType.RightEighthToOrthogonal] = GetEighthTurnProgress,
-            [RCTTrackElementType.LeftEighthBankToDiag] = GetEighthTurnProgress,
-            [RCTTrackElementType.RightEighthBankToDiag] = GetEighthTurnProgress,
-            [RCTTrackElementType.LeftEighthBankToOrthogonal] = GetEighthTurnProgress,
-            [RCTTrackElementType.RightEighthBankToOrthogonal] = GetEighthTurnProgress,
+    private static readonly IReadOnlyDictionary<RctTrackElementType, Func<RctTrackElementData, float[]>> mappings =
+        new Dictionary<RctTrackElementType, Func<RctTrackElementData, float[]>> {
+            [RctTrackElementType.Flat] = GetStraightProgress,
+            [RctTrackElementType.DiagFlat] = GetStraightProgress,
+            [RctTrackElementType.Down25] = GetStraightProgress,
+            [RctTrackElementType.Up25] = GetStraightProgress,
+            [RctTrackElementType.SBendLeft] = GetSBendProgress,
+            [RctTrackElementType.SBendRight] = GetSBendProgress,
+            [RctTrackElementType.SBendLeftCovered] = GetSBendProgress,
+            [RctTrackElementType.SBendRightCovered] = GetSBendProgress,
+            [RctTrackElementType.LeftEighthToDiag] = GetEighthTurnProgress,
+            [RctTrackElementType.RightEighthToDiag] = GetEighthTurnProgress,
+            [RctTrackElementType.LeftEighthToOrthogonal] = GetEighthTurnProgress,
+            [RctTrackElementType.RightEighthToOrthogonal] = GetEighthTurnProgress,
+            [RctTrackElementType.LeftEighthBankToDiag] = GetEighthTurnProgress,
+            [RctTrackElementType.RightEighthBankToDiag] = GetEighthTurnProgress,
+            [RctTrackElementType.LeftEighthBankToOrthogonal] = GetEighthTurnProgress,
+            [RctTrackElementType.RightEighthBankToOrthogonal] = GetEighthTurnProgress,
         };
 
-    public static float[] GetProgresses(in RCTTrackElementData track) =>
+    public static float[] GetProgresses(in RctTrackElementData track) =>
         mappings.TryGetValue(track.Part, out var getProgresses)
             ? getProgresses(track)
             : defaultProgress;
 
-    private static float[] GetStraightProgress(RCTTrackElementData track) =>
+    private static float[] GetStraightProgress(RctTrackElementData track) =>
         track.Sequence % 2 == 0 ? defaultProgress : noProgress;
 
-    private static float[] GetSBendProgress(RCTTrackElementData track) =>
+    private static float[] GetSBendProgress(RctTrackElementData track) =>
         [(track.Sequence + 0.5f) / track.SequenceCount];
 
-    private static float[] GetEighthTurnProgress(RCTTrackElementData track)
+    private static float[] GetEighthTurnProgress(RctTrackElementData track)
     {
         if (track.Sequence == 0)
             return firstEighthTurnProgress;

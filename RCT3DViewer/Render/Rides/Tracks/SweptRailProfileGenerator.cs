@@ -4,11 +4,11 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks;
 
-internal sealed class SweptRailProfileGenerator(Func<RCTTrackElementData, IEnumerable<TrackRailProfileShape>> getRailParts) : ITrackPartGenerator
+internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, IEnumerable<TrackRailProfileShape>> getRailParts) : ITrackPartGenerator
 {
-    private readonly ConcurrentDictionary<(RCTTrackElementType TrackType, byte HasChainLift), TrackRailProfileShape[]> partsByTrackType = new();
+    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackRailProfileShape[]> partsByTrackType = new();
 
-    public void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RCTPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
+    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
     {
         var parts = GetParts(track);
         if (parts.Length == 0) return;
@@ -29,7 +29,7 @@ internal sealed class SweptRailProfileGenerator(Func<RCTTrackElementData, IEnume
             smoothRollTransition);
     }
 
-    public float GetMaximumProfileProjection(in RCTTrackElementData track, Vector3 direction, TrackCenterlineFrame frame)
+    public float GetMaximumProfileProjection(in RctTrackElementData track, Vector3 direction, TrackCenterlineFrame frame)
     {
         var maximumProjection = float.NegativeInfinity;
         foreach (var shape in GetParts(track)) {
@@ -42,7 +42,7 @@ internal sealed class SweptRailProfileGenerator(Func<RCTTrackElementData, IEnume
         return maximumProjection;
     }
 
-    private TrackRailProfileShape[] GetParts(in RCTTrackElementData track)
+    private TrackRailProfileShape[] GetParts(in RctTrackElementData track)
     {
         var cacheKey = (TrackType: track.Part, track.HasChainLift);
         var trackData = track;
@@ -62,7 +62,7 @@ internal static class TrackMeshPartGenerator
         byte mainPaletteIndex,
         byte alternatePaletteIndex,
         byte supportPaletteIndex,
-        ReadOnlySpan<RCTPaletteEntry> palette,
+        ReadOnlySpan<RctPaletteEntry> palette,
         float rollBegin,
         float rollEnd,
         Vector3? startTangent = null,
@@ -192,7 +192,7 @@ internal static class TrackMeshPartGenerator
         return frames;
     }
 
-    internal static TrackRgba8 GetPaletteColor(byte paletteIndex, ReadOnlySpan<RCTPaletteEntry> palette)
+    internal static TrackRgba8 GetPaletteColor(byte paletteIndex, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (paletteIndex >= palette.Length)
             throw new InvalidDataException($"Track palette index {paletteIndex} is outside the {palette.Length}-entry palette.");

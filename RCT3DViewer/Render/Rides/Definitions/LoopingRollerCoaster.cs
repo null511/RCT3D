@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class LoopingRollerCoaster : RideDefinition
 {
-    public LoopingRollerCoaster() : base(RCTRideType.LoopingRollerCoaster)
+    public LoopingRollerCoaster() : base(RctRideType.LoopingRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -18,7 +18,7 @@ internal class LoopingRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return SchwarzkopfTrack.Build(track);
     }

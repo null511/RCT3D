@@ -11,7 +11,7 @@ internal sealed class AirPoweredVerticalCoaster : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(120, 0);
 
 
-    public AirPoweredVerticalCoaster() : base(RCTRideType.AirPoweredVerticalCoaster)
+    public AirPoweredVerticalCoaster() : base(RctRideType.AirPoweredVerticalCoaster)
     {
         CenterlineHeightOffset = 0.25f;
         CenterlineVerticalOffset = -1.2f;
@@ -21,7 +21,7 @@ internal sealed class AirPoweredVerticalCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.61f;
         const float railCenterY = 0.0f;

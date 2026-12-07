@@ -3,20 +3,20 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class VerticalSlopeTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class VerticalSlopeTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Vertical slope geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 
         var first = tracks[0];
         var last = tracks[^1];
-        var isUp = PieceType == RCTTrackElementType.ReverseFreefallSlope;
+        var isUp = PieceType == RctTrackElementType.ReverseFreefallSlope;
         var startVertical = !isUp;
         var endVertical = isUp;
         var startDirection = TrackCenterlineGeometry.GetTrackDirection(
@@ -55,7 +55,7 @@ internal sealed class VerticalSlopeTrackPieceBuilder(RCTTrackElementType pieceTy
     }
 }
 
-internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder(RCTTrackElementType.AirThrustTopCap)
+internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder(RctTrackElementType.AirThrustTopCap)
 {
     private const float NativeTileSize = 32f;
     private const float MovementSampleEndpointHeight = 1f;
@@ -63,10 +63,10 @@ internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder
 
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Air-thrust top-cap geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 

@@ -13,7 +13,7 @@ internal class HybridCoaster : RideDefinition
     private static readonly TrackRailSpecularData BraceSpecular = new(80, 255);
 
 
-    public HybridCoaster() : base(RCTRideType.HybridCoaster)
+    public HybridCoaster() : base(RctRideType.HybridCoaster)
     {
         CenterlineHeightOffset = 1f;
 
@@ -22,7 +22,7 @@ internal class HybridCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.6f;
         const float railHalfWidth = 0.14f;

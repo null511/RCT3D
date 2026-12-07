@@ -7,7 +7,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 56;
+    private const uint ExpectedAbiVersion = 57;
     private const int DateTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 40;
     private const int ExpectedPeepDataSize = 26;
@@ -16,7 +16,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate uint GetAbiVersionDelegate();
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int InitializeDelegate(byte* openRCT2Path, byte* rct2Path, byte* rct1Path, byte* userDataPath, out IntPtr context);
+    private delegate int InitializeDelegate(byte* openRCT2Path, out IntPtr context);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int LoadParkDelegate(IntPtr context, byte* parkPath);
@@ -25,40 +25,40 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int GetMapDimensionsDelegate(IntPtr context, int* width, int* height);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopySurfaceDataDelegate(IntPtr context, RCTTileSurfaceData* output, ulong capacity);
+    private delegate int CopySurfaceDataDelegate(IntPtr context, RctTileSurfaceData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetPathCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyPathDataDelegate(IntPtr context, RCTTilePathData* output, ulong capacity);
+    private delegate int CopyPathDataDelegate(IntPtr context, RctTilePathData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetTreeCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyTreeDataDelegate(IntPtr context, RCTTreeSceneryData* output, ulong capacity);
+    private delegate int CopyTreeDataDelegate(IntPtr context, RctTreeSceneryData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetObstacleCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyObstacleDataDelegate(IntPtr context, RCTTileObstacleData* output, ulong capacity);
+    private delegate int CopyObstacleDataDelegate(IntPtr context, RctTileObstacleData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetTrackCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyTrackDataDelegate(IntPtr context, RCTTrackElementData* output, ulong capacity);
+    private delegate int CopyTrackDataDelegate(IntPtr context, RctTrackElementData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetRideEntranceCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyRideEntranceDataDelegate(IntPtr context, RCTRideEntranceData* output, ulong capacity);
+    private delegate int CopyRideEntranceDataDelegate(IntPtr context, RctRideEntranceData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyPaletteDataDelegate(IntPtr context, RCTPaletteEntry* output, ulong capacity);
+    private delegate int CopyPaletteDataDelegate(IntPtr context, RctPaletteEntry* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int AdvanceSimulationDelegate(IntPtr context);
@@ -70,19 +70,19 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int GetTimeOfDayHoursDelegate(IntPtr context, float* hours);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int GetParkStatusDelegate(IntPtr context, RCTParkStatus* output, byte* dateText, uint capacity, out uint length);
+    private delegate int GetParkStatusDelegate(IntPtr context, RctParkStatus* output, byte* dateText, uint capacity, out uint length);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetVehicleCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyVehicleDataDelegate(IntPtr context, RCTVehicleData* output, ulong capacity);
+    private delegate int CopyVehicleDataDelegate(IntPtr context, RctVehicleData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyVehicleAudioDelegate(IntPtr context, RCTVehicleAudio* output, ulong capacity);
+    private delegate int CopyVehicleAudioDelegate(IntPtr context, RctVehicleAudio* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyRideAudioDelegate(IntPtr context, RCTRideAudio* output, ulong capacity);
+    private delegate int CopyRideAudioDelegate(IntPtr context, RctRideAudio* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int ReadMusicAssetDelegate(IntPtr context, ushort rideId, uint track, ulong offset,
@@ -93,11 +93,11 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         out ulong totalSize, out ulong bytesRead, out uint kind, out uint sampleIndex, out int modifier);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CopyVehiclePathSamplesDelegate(IntPtr context, RCTVehiclePathSample* output, ulong capacity);
+    private delegate int CopyVehiclePathSamplesDelegate(IntPtr context, RctVehiclePathSample* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetVehicleLookAheadDelegate(IntPtr context, ushort entityId, float distance,
-        out RCTVehiclePathSample start, out RCTVehiclePathSample end, out float amount, out int available);
+        out RctVehiclePathSample start, out RctVehiclePathSample end, out float amount, out int available);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CreatePeepDelegate(IntPtr context, int x, int y, int z, out ushort entityId);
@@ -115,7 +115,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int EnterRideDelegate(IntPtr context, ushort entityId, ushort rideId, byte stationIndex);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int GetPeepDataDelegate(IntPtr context, ushort entityId, RCTPeepData* output);
+    private delegate int GetPeepDataDelegate(IntPtr context, ushort entityId, RctPeepData* output);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int RemovePeepDelegate(IntPtr context, ushort entityId);
@@ -172,16 +172,15 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     public static string DefaultLibraryPath => Path.Combine(AppContext.BaseDirectory,
         LibName + (OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsLinux() ? ".so" : ".dylib"));
-    //public bool IsAvailable => !_disposed && _context != IntPtr.Zero;
 
 
-    public LibOpenRCT2(string libraryPath, string openRCT2Path, string rct2Path, string rct1Path)
+    public LibOpenRCT2(string libraryPath, string openRCT2Path)
     {
-        var trackElementDataSize = Marshal.SizeOf<RCTTrackElementData>();
+        var trackElementDataSize = Marshal.SizeOf<RctTrackElementData>();
         if (trackElementDataSize != ExpectedTrackElementDataSize)
             throw new InvalidOperationException($"Managed track element data has size {trackElementDataSize}; expected {ExpectedTrackElementDataSize} bytes for adapter ABI {ExpectedAbiVersion}.");
 
-        var peepDataSize = Marshal.SizeOf<RCTPeepData>();
+        var peepDataSize = Marshal.SizeOf<RctPeepData>();
         if (peepDataSize != ExpectedPeepDataSize)
             throw new InvalidOperationException($"Managed peep data has size {peepDataSize}; expected {ExpectedPeepDataSize} bytes for adapter ABI {ExpectedAbiVersion}.");
 
@@ -196,45 +195,45 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             if (version != ExpectedAbiVersion)
                 throw new InvalidOperationException($"Unsupported OpenRCT2 adapter ABI version {version}; expected {ExpectedAbiVersion}. Loaded library: '{_libraryPath}'.");
             
-            if (Marshal.SizeOf<RCTTileSurfaceData>() != 20
-                || Marshal.OffsetOf<RCTTileSurfaceData>(nameof(RCTTileSurfaceData.SurfacePaletteIndex)).ToInt32() != 18
-                || Marshal.OffsetOf<RCTTileSurfaceData>(nameof(RCTTileSurfaceData.ParkFences)).ToInt32() != 19)
+            if (Marshal.SizeOf<RctTileSurfaceData>() != 20
+                || Marshal.OffsetOf<RctTileSurfaceData>(nameof(RctTileSurfaceData.SurfacePaletteIndex)).ToInt32() != 18
+                || Marshal.OffsetOf<RctTileSurfaceData>(nameof(RctTileSurfaceData.ParkFences)).ToInt32() != 19)
                 throw new InvalidOperationException("RCTTileSurfaceData must be 20 bytes with SurfacePaletteIndex at offset 18 and ParkFences at offset 19 to match the OpenRCT2 adapter ABI.");
 
-            if (Marshal.SizeOf<RCTTilePathData>() != 29)
+            if (Marshal.SizeOf<RctTilePathData>() != 29)
                 throw new InvalidOperationException("RCTTilePathData must be 29 bytes to match the OpenRCT2 adapter ABI.");
 
-            if (Marshal.SizeOf<RCTTreeSceneryData>() != 20)
+            if (Marshal.SizeOf<RctTreeSceneryData>() != 20)
                 throw new InvalidOperationException("RCTTreeSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
 
-            if (Marshal.SizeOf<RCTTileObstacleData>() != 10)
+            if (Marshal.SizeOf<RctTileObstacleData>() != 10)
                 throw new InvalidOperationException("RCTTileObstacleData must be 10 bytes to match the OpenRCT2 adapter ABI.");
             
-            if (Marshal.SizeOf<RCTVehicleData>() != 72
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.BodyPaletteIndex)).ToInt32() != 19
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.TrimPaletteIndex)).ToInt32() != 55
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.ObjectIdHash)).ToInt32() != 60
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.RotationFrameMask)).ToInt32() != 66
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.SpinPosition)).ToInt32() != 68
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.HasIndependentSpin)).ToInt32() != 69
-                || Marshal.OffsetOf<RCTVehicleData>(nameof(RCTVehicleData.IsReversed)).ToInt32() != 70)
+            if (Marshal.SizeOf<RctVehicleData>() != 72
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.BodyPaletteIndex)).ToInt32() != 19
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.TrimPaletteIndex)).ToInt32() != 55
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.ObjectIdHash)).ToInt32() != 60
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.RotationFrameMask)).ToInt32() != 66
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.SpinPosition)).ToInt32() != 68
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.HasIndependentSpin)).ToInt32() != 69
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.IsReversed)).ToInt32() != 70)
                 throw new InvalidOperationException("RCTVehicleData must match the 72-byte OpenRCT2 adapter ABI layout.");
 
-            if (Marshal.SizeOf<RCTRideEntranceData>() != 19
-                || Marshal.OffsetOf<RCTRideEntranceData>(nameof(RCTRideEntranceData.StationObjectIdHash)).ToInt32() != 15)
+            if (Marshal.SizeOf<RctRideEntranceData>() != 19
+                || Marshal.OffsetOf<RctRideEntranceData>(nameof(RctRideEntranceData.StationObjectIdHash)).ToInt32() != 15)
                 throw new InvalidOperationException("RCTRideEntranceData must match the 19-byte OpenRCT2 adapter ABI layout.");
 
-            if (Marshal.SizeOf<RCTPaletteEntry>() != 4)
+            if (Marshal.SizeOf<RctPaletteEntry>() != 4)
                 throw new InvalidOperationException("RCTPaletteEntry must be 4 bytes to match the OpenRCT2 adapter ABI.");
-            if (Marshal.SizeOf<RCTParkStatus>() != 36)
+            if (Marshal.SizeOf<RctParkStatus>() != 36)
                 throw new InvalidOperationException("RCTParkStatus must be 36 bytes to match the OpenRCT2 adapter ABI.");
-            if (Marshal.SizeOf<RCTVehicleAudio>() != 30 || Marshal.SizeOf<RCTRideAudio>() != 56
-                || Marshal.OffsetOf<RCTRideAudio>(nameof(RCTRideAudio.MusicStoppedByBreakdown)).ToInt32() != 55)
+            if (Marshal.SizeOf<RctVehicleAudio>() != 30 || Marshal.SizeOf<RctRideAudio>() != 56
+                || Marshal.OffsetOf<RctRideAudio>(nameof(RctRideAudio.MusicStoppedByBreakdown)).ToInt32() != 55)
                 throw new InvalidOperationException("Managed audio snapshots do not match the OpenRCT2 adapter ABI.");
 
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
-            if (Marshal.SizeOf<RCTVehiclePathSample>() != 48
-                || Marshal.OffsetOf<RCTVehiclePathSample>(nameof(RCTVehiclePathSample.TrackLocationX)).ToInt32() != 28)
+            if (Marshal.SizeOf<RctVehiclePathSample>() != 48
+                || Marshal.OffsetOf<RctVehiclePathSample>(nameof(RctVehiclePathSample.TrackLocationX)).ToInt32() != 28)
                 throw new InvalidOperationException("RCTVehiclePathSample must match the 48-byte OpenRCT2 adapter ABI layout.");
 
             _loadPark = Bind<LoadParkDelegate>("rct3d_openrct2_load_park");
@@ -277,20 +276,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _shutdown = Bind<ShutdownDelegate>("rct3d_openrct2_shutdown");
 
             var openRCT2PathUtf8 = Encoding.UTF8.GetBytes(openRCT2Path + '\0');
-            var rct2PathUtf8 = Encoding.UTF8.GetBytes(rct2Path + '\0');
-            var rct1PathUtf8 = Encoding.UTF8.GetBytes(rct1Path + '\0');
-            var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (string.IsNullOrWhiteSpace(localData))
-                throw new InvalidOperationException("Cannot locate the viewer's local application data directory for OpenRCT2 configuration.");
-            var userDataPath = Path.Combine(localData, "RCT3DViewer", "openrct2");
-            Directory.CreateDirectory(userDataPath);
-            var userDataPathUtf8 = Encoding.UTF8.GetBytes(userDataPath + '\0');
 
-            fixed (byte* openRCT2PathPointer = openRCT2PathUtf8)
-            fixed (byte* rct2PathPointer = rct2PathUtf8)
-            fixed (byte* rct1PathPointer = rct1PathUtf8)
-            fixed (byte* userDataPathPointer = userDataPathUtf8) {
-                var status = initialize(openRCT2PathPointer, rct2PathPointer, rct1PathPointer, userDataPathPointer, out var context);
+            fixed (byte* openRCT2PathPointer = openRCT2PathUtf8) {
+                var status = initialize(openRCT2PathPointer, out var context);
                 ThrowIfFailed(status);
                 _context = context;
             }
@@ -317,9 +305,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return (width, height);
     }
 
-    public void CopySurfaceData(Span<RCTTileSurfaceData> output)
+    public void CopySurfaceData(Span<RctTileSurfaceData> output)
     {
-        fixed (RCTTileSurfaceData* pointer = output)
+        fixed (RctTileSurfaceData* pointer = output)
             ThrowIfFailed(_copySurfaceData(_context, pointer, (ulong)output.Length));
     }
 
@@ -329,9 +317,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyPathData(Span<RCTTilePathData> output)
+    public void CopyPathData(Span<RctTilePathData> output)
     {
-        fixed (RCTTilePathData* pointer = output)
+        fixed (RctTilePathData* pointer = output)
             ThrowIfFailed(_copyPathData(_context, pointer, (ulong)output.Length));
     }
 
@@ -341,9 +329,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyTreeData(Span<RCTTreeSceneryData> output)
+    public void CopyTreeData(Span<RctTreeSceneryData> output)
     {
-        fixed (RCTTreeSceneryData* pointer = output)
+        fixed (RctTreeSceneryData* pointer = output)
             ThrowIfFailed(_copyTreeData(_context, pointer, (ulong)output.Length));
     }
 
@@ -353,9 +341,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyObstacleData(Span<RCTTileObstacleData> output)
+    public void CopyObstacleData(Span<RctTileObstacleData> output)
     {
-        fixed (RCTTileObstacleData* pointer = output)
+        fixed (RctTileObstacleData* pointer = output)
             ThrowIfFailed(_copyObstacleData(_context, pointer, (ulong)output.Length));
     }
 
@@ -365,9 +353,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyTrackData(Span<RCTTrackElementData> output)
+    public void CopyTrackData(Span<RctTrackElementData> output)
     {
-        fixed (RCTTrackElementData* pointer = output)
+        fixed (RctTrackElementData* pointer = output)
             ThrowIfFailed(_copyTrackData(_context, pointer, (ulong)output.Length));
     }
 
@@ -377,37 +365,37 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyRideEntranceData(Span<RCTRideEntranceData> output)
+    public void CopyRideEntranceData(Span<RctRideEntranceData> output)
     {
-        fixed (RCTRideEntranceData* pointer = output)
+        fixed (RctRideEntranceData* pointer = output)
             ThrowIfFailed(_copyRideEntranceData(_context, pointer, (ulong)output.Length));
     }
 
-    public void CopyPaletteData(Span<RCTPaletteEntry> output)
+    public void CopyPaletteData(Span<RctPaletteEntry> output)
     {
-        fixed (RCTPaletteEntry* pointer = output)
+        fixed (RctPaletteEntry* pointer = output)
             ThrowIfFailed(_copyPaletteData(_context, pointer, (ulong)output.Length));
     }
 
     public void AdvanceSimulation() => ThrowIfFailed(_advanceSimulation(_context));
 
-    public RCTVehiclePathSample[] ReadVehiclePathSamples()
+    public RctVehiclePathSample[] ReadVehiclePathSamples()
     {
         ThrowIfFailed(_getVehiclePathSampleCount(_context, out var count));
 
         if (count > int.MaxValue)
             throw new InvalidOperationException($"OpenRCT2 returned too many vehicle path samples: {count}.");
 
-        var samples = new RCTVehiclePathSample[(int)count];
+        var samples = new RctVehiclePathSample[(int)count];
 
-        fixed (RCTVehiclePathSample* pointer = samples)
+        fixed (RctVehiclePathSample* pointer = samples)
             ThrowIfFailed(_copyVehiclePathSamples(_context, pointer, count));
 
         return samples;
     }
 
     public bool TryGetVehicleLookAhead(ushort entityId, float nativeDistance,
-        out RCTVehiclePathSample start, out RCTVehiclePathSample end, out float amount)
+        out RctVehiclePathSample start, out RctVehiclePathSample end, out float amount)
     {
         ThrowIfFailed(_getVehicleLookAhead(_context, entityId, nativeDistance, out start, out end, out amount, out var available));
         return available != 0;
@@ -434,19 +422,22 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return hours;
     }
 
-    public RCTParkStatus GetParkStatus(out string dateText)
+    public RctParkStatus GetParkStatus(out string dateText)
     {
-        RCTParkStatus status = default;
+        RctParkStatus status = default;
         byte* buffer = stackalloc byte[DateTextCapacity];
         ThrowIfFailed(_getParkStatus(_context, &status, buffer, DateTextCapacity, out var length));
+
         if (length == 0 || length >= DateTextCapacity || buffer[length] != 0)
             throw new InvalidOperationException("OpenRCT2 returned an invalid localized park date length.");
+
         try {
             dateText = new UTF8Encoding(false, true).GetString(new ReadOnlySpan<byte>(buffer, (int)length));
         }
         catch (DecoderFallbackException ex) {
             throw new InvalidOperationException("OpenRCT2 returned an invalid UTF-8 localized park date.", ex);
         }
+
         return status;
     }
 
@@ -456,56 +447,66 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return count;
     }
 
-    public void CopyVehicleData(Span<RCTVehicleData> output)
+    public void CopyVehicleData(Span<RctVehicleData> output)
     {
-        fixed (RCTVehicleData* pointer = output)
+        fixed (RctVehicleData* pointer = output)
             ThrowIfFailed(_copyVehicleData(_context, pointer, (ulong)output.Length));
     }
 
-    public RCTVehicleAudio[] ReadVehicleAudio()
+    public RctVehicleAudio[] ReadVehicleAudio()
     {
         var count = GetVehicleCount();
         if (count > int.MaxValue) throw new InvalidOperationException($"Too many vehicle audio records: {count}.");
-        var result = new RCTVehicleAudio[(int)count];
-        fixed (RCTVehicleAudio* pointer = result)
+        var result = new RctVehicleAudio[(int)count];
+
+        fixed (RctVehicleAudio* pointer = result)
             ThrowIfFailed(_copyVehicleAudio(_context, pointer, count));
+
         return result;
     }
 
-    public RCTRideAudio[] ReadRideAudio()
+    public RctRideAudio[] ReadRideAudio()
     {
         ThrowIfFailed(_getRideAudioCount(_context, out var count));
         if (count > int.MaxValue) throw new InvalidOperationException($"Too many ride audio records: {count}.");
-        var result = new RCTRideAudio[(int)count];
-        fixed (RCTRideAudio* pointer = result)
+        var result = new RctRideAudio[(int)count];
+
+        fixed (RctRideAudio* pointer = result)
             ThrowIfFailed(_copyRideAudio(_context, pointer, count));
+
         return result;
     }
 
     public byte[] ReadMusicAsset(ushort rideId, uint track)
     {
         ThrowIfFailed(_readMusicAsset(_context, rideId, track, 0, null, 0, out var length, out _));
-        if (length == 0 || length > RCT3D.Audio.AudioAsset.MaxEncodedBytes)
+        if (length == 0 || length > Audio.AudioAsset.MaxEncodedBytes)
             throw new InvalidOperationException($"Invalid or oversized music asset: {length} bytes.");
+
         var data = new byte[(int)length];
         fixed (byte* pointer = data) {
             ThrowIfFailed(_readMusicAsset(_context, rideId, track, 0, pointer, length, out var actual, out var read));
             if (actual != length || read != length) throw new InvalidOperationException("Music asset changed while reading.");
         }
+
         return data;
     }
 
     public (byte[] Data, uint Kind, uint SampleIndex, int Modifier) ReadSoundAsset(byte soundId)
     {
         ThrowIfFailed(_readSoundAsset(_context, soundId, 0, null, 0, out var length, out _, out var kind, out var index, out var modifier));
-        if (length == 0 || length > RCT3D.Audio.AudioAsset.MaxEncodedBytes)
+        
+        if (length == 0 || length > Audio.AudioAsset.MaxEncodedBytes)
             throw new InvalidOperationException($"Invalid or oversized sound asset: {length} bytes.");
+        
         var data = new byte[(int)length];
+
         fixed (byte* pointer = data) {
             ThrowIfFailed(_readSoundAsset(_context, soundId, 0, pointer, length, out var actual, out var read, out var actualKind, out var actualIndex, out var actualModifier));
             if (actual != length || read != length || kind != actualKind || index != actualIndex || modifier != actualModifier)
                 throw new InvalidOperationException("Sound asset changed while reading.");
         }
+
         return (data, kind, index, modifier);
     }
 
@@ -526,9 +527,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     public void EnterRide(ushort entityId, ushort rideId, byte stationIndex) =>
         ThrowIfFailed(_enterRide(_context, entityId, rideId, stationIndex));
 
-    public RCTPeepData GetPeepData(ushort entityId)
+    public RctPeepData GetPeepData(ushort entityId)
     {
-        RCTPeepData output = default;
+        RctPeepData output = default;
         ThrowIfFailed(_getPeepData(_context, entityId, &output));
         return output;
     }

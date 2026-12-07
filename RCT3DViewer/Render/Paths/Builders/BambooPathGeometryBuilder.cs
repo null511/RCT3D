@@ -17,10 +17,10 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
 
     protected override float ElevatedPlatformThickness => 0.06f;
 
-    protected override bool DrawSurfaceOverPlatform => false;
+    protected override bool DrawSurfaceOverPlatform(RctTilePathData path) => path.IsQueue;
 
 
-    protected override float GetSupportTopHeight(RCTTilePathData path)
+    protected override float GetSupportTopHeight(RctTilePathData path)
     {
         GetSupportPositions(path, out var first, out var second);
 
@@ -29,7 +29,7 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
         return MathF.Max(height1, height2) - ElevatedPlatformThickness;
     }
 
-    protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
+    protected override void AddRailingEdge(RctTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         if (!PrepareRailingEdge(path, direction, ref start, ref end, baseHeight)) return;
 
@@ -46,7 +46,7 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
     }
 
     protected override void AddSupports(
-        RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry,
+        RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry,
         PathSupportStationRegistry supportStations, float? supportBaseHeight)
     {
         GetSupportPositions(path, out var first, out var second);
@@ -55,13 +55,13 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
         AddSupportPole(path, surface, second, geometry, supportStations);
     }
 
-    private static void GetSupportPositions(RCTTilePathData path, out Vector2 first, out Vector2 second)
+    private static void GetSupportPositions(RctTilePathData path, out Vector2 first, out Vector2 second)
     {
         var center = new Vector2((path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
         const float SupportOffset = 0.4f * WorldUnits.TileSize;
 
-        var offset = path.SupportOrientation == RCTPathSupportOrientation.NorthWestSouthEast
+        var offset = path.SupportOrientation == RctPathSupportOrientation.NorthWestSouthEast
             ? new Vector2(SupportOffset, 0f)
             : new Vector2(0f, SupportOffset);
 
@@ -70,7 +70,7 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
     }
 
     private void AddSupportPole(
-        RCTTilePathData path, RCTTileSurfaceData surface, Vector2 position,
+        RctTilePathData path, RctTileSurfaceData surface, Vector2 position,
         PathRailingMeshGeometry geometry, PathSupportStationRegistry supportStations)
     {
         var bottom = GetSurfaceHeight(surface, path.TileX, path.TileY, position.X, position.Y);

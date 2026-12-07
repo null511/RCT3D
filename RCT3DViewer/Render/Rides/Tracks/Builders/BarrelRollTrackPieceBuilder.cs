@@ -3,14 +3,14 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class BarrelRollTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class BarrelRollTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Barrel-roll geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty) return;
 
@@ -24,10 +24,10 @@ internal sealed class BarrelRollTrackPieceBuilder(RCTTrackElementType pieceType)
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit;
 
-        var isUpToDown = PieceType is RCTTrackElementType.LeftBarrelRollUpToDown
-            or RCTTrackElementType.RightBarrelRollUpToDown;
-        var signedHalfTwist = PieceType is RCTTrackElementType.LeftBarrelRollUpToDown
-            or RCTTrackElementType.LeftBarrelRollDownToUp ? MathF.PI : -MathF.PI;
+        var isUpToDown = PieceType is RctTrackElementType.LeftBarrelRollUpToDown
+            or RctTrackElementType.RightBarrelRollUpToDown;
+        var signedHalfTwist = PieceType is RctTrackElementType.LeftBarrelRollUpToDown
+            or RctTrackElementType.LeftBarrelRollDownToUp ? MathF.PI : -MathF.PI;
         var rollBegin = isUpToDown ? 0.0f : -signedHalfTwist;
         var rollEnd = isUpToDown ? signedHalfTwist : 0.0f;
         if (isUpToDown)

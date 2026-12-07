@@ -6,7 +6,7 @@ internal static class TerrainSurfaceSampler
 {
     private const float CornerHeightScale = WorldUnits.TerrainCornerHeightScale;
 
-    public static float GetHeight(RCTTileSurfaceData surface, float u, float v)
+    public static float GetHeight(RctTileSurfaceData surface, float u, float v)
     {
         GetCornerHeights(surface, out var north, out var east, out var south, out var west);
         return GetHeight(north, east, south, west, u, v);
@@ -25,7 +25,7 @@ internal static class TerrainSurfaceSampler
                 : south + (east - south) * u + (west - south) * v;
     }
 
-    public static void GetCornerHeights(RCTTileSurfaceData surface, out float north, out float east, out float south, out float west)
+    public static void GetCornerHeights(RctTileSurfaceData surface, out float north, out float east, out float south, out float west)
     {
         var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
         north = baseHeight + surface.NorthCornerHeight * CornerHeightScale;

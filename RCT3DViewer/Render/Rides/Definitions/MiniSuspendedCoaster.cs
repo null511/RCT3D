@@ -11,7 +11,7 @@ internal sealed class MiniSuspendedCoaster : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(160, 0);
 
 
-    public MiniSuspendedCoaster() : base(RCTRideType.MiniSuspendedCoaster)
+    public MiniSuspendedCoaster() : base(RctRideType.MiniSuspendedCoaster)
     {
         //SmoothMovement = true;
         CenterlineHeightOffset = 2.5f;
@@ -24,7 +24,7 @@ internal sealed class MiniSuspendedCoaster : RideDefinition
         //Vehicles.LocalOffset = -0.5f;
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart();
 

@@ -11,7 +11,7 @@ internal class SpiralRollerCoaster : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(80, 20);
 
 
-    public SpiralRollerCoaster() : base(RCTRideType.SpiralRollerCoaster)
+    public SpiralRollerCoaster() : base(RctRideType.SpiralRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -21,7 +21,7 @@ internal class SpiralRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.42f;
         const float railRadius = 0.075f;

@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class Hypercoaster : RideDefinition
 {
-    public Hypercoaster() : base(RCTRideType.Hypercoaster)
+    public Hypercoaster() : base(RctRideType.Hypercoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -18,7 +18,7 @@ internal class Hypercoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return ArrowTubularTrack.Build(track);
     }

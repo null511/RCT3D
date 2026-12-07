@@ -13,7 +13,7 @@ internal static class VehiclePathDebugRenderer
     private static readonly TrackRgba8 UpColor = new(255, 128, 0, 255);
 
 
-    public static TrackMeshData Build(ReadOnlySpan<RCTVehiclePathSample> samples)
+    public static TrackMeshData Build(ReadOnlySpan<RctVehiclePathSample> samples)
     {
         var builders = new Dictionary<RenderRegionCoordinate, List<(Vector3 A, Vector3 B, TrackRgba8 Color)>>();
 

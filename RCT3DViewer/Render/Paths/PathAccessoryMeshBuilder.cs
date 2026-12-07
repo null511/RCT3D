@@ -16,7 +16,7 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     private readonly HashSet<uint> _missingModelsLogged = new();
 
 
-    public PathAccessoryBatch[] Build(ReadOnlySpan<RCTTilePathData> paths, int mapWidth, int mapHeight)
+    public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight)
     {
         _batches.Clear();
         var loadedModels = new Dictionary<PathAccessoryModelDefinition, PathAccessoryModel>();

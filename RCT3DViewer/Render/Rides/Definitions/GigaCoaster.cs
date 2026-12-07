@@ -13,7 +13,7 @@ internal class GigaCoaster : RideDefinition
     private static readonly TrackRailSpecularData RailSpecular = new(80, 20);
 
 
-    public GigaCoaster() : base(RCTRideType.GigaCoaster)
+    public GigaCoaster() : base(RctRideType.GigaCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.8f;
@@ -23,7 +23,7 @@ internal class GigaCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.5f,

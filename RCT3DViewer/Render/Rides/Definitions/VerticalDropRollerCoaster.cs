@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class VerticalDropRollerCoaster : RideDefinition
 {
-    public VerticalDropRollerCoaster() : base(RCTRideType.VerticalDropRollerCoaster)
+    public VerticalDropRollerCoaster() : base(RctRideType.VerticalDropRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.75f;
@@ -19,7 +19,7 @@ internal class VerticalDropRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return BoxSpineTrack.Build(track);
     }

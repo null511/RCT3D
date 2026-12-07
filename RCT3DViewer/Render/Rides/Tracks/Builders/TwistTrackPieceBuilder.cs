@@ -3,16 +3,16 @@ using RCT3D.Interop.Models;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class TwistTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class TwistTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     private const float HalfTwist = MathF.PI;
 
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries) =>
         throw new InvalidOperationException("Twist track geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         if (tracks.IsEmpty) return;
 
@@ -32,14 +32,14 @@ internal sealed class TwistTrackPieceBuilder(RCTTrackElementType pieceType) : Tr
 
         var controlLength = Vector3.Distance(start, end) / 3.0f;
         var (startRoll, endRoll) = PieceType switch {
-            RCTTrackElementType.LeftTwistDownToUp
-                or RCTTrackElementType.LeftFlyerTwistUp
-                or RCTTrackElementType.LeftFlyerTwistDown => (0.0f, HalfTwist),
-            RCTTrackElementType.RightTwistDownToUp
-                or RCTTrackElementType.RightFlyerTwistUp
-                or RCTTrackElementType.RightFlyerTwistDown => (0.0f, -HalfTwist),
-            RCTTrackElementType.LeftTwistUpToDown => (-HalfTwist, 0.0f),
-            RCTTrackElementType.RightTwistUpToDown => (HalfTwist, 0.0f),
+            RctTrackElementType.LeftTwistDownToUp
+                or RctTrackElementType.LeftFlyerTwistUp
+                or RctTrackElementType.LeftFlyerTwistDown => (0.0f, HalfTwist),
+            RctTrackElementType.RightTwistDownToUp
+                or RctTrackElementType.RightFlyerTwistUp
+                or RctTrackElementType.RightFlyerTwistDown => (0.0f, -HalfTwist),
+            RctTrackElementType.LeftTwistUpToDown => (-HalfTwist, 0.0f),
+            RctTrackElementType.RightTwistUpToDown => (HalfTwist, 0.0f),
             _ => throw new InvalidOperationException($"Unsupported twist track piece: {PieceType}."),
         };
         if (MathF.Abs(startRoll) > MathF.PI / 2.0f)

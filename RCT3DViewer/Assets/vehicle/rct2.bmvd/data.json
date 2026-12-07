@@ -1,0 +1,10 @@
+{
+  "matches": [ "rct2.ride.bmvd", "rct1.ride.vertical_drop_trains" ],
+  "cars": [
+    {
+      "size": [ 2.8, 0.8, 1.0 ],
+      "localOffset": 0.4,
+      "seats": [ { "position": [ 0, 0.85, 0 ] } ]
+    }
+  ]
+}

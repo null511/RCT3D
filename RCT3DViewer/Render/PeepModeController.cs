@@ -208,10 +208,10 @@ internal sealed class PeepModeController(CameraManager camera, ParkSceneControll
     {
         if (!IsEnabled || rideInteractionActive || enterRideTask is not null || takeControlTask is not null) return;
 
-        var nearestEntrance = default(RCTRideEntranceData);
+        var nearestEntrance = default(RctRideEntranceData);
         var nearestDistanceSquared = float.PositiveInfinity;
         foreach (var entrance in scene.RideEntrances) {
-            if (entrance.EntranceType != RCTRideEntranceType.Entrance) continue;
+            if (entrance.EntranceType != RctRideEntranceType.Entrance) continue;
 
             var position = GetEntranceCameraPosition(entrance);
 
@@ -319,7 +319,7 @@ internal sealed class PeepModeController(CameraManager camera, ParkSceneControll
 
         var rideExitFound = false;
         foreach (var entrance in scene.RideEntrances) {
-            if (entrance.EntranceType != RCTRideEntranceType.Exit
+            if (entrance.EntranceType != RctRideEntranceType.Exit
                 || entrance.RideId != currentRideId
                 || entrance.StationIndex != currentStationIndex)
                 continue;
@@ -350,7 +350,7 @@ internal sealed class PeepModeController(CameraManager camera, ParkSceneControll
         peep.Z * WorldUnits.HeightPerBaseUnit / 8.0f + EyeHeight,
         peep.Y * WorldUnits.TileSize / 32.0f);
 
-    private static Vector3 GetEntranceCameraPosition(RCTRideEntranceData entrance) => new(
+    private static Vector3 GetEntranceCameraPosition(RctRideEntranceData entrance) => new(
         (entrance.TileX + 0.5f) * WorldUnits.TileSize,
         entrance.BaseHeight * WorldUnits.HeightPerBaseUnit + EyeHeight,
         (entrance.TileY + 0.5f) * WorldUnits.TileSize);

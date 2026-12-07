@@ -15,11 +15,11 @@ internal sealed record TrackBracePart(TrackBraceVertex[] Vertices, uint[] Indice
     public TrackRailSpecularData Specular { get; set; } = SpecularDefault;
 }
 
-internal sealed class TrackBraceGenerator(Func<RCTTrackElementData, TrackPart> getShape) : ITrackPartGenerator
+internal sealed class TrackBraceGenerator(Func<RctTrackElementData, TrackPart> getShape) : ITrackPartGenerator
 {
-    private readonly ConcurrentDictionary<(RCTTrackElementType TrackType, byte HasChainLift), TrackPart> partsByTrackType = new();
+    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackPart> partsByTrackType = new();
 
-    public void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RCTPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
+    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
     {
         if (centerline.Length < 2) return;
 
@@ -67,7 +67,7 @@ internal sealed class TrackBraceGenerator(Func<RCTTrackElementData, TrackPart> g
         byte mainPaletteIndex,
         byte alternatePaletteIndex,
         byte supportPaletteIndex,
-        ReadOnlySpan<RCTPaletteEntry> palette)
+        ReadOnlySpan<RctPaletteEntry> palette)
     {
         foreach (var part in parts) {
             if (part.Indices.Length % 3 != 0)

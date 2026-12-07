@@ -19,7 +19,7 @@ internal enum PlatformSideOpenings : byte
 internal sealed class RidePlatformBuilder
 {
     public readonly record struct PlatformTile(
-        RCTTrackElementData Track,
+        RctTrackElementData Track,
         RidePlatformSurfaceType SurfaceType,
         RidePlatformRailingType RailingType,
         PlatformSideOpenings Openings,
@@ -54,21 +54,21 @@ internal sealed class RidePlatformBuilder
 
     private readonly record struct PlatformPieceKey(
         ushort RideId,
-        RCTRideType RideType,
-        RCTTrackElementType TrackType,
+        RctRideType RideType,
+        RctTrackElementType TrackType,
         int OriginTileX,
         int OriginTileY,
         byte Direction,
         int OriginBaseHeight);
 
     public Dictionary<RenderRegionCoordinate, List<PlatformTile>> BuildTilesByRegion(
-        ReadOnlySpan<RCTTrackElementData> trackElements,
-        ReadOnlySpan<RCTRideEntranceData> entrances,
-        IReadOnlyDictionary<RCTRideType, TrackRideConfiguration> rideConfigurations,
+        ReadOnlySpan<RctTrackElementData> trackElements,
+        ReadOnlySpan<RctRideEntranceData> entrances,
+        IReadOnlyDictionary<RctRideType, TrackRideConfiguration> rideConfigurations,
         int mapWidth,
         int mapHeight)
     {
-        var pieces = new Dictionary<PlatformPieceKey, List<RCTTrackElementData>>();
+        var pieces = new Dictionary<PlatformPieceKey, List<RctTrackElementData>>();
         var entranceOpenings = BuildEntranceEdgeOpenings(trackElements, entrances);
 
         foreach (ref readonly var track in trackElements) {
@@ -98,7 +98,7 @@ internal sealed class RidePlatformBuilder
                 track.BaseHeight - track.SequenceOffsetZ);
 
             if (!pieces.TryGetValue(key, out var pieceElements)) {
-                pieceElements = new List<RCTTrackElementData>(track.SequenceCount);
+                pieceElements = new List<RctTrackElementData>(track.SequenceCount);
                 pieces.Add(key, pieceElements);
             }
 
@@ -211,7 +211,7 @@ internal sealed class RidePlatformBuilder
     public void AddWoodenTrussSupport(
         in PlatformTile platformTile,
         RideSupportMeshGeometry geometry,
-        RCTTileSurfaceData surface,
+        RctTileSurfaceData surface,
         TrackRgba8 supportColor)
     {
         var track = platformTile.Track;
@@ -358,14 +358,14 @@ internal sealed class RidePlatformBuilder
 
     private static Dictionary<(ushort RideId, int TileX, int TileY, byte BaseHeight), PlatformSideOpenings>
         BuildEntranceEdgeOpenings(
-            ReadOnlySpan<RCTTrackElementData> trackElements,
-            ReadOnlySpan<RCTRideEntranceData> entrances)
+            ReadOnlySpan<RctTrackElementData> trackElements,
+            ReadOnlySpan<RctRideEntranceData> entrances)
     {
-        var platformTracksByTile = new Dictionary<(int X, int Y), List<RCTTrackElementData>>();
+        var platformTracksByTile = new Dictionary<(int X, int Y), List<RctTrackElementData>>();
         foreach (ref readonly var track in trackElements) {
             if (track.IsRidePlatformBase != 1) continue;
             if (!platformTracksByTile.TryGetValue((track.TileX, track.TileY), out var tileTracks)) {
-                tileTracks = new List<RCTTrackElementData>();
+                tileTracks = new List<RctTrackElementData>();
                 platformTracksByTile.Add((track.TileX, track.TileY), tileTracks);
             }
             tileTracks.Add(track);
@@ -432,7 +432,7 @@ internal sealed class RidePlatformBuilder
         _ => throw new InvalidDataException($"OpenRCT2 returned invalid track direction {direction}.")
     };
 
-    private static bool HasCompletePieceSequences(List<RCTTrackElementData> elements)
+    private static bool HasCompletePieceSequences(List<RctTrackElementData> elements)
     {
         var expectedCount = elements[0].SequenceCount;
         if (elements.Count != expectedCount || elements.Any(element => element.SequenceCount != expectedCount))

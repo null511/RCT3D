@@ -7,14 +7,14 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class GoKarts : RideDefinition
 {
-    public GoKarts() : base(RCTRideType.GoKarts)
+    public GoKarts() : base(RctRideType.GoKarts)
     {
         //Vehicles.LocalOffset = 0.25f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return new TrackPart {
             RailProfiles = [

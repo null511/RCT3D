@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class SplashBoats : RideDefinition
 {
-    public SplashBoats() : base(RCTRideType.SplashBoats)
+    public SplashBoats() : base(RctRideType.SplashBoats)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -17,7 +17,7 @@ internal class SplashBoats : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return LargeRiverTrack.Build(track);
     }

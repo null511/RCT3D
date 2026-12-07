@@ -1,0 +1,22 @@
+{
+  "matches": [ "rct1.ride.steam_trains", "rct2.ride.nrl" ],
+  "cars": [
+    {
+      "model": "car1.glb"
+    },
+    {
+      "model": "car2.glb"
+    },
+    {
+      "model": "car3.glb",
+      "seats": [
+        { "position": [ -0.25, 1.1, -1.0 ] },
+        { "position": [  0.25, 1.1, -1.0 ] },
+        { "position": [ -0.25, 1.1, -0.2 ] },
+        { "position": [  0.25, 1.1, -0.2 ] },
+        { "position": [ -0.25, 1.1,  0.5 ] },
+        { "position": [  0.25, 1.1,  0.5 ] }
+      ]
+    }
+  ]
+}

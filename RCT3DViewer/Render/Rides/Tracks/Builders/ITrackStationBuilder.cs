@@ -5,7 +5,7 @@ namespace RCT3D.Render.Rides.Tracks.Builders;
 internal interface ITrackStationBuilder
 {
     void AddStationTile(
-        RCTTrackElementType trackType,
+        RctTrackElementType trackType,
         int tileX,
         int tileY,
         byte direction,

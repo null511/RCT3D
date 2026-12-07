@@ -14,7 +14,7 @@ internal sealed class MiniHelicopters : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(80, 80);
 
 
-    public MiniHelicopters() : base(RCTRideType.MiniHelicopters)
+    public MiniHelicopters() : base(RctRideType.MiniHelicopters)
     {
         CenterlineHeightOffset = 0.5f;
 
@@ -24,7 +24,7 @@ internal sealed class MiniHelicopters : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.42f;
 

@@ -1,6 +1,5 @@
 using RCT3D.Audio;
 using RCT3D.Camera;
-using RCT3D.Configuration;
 using RCT3D.Render.UI;
 using Silk.NET.Input;
 using Silk.NET.Vulkan;
@@ -9,8 +8,9 @@ namespace RCT3D.Render.Park;
 
 internal sealed class ParkScreen : IViewerScreen
 {
-    private readonly GraphicsOptionsStore graphicsOptionsStore;
-    private readonly ParkRenderResources resources;
+    private readonly ParkRenderSession renderSession;
+    private readonly VulkanRenderResources shared;
+    private readonly ParkRenderTargetResources targets;
     private readonly ViewerUiController ui;
     private readonly CameraManager camera;
     private readonly FrameRenderer frameRenderer;
@@ -28,28 +28,22 @@ internal sealed class ParkScreen : IViewerScreen
 
 
     public ParkScreen(
-        GraphicsOptionsStore graphicsOptionsStore,
         VulkanRenderResources shared,
         ViewerUiController ui,
-        ParkStartupData startup)
+        ParkStartupData startup,
+        ParkRenderSession renderSession)
     {
-        this.graphicsOptionsStore = graphicsOptionsStore;
         this.ui = ui;
+        this.shared = shared;
+        this.renderSession = renderSession;
+        targets = renderSession.Targets;
 
         camera = new CameraManager { FieldOfViewDegrees = startup.GraphicsOptions.FieldOfView };
-        resources = new ParkRenderResources(shared, startup.TerrainMaterials, startup.PathMaterials,
-            startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.GraphicsOptions);
 
-        try {
-            frameRenderer = new FrameRenderer(resources, ui, camera);
-            scene = new ParkSceneController(startup.Simulation, resources, ui, camera, frameRenderer);
-            peepMode = new PeepModeController(camera, scene);
-            audio = new ParkAudioController(startup.Simulation, ui);
-        }
-        catch {
-            resources.Dispose();
-            throw;
-        }
+        frameRenderer = new FrameRenderer(shared, targets, renderSession.Geometry, renderSession.Models, ui, camera);
+        scene = new ParkSceneController(startup.Simulation, shared, targets, renderSession.Geometry, renderSession.Models, ui, camera, frameRenderer);
+        peepMode = new PeepModeController(camera, scene);
+        audio = new ParkAudioController(startup.Simulation, ui);
     }
 
     public void Load(string parkPath, float terrainSkirtFloor) => scene.LoadPark(parkPath, terrainSkirtFloor);
@@ -70,8 +64,8 @@ internal sealed class ParkScreen : IViewerScreen
     {
         if (pendingShadows is { } settings) {
             pendingShadows = null;
-            var resolution = resources.DeferredTargets!.ShadowTargets!.Resolution;
-            resources.ApplyShadowSettings(settings.Resolution, settings.Radius);
+            var resolution = targets.DeferredTargets!.ShadowTargets!.Resolution;
+            targets.ApplyShadowSettings(settings.Resolution, settings.Radius, renderSession.Models, renderSession.Geometry);
 
             if (resolution != settings.Resolution)
                 frameRenderer.InvalidateShadowMap();
@@ -84,6 +78,7 @@ internal sealed class ParkScreen : IViewerScreen
 
         if (IsReady)
             peepMode.UpdateRideCamera(ui.LookAheadDistance);
+
         audio.Update(camera, scene);
     }
 
@@ -91,12 +86,14 @@ internal sealed class ParkScreen : IViewerScreen
     {
         var tileX = (int)MathF.Floor(camera.Position.X / WorldUnits.TileSize);
         var tileY = (int)MathF.Floor(camera.Position.Z / WorldUnits.TileSize);
+
         var sections = frameRenderer.SectionMetrics;
         ui.RendererProfile = frameRenderer.Profile;
         ui.RestoreProfilerView = IsReady ? RestoreProfilerView : null;
-        var extent = resources.SwapchainExtent;
+        var extent = shared.SwapchainExtent;
+
         ui.ProfilerContext = new ProfilerCaptureContext(
-            ui.LoadedParkName, extent.Width, extent.Height, resources.SharedResources.SwapchainResources!.PresentMode.ToString(),
+            ui.LoadedParkName, extent.Width, extent.Height, shared.SwapchainResources!.PresentMode.ToString(),
             camera.Position, camera.Mode.ToString(), camera.CaptureView(), camera.FieldOfViewDegrees, scene.IsPaused, ui.TaaEnabled, ui.WireframeEnabled,
             ui.ShadowMappingEnabled, ui.ShadowResolution, ui.ShadowRadius,
             ui.RidesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance);
@@ -105,7 +102,7 @@ internal sealed class ParkScreen : IViewerScreen
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,
             frameRenderer.ShadowVisibilityMetrics, scene.GetTrackElementsAtTile(tileX, tileY),
             scene.TogglePause, camera.Mode, peepMode.SelectCameraMode, peepMode.IsEnabled, peepMode.StatusMessage,
-            peepMode.Toggle, QueueShadowSettings, ApplyFieldOfView, graphicsOptionsStore.Save, resources.DeviceContext!.SupportsWireframe);
+            peepMode.Toggle, QueueShadowSettings, ApplyFieldOfView, shared.DeviceContext!.SupportsWireframe);
     }
 
     private void QueueShadowSettings(uint resolution, float radius) => pendingShadows = (resolution, radius);
@@ -115,8 +112,10 @@ internal sealed class ParkScreen : IViewerScreen
     private void RestoreProfilerView(CameraViewState view)
     {
         CameraManager.ValidateView(view);
+
         if (peepMode.IsEnabled || peepMode.IsEntering)
             peepMode.Exit(CameraMode.FreeFly);
+
         camera.RestoreView(view);
         frameRenderer.InvalidateHistory();
         ui.PerformanceStatistics?.Reset();
@@ -138,8 +137,9 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Resize(bool extentChanged)
     {
-        resources.RecreateSwapchain();
+        targets.RecreateSwapchain(renderSession.Models);
         frameRenderer.ResetForSwapchain(extentChanged);
+
         if (extentChanged)
             scene.InvalidateVehicleMotionHistory();
     }
@@ -148,8 +148,10 @@ internal sealed class ParkScreen : IViewerScreen
     {
         if (isDisposed) return;
         isDisposed = true;
+
         if (ReferenceEquals(ui.RendererProfile, frameRenderer.Profile))
             ui.RendererProfile = null;
+
         ui.RestoreProfilerView = null;
 
         ui.CloseScreenWindows(ApplyFieldOfView);
@@ -158,19 +160,15 @@ internal sealed class ParkScreen : IViewerScreen
             peepMode.Exit();
         }
         finally {
-            input?.Dispose();
-            input = null;
-
             try {
-                audio.Dispose();
+                Cleanup.Aggregate(o => o
+                    .Run(() => input?.Dispose())
+                    .Run(() => audio.Dispose())
+                    .Run(() => scene.Dispose())
+                    .Run(() => renderSession.Dispose()));
             }
             finally {
-                try {
-                    scene.Dispose();
-                }
-                finally {
-                    resources.Dispose();
-                }
+                input = null;
             }
         }
     }

@@ -12,7 +12,7 @@ internal class AlpineCoaster : RideDefinition
     private static readonly TrackRailSpecularData MeshSpecular = new(120, 0);
 
 
-    public AlpineCoaster() : base(RCTRideType.AlpineCoaster)
+    public AlpineCoaster() : base(RctRideType.AlpineCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.4f;
@@ -23,7 +23,7 @@ internal class AlpineCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.3f;
         const float railRadius = 0.05f;

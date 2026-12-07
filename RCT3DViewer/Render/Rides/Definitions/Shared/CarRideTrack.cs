@@ -12,7 +12,7 @@ internal static class CarRideTrack
     private static readonly TrackRailSpecularData roadSpecular = new(220, 0);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart();
 

@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class SubmarineRide : RideDefinition
 {
-    public SubmarineRide() : base(RCTRideType.SubmarineRide)
+    public SubmarineRide() : base(RctRideType.SubmarineRide)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = -1.35f;
@@ -16,7 +16,7 @@ internal sealed class SubmarineRide : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return SteelWildMouseTrack.Build(track);
     }

@@ -1,0 +1,15 @@
+{
+  "matches": [ "rct2.ride.lfb1", "rct1.ride.logs" ],
+  "cars": [
+    {
+      "size": [ 0.9, 0.4, 2.8 ],
+      "localOffset": 0.1,
+      "seats": [ { "position": [ 0, 0.5, 0 ] } ]
+    },
+    {
+      "size": [ 0.9, 0.4, 2.8 ],
+      "localOffset": 0.1,
+      "seats": [ { "position": [ 0, 0.5, 0 ] } ]
+    }
+  ]
+}

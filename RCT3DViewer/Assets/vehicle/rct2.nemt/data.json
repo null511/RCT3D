@@ -1,0 +1,10 @@
+{
+  "matches": [ "rct2.ride.nemt", "rct1ll.ride.4_across_inverted_trains" ],
+  "cars": [
+    {
+      "size": [ 2.0, 0.8, 0.6 ],
+      "localOffset": 0.2,
+      "seats": [ { "position": [ 0, -0.6, 0 ] } ]
+    }
+  ]
+}

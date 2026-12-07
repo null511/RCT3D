@@ -25,7 +25,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
 
 
     public void AddStationTile(
-        RCTTrackElementType trackType,
+        RctTrackElementType trackType,
         int tileX,
         int tileY,
         byte direction,

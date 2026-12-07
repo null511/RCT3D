@@ -11,7 +11,7 @@ internal sealed class InvertedImpulseCoaster : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(100, 0);
 
 
-    public InvertedImpulseCoaster() : base(RCTRideType.InvertedImpulseCoaster)
+    public InvertedImpulseCoaster() : base(RctRideType.InvertedImpulseCoaster)
     {
         CenterlineHeightOffset = 3.0f;
         //Vehicles.LocalOffset = -0.5f;
@@ -21,7 +21,7 @@ internal sealed class InvertedImpulseCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float halfSize = 0.15f;
         const float railRadius = 0.06f;

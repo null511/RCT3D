@@ -11,17 +11,17 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
     protected override bool CanBuildAboveObstacles => true;
 
 
-    protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
+    protected override void AddRailingEdge(RctTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         BuildRailingEdge(path, direction, start, end, baseHeight, 3, geometry);
     }
 
-    protected override float GetSupportTopHeight(RCTTilePathData path) =>
+    protected override float GetSupportTopHeight(RctTilePathData path) =>
         path.BaseZ * WorldUnits.HeightPerBaseUnit + ElevatedPlatformTopOffset - ElevatedPlatformThickness
         + (path.IsSloped ? 2f * WorldUnits.HeightPerBaseUnit * (1f - BeamHalfWidth / WorldUnits.TileSize) : 0f);
 
     protected override void AddSupports(
-        RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry,
+        RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry,
         PathSupportStationRegistry supportStations, float? supportBaseHeight)
     {
         var terrainBottom = surface.BaseZ * WorldUnits.HeightPerBaseUnit
@@ -63,7 +63,7 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
     }
 
     private void AddBoxSegment(
-        RCTTilePathData path, float bottom, float top, bool tall, bool topmost, PathRailingMeshGeometry geometry)
+        RctTilePathData path, float bottom, float top, bool tall, bool topmost, PathRailingMeshGeometry geometry)
     {
         var west = path.TileX * WorldUnits.TileSize + BeamHalfWidth;
         var east = (path.TileX + 1) * WorldUnits.TileSize - BeamHalfWidth;
@@ -100,7 +100,7 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
             }
         }
 
-        if (path.SupportOrientation == RCTPathSupportOrientation.NorthWestSouthEast) {
+        if (path.SupportOrientation == RctPathSupportOrientation.NorthWestSouthEast) {
             AddBracePair(corners[0], corners[3], bottom, tall, geometry);
             AddBracePair(corners[1], corners[2], bottom, tall, geometry);
         }

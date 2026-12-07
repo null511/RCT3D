@@ -10,7 +10,7 @@ internal sealed class BoatHire : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(120, 0);
 
 
-    public BoatHire() : base(RCTRideType.BoatHire)
+    public BoatHire() : base(RctRideType.BoatHire)
     {
         SmoothMovement = true;
 
@@ -19,7 +19,7 @@ internal sealed class BoatHire : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float centerY = TerrainMeshBuilder.WaterPlaneVerticalOffset;
         const float separation = 0.75f;

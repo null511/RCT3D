@@ -1,0 +1,12 @@
+{
+  "matches": [ "rct2.ride.spboat", "rct1aa.ride.splash_boats" ],
+  "cars": [
+    {
+      "size": [ 2.2, 0.25, 3.2 ],
+      "localOffset": 0.15
+    },
+    {
+      "paintStyle": 8
+    }
+  ]
+}

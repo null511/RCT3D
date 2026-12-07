@@ -7,30 +7,18 @@ using Silk.NET.Vulkan;
 
 namespace RCT3D.Render;
 
-internal sealed class MenuScreen : IViewerScreen
+internal sealed class MenuScreen(
+    ILogger<MenuScreen> logger,
+    GamePathConfiguration paths,
+    ViewerUiController ui)
+    : IViewerScreen
 {
-    private readonly ILogger logger;
-    private readonly GamePathConfiguration paths;
-    private readonly GraphicsOptionsStore graphicsOptionsStore;
-    private readonly ViewerUiController ui;
+    private readonly ILogger logger = logger;
 
-    private string rct1Path = string.Empty;
-    private string rct2Path = string.Empty;
     private string openRCT2Path = string.Empty;
     private string? configurationError;
     private bool showConfiguration;
 
-    public MenuScreen(
-        ILogger<MenuScreen> logger,
-        GamePathConfiguration paths,
-        GraphicsOptionsStore graphicsOptionsStore,
-        ViewerUiController ui)
-    {
-        this.logger = logger;
-        this.paths = paths;
-        this.graphicsOptionsStore = graphicsOptionsStore;
-        this.ui = ui;
-    }
 
     private void OpenConfiguration()
     {
@@ -38,8 +26,6 @@ internal sealed class MenuScreen : IViewerScreen
 
         var editable = paths.Saved;
 
-        rct1Path = editable.Rct1Path ?? string.Empty;
-        rct2Path = editable.Rct2Path ?? string.Empty;
         openRCT2Path = editable.OpenRCT2Path ?? string.Empty;
         configurationError = null;
         showConfiguration = true;
@@ -53,16 +39,13 @@ internal sealed class MenuScreen : IViewerScreen
 
     public void PrepareFrame(double deltaTime, double activeFrameTimeMilliseconds)
     {
-        ui.BuildMenuUi(OpenConfiguration, ApplyShadowSettings, ApplyFieldOfView, graphicsOptionsStore.Save);
+        ui.BuildMenuUi(OpenConfiguration, ApplyShadowSettings, ApplyFieldOfView);
         if (!showConfiguration) return;
 
         if (ImGui.Begin("Configuration", ref showConfiguration, ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextWrapped("Installation paths apply to the next park load. Relative paths use the application directory.");
+            ImGui.TextWrapped("The OpenRCT2 data path applies to the next park load. Set RCT1/RCT2 locations in your normal OpenRCT2 configuration; viewer-specific values are no longer used.");
             ImGui.BeginDisabled(ui.IsParkLoading);
-            var effective = paths.Effective;
-            DrawPath("RCT1_PATH", ref rct1Path, effective.Rct1Path);
-            DrawPath("RCT2_PATH", ref rct2Path, effective.Rct2Path);
-            DrawPath("OPENRCT2_DATA", ref openRCT2Path, effective.OpenRCT2Path);
+            DrawPath("OPENRCT2_DATA", ref openRCT2Path);
             if (configurationError is not null)
                 ImGui.TextWrapped(configurationError);
             ImGui.Separator();
@@ -76,7 +59,7 @@ internal sealed class MenuScreen : IViewerScreen
         ImGui.End();
     }
 
-    private void DrawPath(string key, ref string value, string? effective)
+    private void DrawPath(string key, ref string value)
     {
         ImGui.PushID(key);
         ImGui.SetNextItemWidth(500.0f);
@@ -98,18 +81,12 @@ internal sealed class MenuScreen : IViewerScreen
                 configurationError = ex.Message;
             }
         }
-        var source = paths.GetSource(key);
-        ImGui.TextWrapped($"Effective ({source}): {effective ?? "not configured"}");
-        if (source == "Environment")
-            ImGui.TextWrapped($"RCT3D_{key} overrides the saved value. Remove that environment override to use edits here.");
         ImGui.PopID();
     }
 
     private void SavePaths()
     {
         var settings = new GamePathSettings {
-            Rct1Path = rct1Path,
-            Rct2Path = rct2Path,
             OpenRCT2Path = openRCT2Path,
         };
 
@@ -119,7 +96,7 @@ internal sealed class MenuScreen : IViewerScreen
             showConfiguration = false;
         }
         catch (Exception ex) {
-            logger.LogError(ex, "Failed to apply installation paths");
+            logger.LogError(ex, "Failed to apply the OpenRCT2 data path");
             configurationError = ex.Message;
         }
     }

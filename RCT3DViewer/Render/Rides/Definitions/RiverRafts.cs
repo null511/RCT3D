@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class RiverRafts : RideDefinition
 {
-    public RiverRafts() : base(RCTRideType.RiverRafts)
+    public RiverRafts() : base(RctRideType.RiverRafts)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -17,7 +17,7 @@ internal class RiverRafts : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return LargeRiverTrack.Build(track);
     }

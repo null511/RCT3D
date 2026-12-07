@@ -1,18 +1,18 @@
-using System.Diagnostics;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
+using System.Diagnostics;
 
 namespace RCT3D.Render;
 
 internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResources resources)
 {
+    private readonly int[] timestampGenerations = new int[VulkanRenderResources.MaxFramesInFlight];
+
     private bool framebufferResized;
     private uint _currentFrame;
-    private readonly int[] timestampGenerations = new int[VulkanRenderResources.MaxFramesInFlight];
 
     public double ActiveFrameTimeMilliseconds { get; private set; }
     public FramePerformanceStatistics PerformanceStatistics { get; } = new();
-    //public uint CurrentFrame => _currentFrame;
 
 
     public void RenderFrame(
@@ -24,10 +24,12 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
         Action<CommandBuffer, uint>? drawPresentation = null)
     {
         resources.EnsureInitialized();
+
         if (window.FramebufferSize.X == 0 || window.FramebufferSize.Y == 0) {
             PerformanceStatistics.Reset();
             return;
         }
+
         if (framebufferResized && !RecreateSwapchain(swapchainRecreated)) return;
 
         var frameStart = Stopwatch.GetTimestamp();
@@ -40,6 +42,7 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
         synchronizationTicks += fenceTicks;
         var timestamps = PerformanceStatistics.Enabled ? resources.EnsureGpuTimestamps() : resources.GpuTimestamps;
         var fence = resources.InFlightFences[_currentFrame];
+
         if (timestamps is not null && PerformanceStatistics.Enabled && timestampGenerations[_currentFrame] == PerformanceStatistics.Generation) {
             var status = timestamps.ReadAfterFrameFence(_currentFrame, fence, out var gpuMilliseconds);
             PerformanceStatistics.GpuStatus = status switch {
@@ -47,6 +50,7 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
                 GpuTimestampReadStatus.Unsupported => "timestamps unsupported by graphics queue",
                 _ => "sample unavailable"
             };
+
             if (status == GpuTimestampReadStatus.Available)
                 PerformanceStatistics.Set(FramePerformanceMetric.GpuFrame, gpuMilliseconds);
             else
@@ -58,6 +62,7 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
                 PerformanceStatistics.GpuStatus = timestamps.Status == GpuTimestampReadStatus.Unsupported
                     ? "timestamps unsupported by graphics queue" : "timestamp query pool unavailable";
         }
+
         synchronizationStart = Stopwatch.GetTimestamp();
 
         var acquireResult = resources.DeviceContext!.SwapchainExtension!.AcquireNextImage(
@@ -90,16 +95,21 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
         var phaseStart = PerformanceStatistics.Enabled ? Stopwatch.GetTimestamp() : 0;
         resources.ImGuiRenderer?.BeginFrame((int)resources.SwapchainExtent.Width, (int)resources.SwapchainExtent.Height, (float)deltaTime);
         prepareFrame(ActiveFrameTimeMilliseconds);
+
         if (PerformanceStatistics.Enabled)
             PerformanceStatistics.Set(FramePerformanceMetric.UiPreparation, Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds);
+        
         phaseStart = PerformanceStatistics.Enabled ? Stopwatch.GetTimestamp() : 0;
         resources.BeginCommands(commandBuffer);
+
         if (PerformanceStatistics.Enabled)
             timestamps!.BeginFrame(commandBuffer, _currentFrame, fence);
+
         recordFrame(commandBuffer, imageIndex, _currentFrame);
         resources.EndCommands(commandBuffer, imageIndex,
             drawPresentation is null ? null : buffer => drawPresentation(buffer, _currentFrame),
             PerformanceStatistics.Enabled ? _currentFrame : null);
+
         if (PerformanceStatistics.Enabled)
             PerformanceStatistics.Set(FramePerformanceMetric.CommandRecording, Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds);
 
@@ -121,8 +131,10 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
         phaseStart = PerformanceStatistics.Enabled ? Stopwatch.GetTimestamp() : 0;
         resources.Vk.ResetFences(resources.LogicalDevice, 1, in resources.InFlightFences[_currentFrame]);
         var submitResult = resources.Vk.QueueSubmit(resources.GraphicsQueue, 1, in submitInfo, resources.InFlightFences[_currentFrame]);
+        
         if (submitResult != Result.Success)
             throw new Exception($"Failed to submit the frame to the graphics queue: {submitResult}.");
+
         if (PerformanceStatistics.Enabled)
             timestampGenerations[_currentFrame] = PerformanceStatistics.Generation;
 
@@ -145,12 +157,14 @@ internal sealed unsafe class FrameCoordinator(IWindow window, VulkanRenderResour
         var presentResult = resources.DeviceContext.SwapchainExtension.QueuePresent(resources.GraphicsQueue, in presentInfo);
         var presentTicks = Stopwatch.GetTimestamp() - synchronizationStart;
         synchronizationTicks += presentTicks;
+
         if (presentResult != Result.Success && presentResult != Result.SuboptimalKhr && presentResult != Result.ErrorOutOfDateKhr)
             throw new Exception($"Failed to present a swapchain image: {presentResult}.");
 
         ActiveFrameTimeMilliseconds = Math.Max(
             0.0,
             Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds - synchronizationTicks * 1000.0 / Stopwatch.Frequency);
+        
         if (PerformanceStatistics.Enabled) {
             PerformanceStatistics.Set(FramePerformanceMetric.CpuActive, ActiveFrameTimeMilliseconds);
             PerformanceStatistics.Set(FramePerformanceMetric.FenceWait, fenceTicks * 1000.0 / Stopwatch.Frequency);

@@ -1,0 +1,13 @@
+{
+  "matches": [ "rct2.ride.ding1", "rct1.ride.dinghies" ],
+  "cars": [
+    {
+      "model": "model.glb",
+      "localOffset": -1.1,
+      "seats": [
+        { "position": [ 0.0, 0.8,  0.0 ] },
+        { "position": [ 0.0, 0.8, -0.4 ] }
+      ]
+    }
+  ]
+}

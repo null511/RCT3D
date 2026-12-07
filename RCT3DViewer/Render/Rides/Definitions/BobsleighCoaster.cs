@@ -12,7 +12,7 @@ internal sealed class BobsleighCoaster : RideDefinition
     private static readonly TrackRailSpecularData specularMeshing = new(200, 0);
 
 
-    public BobsleighCoaster() : base(RCTRideType.BobsleighCoaster)
+    public BobsleighCoaster() : base(RctRideType.BobsleighCoaster)
     {
         //SmoothMovement = true;
         CenterlineHeightOffset = 0.65f;
@@ -23,13 +23,13 @@ internal sealed class BobsleighCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return track.HasChainLift != 0 || track.Part.IsStationPlatform()
             ? GetTrackedRailParts(track.Part) : GetBeddedRailParts();
     }
 
-    private TrackPart GetTrackedRailParts(RCTTrackElementType track)
+    private TrackPart GetTrackedRailParts(RctTrackElementType track)
     {
         var part = new TrackPart();
 

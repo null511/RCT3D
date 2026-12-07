@@ -32,7 +32,7 @@ struct VertexOutput {
 VertexOutput vertexMain(VertexInput input)
 {
 	float3 localPosition = float3(input.position.x * input.colorBody.x,
-		-0.12 + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
+		input.colorTrim.y + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
 	float4 worldPosition = localPosition.x * input.transformRow0
 		+ localPosition.y * input.transformRow1
 		+ localPosition.z * input.transformRow2

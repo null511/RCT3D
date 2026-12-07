@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class HyperTwisterRollerCoaster : RideDefinition
 {
-    public HyperTwisterRollerCoaster() : base(RCTRideType.HyperTwister)
+    public HyperTwisterRollerCoaster() : base(RctRideType.HyperTwister)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.75f;
@@ -19,7 +19,7 @@ internal sealed class HyperTwisterRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return BoxSpineTrack.Build(track);
     }

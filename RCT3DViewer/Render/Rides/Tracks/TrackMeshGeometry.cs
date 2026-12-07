@@ -56,7 +56,7 @@ internal sealed class TrackMeshGeometry
     }
 
     public void CaptureCenterline(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         ReadOnlySpan<Vector3> centerline,
         float rollBegin,
         float rollEnd,

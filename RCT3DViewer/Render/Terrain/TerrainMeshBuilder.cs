@@ -90,8 +90,8 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     private static readonly uint voidIdHash = TerrainMaterialLibrary.HashObjectId("openrct2.terrain_surface.void");
 
     public TerrainMeshBuildData Build(
-        ReadOnlySpan<RCTTileSurfaceData> surfaces, int width, int height, float skirtFloor,
-        ReadOnlySpan<RCTPaletteEntry> palette, TunnelLayout? tunnels = null)
+        ReadOnlySpan<RctTileSurfaceData> surfaces, int width, int height, float skirtFloor,
+        ReadOnlySpan<RctPaletteEntry> palette, TunnelLayout? tunnels = null)
     {
         _vertices.Clear();
         _indices.Clear();
@@ -205,17 +205,17 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
                 waterRegions.ToArray()));
     }
 
-    private uint GetSurfaceLayer(RCTTileSurfaceData surface)
+    private uint GetSurfaceLayer(RctTileSurfaceData surface)
     {
         return materials.GetSurfaceLayer(surface.TerrainSurfaceIdHash);
     }
 
-    private uint GetSidingLayer(RCTTileSurfaceData surface)
+    private uint GetSidingLayer(RctTileSurfaceData surface)
     {
         return materials.GetSidingLayer(surface.TerrainEdgeIdHash);
     }
 
-    private uint GetSurfaceTint(RCTTileSurfaceData surface, ReadOnlySpan<RCTPaletteEntry> palette, uint materialId)
+    private uint GetSurfaceTint(RctTileSurfaceData surface, ReadOnlySpan<RctPaletteEntry> palette, uint materialId)
     {
         if (materialId == materials.FallbackLayer
             || (surface.TerrainSurfaceIdHash != gridIdHash && surface.TerrainSurfaceIdHash != voidIdHash))
@@ -227,7 +227,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private void AddTerrainTile(
-        int x, int y, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        int x, int y, int width, int height, ReadOnlySpan<RctTileSurfaceData> surfaces,
         float north, float east, float south, float west, uint materialId, uint tint)
     {
         var flipDiagonal = ShouldFlipDiagonal(north, east, south, west);
@@ -676,7 +676,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
                 position.Y / WorldUnits.TileSize), materialId));
 
     private static bool CanUseSimpleQuad(
-        int x, int y, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        int x, int y, int width, int height, ReadOnlySpan<RctTileSurfaceData> surfaces,
         float north, float east, float south, float west, out Vector3 faceNormal)
     {
         faceNormal = Vector3.Zero;
@@ -711,7 +711,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private static bool AreSharedEdgeNormalsMatching(
-        int neighborX, int neighborY, int width, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        int neighborX, int neighborY, int width, ReadOnlySpan<RctTileSurfaceData> surfaces,
         Vector3 faceNormal, Vector2 endpointA, Vector2 endpointB)
     {
         GetCornerHeights(surfaces[neighborY * width + neighborX], out var north, out var east, out var south, out var west);
@@ -731,7 +731,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private static bool AreConnectedCornerNormalsMatching(
-        int x, int y, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces, Vector3 faceNormal)
+        int x, int y, int width, int height, ReadOnlySpan<RctTileSurfaceData> surfaces, Vector3 faceNormal)
     {
         Span<int> cornerXs = stackalloc int[] { x, x + 1, x, x + 1 };
         Span<int> cornerYs = stackalloc int[] { y, y, y + 1, y + 1 };
@@ -815,7 +815,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private Vector3 GetInterpolatedNormal(
-        Vector3 baseNormal, Vector3 diagonalNormal, int x, int y, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        Vector3 baseNormal, Vector3 diagonalNormal, int x, int y, int width, int height, ReadOnlySpan<RctTileSurfaceData> surfaces,
         float north, float east, float south, float west, float u, float v, bool flipDiagonal)
     {
         var boundary = NormalInterpolationBoundaryFraction;
@@ -898,7 +898,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private Vector3 GetConnectedCornerNormal(
-        int x, int y, float u, float v, int width, int height, ReadOnlySpan<RCTTileSurfaceData> surfaces)
+        int x, int y, float u, float v, int width, int height, ReadOnlySpan<RctTileSurfaceData> surfaces)
     {
         var cornerX = x + (u == 1.0f ? 1 : 0);
         var cornerY = y + (v == 1.0f ? 1 : 0);
@@ -950,7 +950,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
     }
 
     private static bool AreTilesContinuous(
-        int x, int y, int neighborX, int neighborY, int width, ReadOnlySpan<RCTTileSurfaceData> surfaces)
+        int x, int y, int neighborX, int neighborY, int width, ReadOnlySpan<RctTileSurfaceData> surfaces)
     {
         var surface = surfaces[y * width + x];
         var neighbor = surfaces[neighborY * width + neighborX];
@@ -969,7 +969,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
         return south == neighborWest && east == neighborNorth;
     }
 
-    private static void GetCornerHeights(RCTTileSurfaceData surface, out float north, out float east, out float south, out float west)
+    private static void GetCornerHeights(RctTileSurfaceData surface, out float north, out float east, out float south, out float west)
     {
         TerrainSurfaceSampler.GetCornerHeights(surface, out north, out east, out south, out west);
     }

@@ -143,7 +143,7 @@ internal sealed class VehicleRenderer
             region.Poses.Add(pose);
         }
 
-        public void BuildInstances(Dictionary<RenderRegionCoordinate, ParkRenderRegion> renderRegions, ReadOnlySpan<RCTPaletteEntry> palette)
+        public void BuildInstances(Dictionary<RenderRegionCoordinate, ParkRenderRegion> renderRegions, ReadOnlySpan<RctPaletteEntry> palette)
         {
             instanceCount = 0;
             regionBatchCount = 0;

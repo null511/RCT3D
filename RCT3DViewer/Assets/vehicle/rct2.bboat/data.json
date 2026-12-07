@@ -1,0 +1,15 @@
+{
+  "matches": [
+    "rct2.ride.bboat",
+    "rct1.ride.bumper_boats"
+  ],
+  "cars": [
+    {
+      "model": "model.glb",
+      "seats": [
+        { "position": [ -0.2, 0.6, -0.2 ] },
+        { "position": [  0.2, 0.6, -0.2 ] }
+      ]
+    }
+  ]
+}

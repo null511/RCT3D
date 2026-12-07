@@ -31,7 +31,7 @@ Audio Options in the menu or park View menu provides mute and separate vehicle-e
 - **Windows x64:** Extract `RCT3DViewer-<version>-windows-x64.zip` and run `RCT3D-Viewer.exe` from the extracted folder.
 - **Ubuntu 24.04 x64:** Extract `RCT3DViewer-<version>-linux-x64.tar.gz` with `tar -xzf`, then run `./RCT3D-Viewer` from the extracted folder. See the [native prerequisites](docs/README-integration.md) for Ubuntu packages.
 
-Install the [x64 .NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) for your operating system before launching. The SDK is not required. Keep the extracted files together: both archives include the viewer's native adapter, but not the .NET runtime, an installer, GPU drivers, or game data. Configure `OPENRCT2_DATA` to point to the data directory from a compatible full OpenRCT2 installation, and set the RCT1/RCT2 paths before loading a park. The data directory contains the `object` subdirectory; do not point at the OpenRCT2 executable or substitute its shared library.
+Install the [x64 .NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) for your operating system before launching. The SDK is not required. Keep the extracted files together: both archives include the viewer's native adapter, but not the .NET runtime, an installer, GPU drivers, or game data. Configure `OPENRCT2_DATA` to point to the data directory from a compatible full OpenRCT2 installation; configure RCT1/RCT2 locations in your normal OpenRCT2 configuration. The data directory contains the `object` subdirectory; do not point at the OpenRCT2 executable or substitute its shared library.
 
 ## Get the source
 
@@ -47,30 +47,23 @@ If the repository is already cloned, run `git submodule update --init --recursiv
 
 ## Configure data paths
 
-The application starts in **Menu**, with Load Park, Graphics Options, Configuration, and Exit. Configuration has editable `RCT1_PATH`, `RCT2_PATH`, and `OPENRCT2_DATA` fields, each with a folder picker. Apply saves the paths for the next park load; Cancel or closing the window discards edits. Empty fields can be saved, but loading requires all three directories. Errors are displayed without closing Menu.
+The application starts in **Menu**, with Load Park, Graphics Options, Configuration, and Exit. Configuration has an editable `OPENRCT2_DATA` field with a folder picker. Apply saves this path for the next park load; Cancel or closing the window discards edits. RCT1/RCT2 paths are read from the user's normal OpenRCT2 configuration; previously saved viewer-specific RCT1/RCT2 values are no longer used. Errors are displayed without closing Menu.
 
-Paths are saved per user in `%LOCALAPPDATA%\RCT3DViewer\game-paths.json` (the platform's local application data directory). Each path resolves independently in this order: **environment override > saved settings**. Configuration shows the effective source and warns when an environment override supersedes an edited saved value. Empty environment overrides remain invalid rather than falling back to saved paths. Relative data paths resolve from the application output directory. Paths are explicit settings of the embedded viewer instance, not inherited from the main game's OpenRCT2 configuration.
+The OpenRCT2 data path is saved per user in `%LOCALAPPDATA%\RCT3DViewer\game-paths.json` (the platform's local application data directory). Relative data paths resolve from the application output directory. The adapter uses the user's normal OpenRCT2 configuration and does not create an isolated viewer config.
 
 The entry point accepts these environment variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `RCT3D_OPENRCT2_DLL` | Full path to the viewer-compatible OpenRCT2 adapter. Defaults to `libopenrct2.dll` on Windows or `libopenrct2.so` on Linux beside the viewer. |
-| `RCT3D_OPENRCT2_DATA` | OpenRCT2 data directory, including its `object` subdirectory. |
-| `RCT3D_RCT1_PATH` | RollerCoaster Tycoon 1 installation directory. |
-| `RCT3D_RCT2_PATH` | RollerCoaster Tycoon 2 installation directory. |
 | `RCT3D_PARK` | Park/save file to load automatically after the initial Menu frame. |
 
-For example, set paths in PowerShell before launching:
+For example, set a startup park in PowerShell before launching:
 
 ```powershell
-$env:RCT3D_OPENRCT2_DATA = 'D:\Games\OpenRCT2\data'
-$env:RCT3D_RCT1_PATH = 'D:\Games\RollerCoaster Tycoon Deluxe'
-$env:RCT3D_RCT2_PATH = 'D:\Games\RollerCoaster Tycoon 2'
 $env:RCT3D_PARK = 'D:\Parks\MyPark.park'
 ```
 
-Startup reads `RCT3D_` environment variables; `config.ini` is no longer loaded. Graphics Options are shared between Menu and Park and remain persisted separately in `graphics-options.json`.
+Startup reads `RCT3D_` environment variables for viewer settings. The adapter reads RCT1/RCT2 paths from the user's normal OpenRCT2 `config.ini`; those settings are not duplicated by the viewer. Graphics Options are shared between Menu and Park and remain persisted separately in `graphics-options.json`.
 
 Park loading displays progress in Menu and switches to **Park** only after successful scene upload. The Park toolbar's **File > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
 
@@ -139,24 +132,29 @@ Before publishing the draft, verify the checksums, launch and load a park from b
 
 ## Ride vehicle models
 
-Each car in `RCT3DViewer\Rides\Vehicles\*.json` can optionally specify a static glTF/GLB model:
+Place each vehicle definition in a folder under `RCT3DViewer\Assets\vehicle`. A `data.json` can list the modern ride object IDs it matches. For example:
 
 ```json
 {
+  "matches": ["rct1.ride.wooden_rc_trains", "rct2.ride.ptct1"],
   "cars": [
 	{
-	  "model": "canoe.glb",
-	  "modelScale": 1.0,
-	  "size": [0.4, 0.24, 2.0],
-	  "localOffset": -0.02
+	  "model": "car.glb",
+	  "seats": [
+		{ "position": [-0.38, 1.1, 0.2], "rotation": [0, 0, 0] }
+	  ]
 	}
   ]
 }
 ```
 
-Model paths resolve relative to the application's `Assets\Models\Vehicle` directory, not the current working directory or the user's home. Subdirectories are allowed; absolute paths and paths outside that directory are rejected. Only vehicle types needed by the current park load models, with one shared model reference per type; there is no startup preloading or separate asset cache. Newly appearing vehicle types load on demand.
+If `matches` is omitted, the folder must use the shorthand `<edition>.<object-name>`: for example, `rct1.wooden_rc_trains` maps to `rct1.ride.wooden_rc_trains`. Full object IDs are not valid folder names for this fallback. When `matches` is present, only its listed IDs are used; an empty or malformed array is an error.
 
-`modelScale` defaults to `1.0`, must be finite and positive, and is baked into mesh vertices and bounds once at load time. Models retain their authored origin and axes (Y up, X width, Z length), without automatic centering or height fitting. Existing `localOffset`, `worldOffset`, and `cameraOffset` retain their meanings. Cars marked reversed by OpenRCT2 are rotated 180 degrees around their local Y axis before their movement and body rotations; their track movement is unchanged.
+Vehicle definitions are indexed at application startup. If IDs are duplicated or their 32-bit hashes collide, a warning names both assets and the first folder in ordinal path order wins. Legacy-only object descriptors use the default cube. Model paths resolve relative to the vehicle's own asset folder; absolute paths and paths outside that folder are rejected. Models load on demand for the current park.
+
+`modelScale` defaults to `1.0`, must be finite and positive, and is baked into mesh vertices and bounds once at load time. Models retain their authored origin and axes (Y up, X width, Z length), without automatic centering or height fitting. `localOffset` and `worldOffset` position the whole car. An omitted `localOffset` defaults to zero for a defined car; an unmatched object ID or car type uses the fallback offset of 0.37.
+
+Each seat's `position` is vehicle-local XYZ, and `rotation` is vehicle-local yaw, pitch and roll in degrees, composed using `CreateFromYawPitchRoll` before the vehicle rotation. Both default to zero. A missing `seats` property provides one default seat; an empty array provides none. Former scalar `cameraOffset` values were converted to seat Y positions and now affect the camera. Cars marked reversed by OpenRCT2 are rotated 180 degrees around their local Y axis before their movement and body rotations; their track movement is unchanged.
 
 Missing or null `model` uses the existing cube. A configured model that cannot load logs an error once per type per park and also uses the cube. `size` controls only that cube and is baked into its shared geometry; it does not resize imported models. Both model and cube instances carry only pose and dynamic primary vehicle color. The shader multiplies authored base-color RGB by the linearized per-instance color, preserving textures and opacity. Geometry/materials are shared by differently colored vehicles of the same type, and park-specific resources are released on unload/replacement.
 
@@ -192,7 +190,7 @@ The optional `footpath_railings\config.json` maps `<edition>.<name>` railing IDs
 
 ## Vegetation textures
 
-Vegetation atlases are discovered in `RCT3DViewer\Assets\scenery_small` and `RCT3DViewer\Assets\scenery_large`, named `<edition>.<name>.png`. For example, `scenery_small\rct2.tac.png` corresponds to `rct2.scenery_small.tac`. Each atlas contains north and west faces used together for the vegetation model; optional `_n` and `_s` companion maps follow the same naming convention.
+Vegetation atlases are discovered in `RCT3DViewer\Assets\scenery_small` and `RCT3DViewer\Assets\scenery_large`, named `<edition>.<name>.png`. For example, `scenery_small\rct2.tac.png` corresponds to `rct2.scenery_small.tac`. Each atlas contains north and west faces used together for the vegetation model; optional `_n` and `_s` companion maps follow the same naming convention. The matching `<edition>.<name>.json` contains `panelWidth`, `panelHeight`, and `groundAnchorY` in pixels, with the ground anchor measured from the top of each panel. Re-export existing vegetation atlases with AssetExtractor and deploy their JSON sidecars alongside the images.
 
 ## Terrain surface rendering
 

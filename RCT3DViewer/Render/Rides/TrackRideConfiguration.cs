@@ -8,22 +8,22 @@ using System.Reflection;
 namespace RCT3D.Render.Rides;
 
 internal class TrackRideConfiguration(
-    RCTRideType rideType,
+    RctRideType rideType,
     IReadOnlyList<ITrackPartGenerator> partGenerators,
     RideSupportStyle supportStyle,
     float centerlineHeightOffset,
     float centerlineVerticalOffset,
     float supportTrackOffset,
-    Action<RCTTrackElementData, List<TrackSupportPlacement>>? getSupportPlacements,
+    Action<RctTrackElementData, List<TrackSupportPlacement>>? getSupportPlacements,
     bool smoothMovement,
     ITrackStationBuilder? stationBuilder,
     float trackBankAngleDegrees,
     RidePlatformSurfaceType platformSurface = RidePlatformSurfaceType.Wood,
     RidePlatformRailingType platformRailing = RidePlatformRailingType.Chained,
-    Func<RCTTrackElementData, Vector2[]?>? getWaterPlane = null,
+    Func<RctTrackElementData, Vector2[]?>? getWaterPlane = null,
     IDirectTrackMeshBuilder? directMeshBuilder = null)
 {
-    public RCTRideType RideType { get; } = rideType;
+    public RctRideType RideType { get; } = rideType;
     public IDirectTrackMeshBuilder? DirectMeshBuilder { get; } = directMeshBuilder;
     public IReadOnlyList<ITrackPartGenerator> PartGenerators { get; } = partGenerators;
     public RideSupportStyle SupportStyle { get; } = supportStyle;
@@ -35,16 +35,16 @@ internal class TrackRideConfiguration(
     public ITrackStationBuilder? StationBuilder { get; } = stationBuilder;
     public RidePlatformSurfaceType PlatformSurface { get; } = platformSurface;
     public RidePlatformRailingType PlatformRailing { get; } = platformRailing;
-    public Func<RCTTrackElementData, Vector2[]?>? GetWaterPlane { get; } = getWaterPlane;
+    public Func<RctTrackElementData, Vector2[]?>? GetWaterPlane { get; } = getWaterPlane;
     public IRideSupportMeshBuilder? SupportMeshBuilder { get; } = RideSupportMeshBuilders.Resolve(supportStyle);
-    public Action<RCTTrackElementData, List<TrackSupportPlacement>>? GetSupportPlacements { get; } = getSupportPlacements;
+    public Action<RctTrackElementData, List<TrackSupportPlacement>>? GetSupportPlacements { get; } = getSupportPlacements;
 
     public bool HasSupportPlacements => SupportMeshBuilder is { } builder
         && (builder.PlacementMode == TrackSupportPlacementMode.TrackBased
             || builder.HasDefaultSupportPlacements
             || GetSupportPlacements is not null);
 
-    public void PopulateSupportPlacements(RCTTrackElementData track, List<TrackSupportPlacement> placements)
+    public void PopulateSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements)
     {
         if (SupportMeshBuilder is { HasDefaultSupportPlacements: true } builder) {
             builder.GetDefaultSupportPlacements(track, placements);

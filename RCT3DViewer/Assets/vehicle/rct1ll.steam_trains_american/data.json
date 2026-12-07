@@ -1,0 +1,18 @@
+{
+  "matches": [ "rct1ll.ride.steam_trains_american", "rct2.ride.aml1" ],
+  "cars": [
+    {
+      "size": [ 1.2, 1.2, 2.8 ],
+      "localOffset": 0.65
+    },
+    {
+      "size": [ 1.1, 0.8, 1.5 ],
+      "localOffset": 0.45
+    },
+    {
+      "size": [ 1.2, 1.2, 2.6 ],
+      "localOffset": 0.65,
+      "seats": [ { "position": [ 0, 0.95, 0 ] } ]
+    }
+  ]
+}

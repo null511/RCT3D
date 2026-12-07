@@ -8,7 +8,7 @@ namespace RCT3D.Render.Rides.Entrances;
 
 internal sealed class RideEntranceModelBuilder
 {
-    private static readonly Dictionary<(uint StationId, RCTRideEntranceType Type), string> modelPaths = new();
+    private static readonly Dictionary<(uint StationId, RctRideEntranceType Type), string> modelPaths = new();
     private static readonly uint plainStationId = TerrainMaterialLibrary.HashObjectId("rct2.station.plain");
     private static readonly uint noEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noentrance");
     private static readonly uint noPlatformNoEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noplatformnoentrance");
@@ -16,23 +16,23 @@ internal sealed class RideEntranceModelBuilder
 
     static RideEntranceModelBuilder()
     {
-        Map("rct2.station.plain", Path.Combine("Plain", "entrance.glb"), RCTRideEntranceType.Entrance);
-        Map("rct2.station.plain", Path.Combine("Plain", "exit.glb"), RCTRideEntranceType.Exit);
+        Map("rct2.station.plain", Path.Combine("Plain", "entrance.glb"), RctRideEntranceType.Entrance);
+        Map("rct2.station.plain", Path.Combine("Plain", "exit.glb"), RctRideEntranceType.Exit);
     }
 
-    private static void Map(string objectId, string stationFile, RCTRideEntranceType type)
+    private static void Map(string objectId, string stationFile, RctRideEntranceType type)
     {
         var key = (TerrainMaterialLibrary.HashObjectId(objectId), type);
         modelPaths[key] = Path.Combine("Station", stationFile);
     }
 
-    public RideEntranceModelBatch[] Build(ReadOnlySpan<RCTRideEntranceData> entrances, int mapWidth, int mapHeight)
+    public RideEntranceModelBatch[] Build(ReadOnlySpan<RctRideEntranceData> entrances, int mapWidth, int mapHeight)
     {
         var models = new Dictionary<string, PathAccessoryMeshBuilder.BatchBuilder[]>();
         var missingStyles = 0;
 
         foreach (ref readonly var entrance in entrances) {
-            if (entrance.EntranceType is not (RCTRideEntranceType.Entrance or RCTRideEntranceType.Exit))
+            if (entrance.EntranceType is not (RctRideEntranceType.Entrance or RctRideEntranceType.Exit))
                 throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance type {(byte)entrance.EntranceType}.");
 
             if (entrance.StationObjectIdHash == noEntranceStationId || entrance.StationObjectIdHash == noPlatformNoEntranceStationId)
@@ -49,7 +49,7 @@ internal sealed class RideEntranceModelBuilder
                 throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance or exit direction {entrance.Direction}.");
 
             if (!models.TryGetValue(relativePath, out var batches)) {
-                var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Models", relativePath);
+                var path = Path.Combine(AppContext.BaseDirectory, "Assets", relativePath);
                 var model = new SharpGltfModelLoader().Load(path);
                 batches = model.Meshes.Select(mesh => new PathAccessoryMeshBuilder.BatchBuilder(mesh)).ToArray();
                 models.Add(relativePath, batches);

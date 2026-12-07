@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace RCT3D.Interop.Models;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTVehicleAudio
+public struct RctVehicleAudio
 {
     public ushort EntityId, RideId;
     public int X, Y, Z, Velocity;
@@ -15,7 +15,7 @@ public struct RCTVehicleAudio
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTRideAudio
+public struct RctRideAudio
 {
     public ushort RideId, MusicObjectIndex;
     public uint MusicObjectIdHash, MusicPosition;

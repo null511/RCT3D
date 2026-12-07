@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace RCT3D.Interop.Models;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTPeepData
+public struct RctPeepData
 {
     public ushort EntityId;
     public int X;

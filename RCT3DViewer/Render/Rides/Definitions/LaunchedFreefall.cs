@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class LaunchedFreefall : RideDefinition
 {
-    public LaunchedFreefall() : base(RCTRideType.LaunchedFreefall)
+    public LaunchedFreefall() : base(RctRideType.LaunchedFreefall)
     {
         DirectMeshBuilder = new LaunchedFreefallTowerMeshBuilder();
     }
@@ -28,14 +28,14 @@ internal sealed class LaunchedFreefallTowerMeshBuilder : IDirectTrackMeshBuilder
 
     private static readonly TrackRailSpecularData SteelSpecular = new(115, 150);
 
-    public bool Supports(RCTTrackElementType part) =>
-        part is RCTTrackElementType.TowerBase or RCTTrackElementType.TowerSection;
+    public bool Supports(RctTrackElementType part) =>
+        part is RctTrackElementType.TowerBase or RctTrackElementType.TowerSection;
 
     public void AddPiece(
-        ReadOnlySpan<RCTTrackElementData> tracks,
+        ReadOnlySpan<RctTrackElementData> tracks,
         IReadOnlySet<TrackPieceLocation> pieceLocations,
         TrackMeshGeometry geometry,
-        ReadOnlySpan<RCTPaletteEntry> palette)
+        ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty) return;
 
@@ -50,9 +50,9 @@ internal sealed class LaunchedFreefallTowerMeshBuilder : IDirectTrackMeshBuilder
 
         if (!hasOrigin || !Supports(track.Part)) return;
 
-        var sectionCount = track.Part == RCTTrackElementType.TowerBase ? BaseSectionCount : 1;
+        var sectionCount = track.Part == RctTrackElementType.TowerBase ? BaseSectionCount : 1;
         var nextLocation = new TrackPieceLocation(
-            track.RideId, track.RideType, RCTTrackElementType.TowerSection,
+            track.RideId, track.RideType, RctTrackElementType.TowerSection,
             track.TileX, track.TileY, track.BaseHeight + sectionCount * SectionBaseHeight);
         var terminal = !pieceLocations.Contains(nextLocation);
         var origin = TrackCenterlineGeometry.GetTileCenter(track);
@@ -72,7 +72,7 @@ internal sealed class LaunchedFreefallTowerMeshBuilder : IDirectTrackMeshBuilder
             var top = bottom + SectionHeight;
             var capped = terminal && section == sectionCount - 1;
             var frameTop = capped ? top - CapHeight : top;
-            var collarBottom = track.Part == RCTTrackElementType.TowerBase && section == 0
+            var collarBottom = track.Part == RctTrackElementType.TowerBase && section == 0
                 ? bottom + 3f * WorldUnits.NativeUnit
                 : bottom;
 

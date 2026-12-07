@@ -12,6 +12,7 @@ internal sealed class ParkAudioController : IDisposable
 {
     private const float MaximumDistance = 150.0f;
     private const int MaximumSources = 32;
+
     private readonly SimulationBridge simulation;
     private readonly ViewerUiController ui;
     private readonly Dictionary<byte, Task<AudioAsset>> sounds = new();
@@ -19,6 +20,7 @@ internal sealed class ParkAudioController : IDisposable
     private readonly Dictionary<ushort, MusicState> musicStates = new();
     private readonly HashSet<string> activeSources = new();
     private readonly HashSet<string> reportedFailures = new();
+
     private AudioEngine? engine;
     private long generation = -1;
     private bool disabled;
@@ -27,6 +29,7 @@ internal sealed class ParkAudioController : IDisposable
     {
         this.simulation = simulation;
         this.ui = ui;
+
         try {
             engine = AudioEngine.Create(MaximumSources);
         }
@@ -39,6 +42,7 @@ internal sealed class ParkAudioController : IDisposable
     public void Update(CameraManager camera, ParkSceneController scene)
     {
         if (disabled || engine is null) return;
+
         try {
             UpdateCore(camera, scene);
         }
@@ -53,10 +57,12 @@ internal sealed class ParkAudioController : IDisposable
     private void UpdateCore(CameraManager camera, ParkSceneController scene)
     {
         var audio = scene.IsReady ? simulation.Audio : null;
+
         if (audio is null) {
             Reset();
             return;
         }
+
         if (audio.ParkGeneration != generation) {
             Reset();
             generation = audio.ParkGeneration;
@@ -64,6 +70,7 @@ internal sealed class ParkAudioController : IDisposable
 
         engine!.SetListener(Mirror(camera.Position), Mirror(camera.Front), Mirror(camera.Up), ui.AudioMuted ? 0.0f : 1.0f);
         engine.SetPaused(scene.IsPaused == true);
+
         while (engine.TryDequeueError(out var error))
             ReportOnce($"playback:{error.Key}", $"Audio source {error.Key} failed: {error.Exception.Message}");
 
@@ -81,24 +88,30 @@ internal sealed class ParkAudioController : IDisposable
             AddVehicleCandidate(candidates, camera.Position, vehicle, position, false);
             AddVehicleCandidate(candidates, camera.Position, vehicle, position, true);
         }
+
         foreach (var ride in audio.Rides) {
             if (ride.Status != 1 || ride.MusicEnabled == 0 || ride.StationValid == 0 || ride.TrackCount == 0 || ride.SampleRate <= 0)
                 continue;
+
             if (ride.MusicStoppedByBreakdown != 0)
                 continue;
+
             var position = NativePosition(ride.StationX, ride.StationY, ride.StationZ);
             var distance = Vector3.DistanceSquared(camera.Position, position);
             if (distance > MaximumDistance * MaximumDistance) continue;
+
             if (!musicStates.TryGetValue(ride.RideId, out var state)
                 || state.ObjectIndex != ride.MusicObjectIndex || state.TrackCount != ride.TrackCount) {
                 state = new MusicState(ride.MusicObjectIndex, ride.TrackCount, ride.TuneId < ride.TrackCount ? ride.TuneId : 0u);
                 musicStates[ride.RideId] = state;
             }
+
             var sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
             if (activeSources.Contains(sourceKey) && engine.TryTakeFinishedSource(sourceKey)) {
                 state.Track = (state.Track + 1) % state.TrackCount;
                 sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
             }
+
             var assetKey = (ride.RideId, ride.MusicObjectIndex, state.Track);
             candidates.Add(new Candidate(sourceKey, () => GetMusic(assetKey), position, ui.MusicVolume,
                 Math.Clamp(ride.SampleRate / 22050.0f, 0.125f, 4.0f), distance, assetKey, ride.TrackCount == 1));
@@ -107,21 +120,28 @@ internal sealed class ParkAudioController : IDisposable
         var desired = new HashSet<string>();
         var ready = new List<(Candidate Candidate, AudioAsset Asset)>();
         var neededMusic = new HashSet<(ushort RideId, ushort ObjectIndex, uint Track)>();
+
         foreach (var candidate in candidates.OrderBy(c => c.Distance).Take(MaximumSources)) {
             if (candidate.MusicKey is { } musicKey) neededMusic.Add(musicKey);
             if (reportedFailures.Contains($"playback:{candidate.Key}")) continue;
+
             var task = candidate.Load();
             if (!task.IsCompleted) continue;
+
             if (task.IsFaulted) {
                 ReportOnce(candidate.Key, $"Could not load {candidate.Key}: {task.Exception!.GetBaseException().Message}");
                 continue;
             }
+
             if (task.IsCanceled) continue;
+
             desired.Add(candidate.Key);
             ready.Add((candidate, task.Result));
         }
+
         foreach (var key in activeSources)
             if (!desired.Contains(key)) engine.StopSource(key);
+
         foreach (var (candidate, asset) in ready) {
             try {
                 engine.SetSource(candidate.Key, asset,
@@ -132,8 +152,10 @@ internal sealed class ParkAudioController : IDisposable
                 ReportOnce($"playback:{candidate.Key}", $"Audio source {candidate.Key} failed: {ex.Message}");
             }
         }
+
         activeSources.Clear();
         activeSources.UnionWith(desired);
+
         foreach (var key in music.Keys.ToArray())
             if (!neededMusic.Contains(key) && music[key].IsCompleted) {
                 if (music[key].IsFaulted)
@@ -142,14 +164,16 @@ internal sealed class ParkAudioController : IDisposable
             }
     }
 
-    private void AddVehicleCandidate(List<Candidate> candidates, Vector3 listener, RCTVehicleAudio vehicle, Vector3 position, bool secondary)
+    private void AddVehicleCandidate(List<Candidate> candidates, Vector3 listener, RctVehicleAudio vehicle, Vector3 position, bool secondary)
     {
         var kind = secondary ? vehicle.Sound2Class : vehicle.Sound1Class;
         if (kind is not (1 or 2)) return;
+
         var id = secondary ? vehicle.Sound2Id : vehicle.Sound1Id;
         var volume = secondary ? vehicle.Sound2Volume : vehicle.Sound1Volume;
         var distance = Vector3.DistanceSquared(listener, position);
         if (distance > MaximumDistance * MaximumDistance) return;
+
         var velocity = Math.Abs((long)vehicle.Velocity);
         if (vehicle.FrequencyDoubled != 0) velocity *= 2;
         var frequency = ((velocity >> 5) * 5512 >> 14) + 11025;
@@ -166,6 +190,7 @@ internal sealed class ParkAudioController : IDisposable
             task = LoadSoundAsync(generation, id);
             sounds.Add(id, task);
         }
+
         return task;
     }
 
@@ -175,12 +200,14 @@ internal sealed class ParkAudioController : IDisposable
             task = LoadMusicAsync(generation, key.RideId, key.Track);
             music.Add(key, task);
         }
+
         return task;
     }
 
     private async Task<AudioAsset> LoadSoundAsync(long park, byte id)
     {
         var source = await simulation.ReadSoundAssetAsync(park, id).ConfigureAwait(false);
+
         return await Task.Run(() => source.Kind switch {
             1 => CssSampleReader.Read(source.Data, source.SampleIndex),
             2 => AudioAsset.FromBytes(source.Data),
@@ -202,6 +229,7 @@ internal sealed class ParkAudioController : IDisposable
     private void Reset()
     {
         if (generation == -1) return;
+
         engine!.StopAll();
         activeSources.Clear();
         sounds.Clear();
@@ -213,11 +241,13 @@ internal sealed class ParkAudioController : IDisposable
 
     private static Vector3 NativePosition(int x, int y, int z) =>
         new(x * WorldUnits.NativeUnit, z * WorldUnits.NativeUnit, y * WorldUnits.NativeUnit);
+
     private static Vector3 Mirror(Vector3 value) => new(-value.X, value.Y, value.Z);
 
     public void Dispose()
     {
         engine?.Dispose();
+
         engine = null;
         disabled = true;
     }

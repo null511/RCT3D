@@ -1,0 +1,13 @@
+{
+  "matches": [ "rct2.ride.wmouse", "rct1.ride.mouse_cars" ],
+  "cars": [
+    {
+      "size": [ 1.0, 0.8, 1.4 ],
+      "localOffset": 0.42,
+      "seats": [ { "position": [ 0, 0.85, 0 ] } ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

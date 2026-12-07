@@ -1,13 +1,11 @@
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace RCT3D.Configuration;
 
 internal sealed class GamePathSettingsStore
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         WriteIndented = true,
     };
 
@@ -28,6 +26,7 @@ internal sealed class GamePathSettingsStore
     public GamePathSettings Load(out string? error)
     {
         error = null;
+
         try {
             EnsureStorageAvailable();
             using var stream = new FileStream(_settingsPath!, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -102,8 +101,6 @@ internal sealed class GamePathSettingsStore
         ArgumentNullException.ThrowIfNull(settings);
 
         var errors = new List<string>();
-        ValidateDirectory("RCT1_PATH", settings.Rct1Path);
-        ValidateDirectory("RCT2_PATH", settings.Rct2Path);
         ValidateDirectory("OPENRCT2_DATA", settings.OpenRCT2Path);
         return errors.Count == 0 ? null : string.Join(Environment.NewLine, errors);
 

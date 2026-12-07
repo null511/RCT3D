@@ -14,7 +14,13 @@ using System.Numerics;
 
 namespace RCT3D.Render;
 
-internal sealed unsafe class FrameRenderer(ParkRenderResources resources, ViewerUiController ui, CameraManager camera)
+internal sealed unsafe class FrameRenderer(
+    VulkanRenderResources shared,
+    ParkRenderTargetResources resources,
+    ParkGeometryResources geometry,
+    ParkModelResources models,
+    ViewerUiController ui,
+    CameraManager camera)
 {
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
@@ -43,7 +49,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private Matrix4x4 viewProjectionCurrent = Matrix4x4.Identity;
     private ParkRenderRegion[]? cachedParkRegions;
 
-    private Vk Vk => resources.Vk!;
+    private Vk Vk => shared.Vk!;
     /// <summary>
     /// Record starts a pending sample; DrawPresentation adds its draw; FrameSubmitted publishes it.
     /// Read the cached summaries or Completed on the rendering thread. Call Profile.Reset for skipped frames that
@@ -71,7 +77,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         if (!ReferenceEquals(cachedParkRegions, parkRegions))
             Profile.Reset();
         Profile.BeginFrame(ui.PerformanceStatistics?.Enabled == true, ui.ShadowMappingEnabled);
-        Profile.SetScenerySubmissionMode(resources.SceneryIndirectBuffer is not null);
+        Profile.SetScenerySubmissionMode(geometry.SceneryIndirectBuffer is not null);
         var recordingStart = Profile.Timestamp();
         SectionMetrics = (0, 0);
         recordedTaaHistoryWriteIndex = null;
@@ -263,7 +269,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         };
 
         Vk.CmdBeginRenderPass(commandBuffer, in renderPassInfo, SubpassContents.Inline);
-        var terrainResources = resources.TerrainGraphicsResources!;
+        var terrainResources = geometry.TerrainGraphicsResources!;
         var terrainPipeline = ui.WireframeEnabled ? terrainResources.WireframePipeline : terrainResources.Pipeline;
         Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, terrainPipeline);
 
@@ -284,19 +290,19 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         Vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-        var terrainDescriptorSet = resources.TerrainDescriptorSet;
+        var terrainDescriptorSet = geometry.TerrainDescriptorSet;
         var terrainDescriptorSets = stackalloc DescriptorSet[2];
         terrainDescriptorSets[0] = uniformDescriptorSet;
         terrainDescriptorSets[1] = terrainDescriptorSet;
-        Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, resources.PipelineLayout, 0, 2, terrainDescriptorSets, 0, null);
+        Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, geometry.PipelineLayout, 0, 2, terrainDescriptorSets, 0, null);
 
         ulong offset = 0;
-        if (terrainMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.VertexBuffer.Handle != 0 && resources.IndexBuffer.Handle != 0) {
-            var vertexBuffer = resources.VertexBuffer;
+        if (terrainMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.VertexBuffer.Handle != 0 && geometry.IndexBuffer.Handle != 0) {
+            var vertexBuffer = geometry.VertexBuffer;
             Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertexBuffer, in offset);
-            Vk.CmdBindIndexBuffer(commandBuffer, resources.IndexBuffer, 0, IndexType.Uint32);
+            Vk.CmdBindIndexBuffer(commandBuffer, geometry.IndexBuffer, 0, IndexType.Uint32);
             var visibleSections = 0;
-            var indirect = resources.TerrainIndirectBuffer;
+            var indirect = geometry.TerrainIndirectBuffer;
             foreach (var region in parkRegions) {
                 if (region.Terrain is { } range && region.CameraVisible) {
                     visibleSections++;
@@ -312,7 +318,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
 
         if (rideSupportMesh is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.RideSupportGraphicsResources is { IndexCount: > 0 } supportResources) {
+            && geometry.RideSupportGraphicsResources is { IndexCount: > 0 } supportResources) {
             var supportPipeline = ui.WireframeEnabled ? supportResources.WireframePipeline : supportResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, supportPipeline);
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, supportResources.PipelineLayout,
@@ -331,7 +337,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
 
         if (trackMesh is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.TrackGraphicsResources is { IndexCount: > 0 } trackResources) {
+            && geometry.TrackGraphicsResources is { IndexCount: > 0 } trackResources) {
             var trackPipeline = ui.WireframeEnabled ? trackResources.WireframePipeline : trackResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, trackPipeline);
 
@@ -360,7 +366,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
 
         if (rideEntranceExitMesh is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.RideEntranceGraphicsResources is { IndexCount: > 0 } rideEntranceResources) {
+            && geometry.RideEntranceGraphicsResources is { IndexCount: > 0 } rideEntranceResources) {
             var entrancePipeline = ui.WireframeEnabled ? rideEntranceResources.WireframePipeline : rideEntranceResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, entrancePipeline);
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, rideEntranceResources.PipelineLayout,
@@ -395,7 +401,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             }
         }
 
-        if (pathMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.PathGraphicsResources is { IndexCount: > 0 } pathResources) {
+        if (pathMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.PathGraphicsResources is { IndexCount: > 0 } pathResources) {
             var pathPipeline = ui.WireframeEnabled ? pathResources.WireframePipeline : pathResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pathPipeline);
             
@@ -420,7 +426,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         if (pathMesh is { } pathsWithSurfaces
             && pathsWithSurfaces.Surfaces is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathSurfaceGraphicsResources is { IndexCount: > 0 } surfaceResources) {
+            && geometry.PathSurfaceGraphicsResources is { IndexCount: > 0 } surfaceResources) {
             surfaceResources.BindVisible(commandBuffer, uniformDescriptorSet, ui.WireframeEnabled);
             modelDescriptorsBound = false;
             foreach (var region in parkRegions) {
@@ -434,10 +440,10 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         if (pathMesh is { } pathsWithSupports
             && pathsWithSupports.Supports is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources) {
+            && geometry.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources) {
             var supportPipeline = ui.WireframeEnabled ? pathSupportResources.WireframePipeline : pathSupportResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, supportPipeline);
-            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, resources.PathGraphicsResources!.DescriptorSet };
+            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, geometry.PathGraphicsResources!.DescriptorSet };
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pathSupportResources.PipelineLayout,
                 0, 2, structureSets, 0, null);
             modelDescriptorsBound = false;
@@ -456,10 +462,10 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         if (pathMesh is { } pathsWithRailings
             && pathsWithRailings.Railings is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources) {
+            && geometry.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources) {
             var railingPipeline = ui.WireframeEnabled ? railingResources.WireframePipeline : railingResources.Pipeline;
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, railingPipeline);
-            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, resources.PathGraphicsResources!.DescriptorSet };
+            var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, geometry.PathGraphicsResources!.DescriptorSet };
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, railingResources.PipelineLayout,
                 0, 2, structureSets, 0, null);
             modelDescriptorsBound = false;
@@ -477,19 +483,24 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
 
         var sceneryStart = Profile.Timestamp();
-        var sceneryIndirect = resources.SceneryIndirectBuffer;
+        var sceneryIndirect = geometry.SceneryIndirectBuffer;
+
         if (sceneryIndirect is not null) {
             PrepareSceneryIndirect(sceneryIndirect, currentFrame);
             var typeStart = Profile.BeginSceneryType(SceneryProfileType.Accessories);
-            foreach (var (_, model) in resources.PathAccessoryGraphicsResources)
+            
+            foreach (var (_, model) in models.PathAccessoryGraphicsResources)
                 DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, model, sceneryIndirect, ref modelDescriptorsBound);
+            
             Profile.EndSceneryType(typeStart);
         }
+
         foreach (var region in parkRegions) {
             if (!region.CameraVisible || !region.SceneryInRange) continue;
 
             if (sceneryIndirect is null && region.PathAccessories.Count > 0) {
                 var typeStart = Profile.BeginSceneryType(SceneryProfileType.Accessories);
+
                 foreach (var batch in region.PathAccessories) {
                     batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound);
                     if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
@@ -498,11 +509,13 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
                         Profile.CountSceneryApiCommands(1);
                     }
                 }
+
                 Profile.EndSceneryType(typeStart);
             }
 
             if (region.Trees.Count > 0) {
                 var typeStart = Profile.BeginSceneryType(SceneryProfileType.Vegetation);
+
                 foreach (var batch in region.Trees) {
                     batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
                     if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
@@ -510,29 +523,37 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
                         Profile.CountSceneryBindings(batch.Resources);
                     }
                 }
+
                 Profile.EndSceneryType(typeStart);
             }
 
             if (sceneryIndirect is null && region.BoundaryFences.Count > 0) {
                 var typeStart = Profile.BeginSceneryType(SceneryProfileType.BoundaryFences);
+
                 foreach (var batch in region.BoundaryFences) {
                     batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
+                    
                     if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
                         Profile.CountDraw(RendererWorkCategory.Scenery, batch.Resources.IndexCount, batch.Batch.InstanceCount);
                         Profile.CountSceneryBindings(batch.Resources);
                         Profile.CountSceneryApiCommands(1);
                     }
                 }
+
                 Profile.EndSceneryType(typeStart);
             }
         }
+
         if (sceneryIndirect is not null) {
             var typeStart = Profile.BeginSceneryType(SceneryProfileType.BoundaryFences);
-            foreach (var model in resources.BoundaryFenceGraphicsResources)
+            
+            foreach (var model in models.BoundaryFenceGraphicsResources)
                 DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, model, sceneryIndirect, ref modelDescriptorsBound, wireframe: ui.WireframeEnabled);
+            
             Profile.EndSceneryType(typeStart);
         }
-        if (resources.VegetationGraphicsResources is { } vegetation) {
+
+        if (models.VegetationGraphicsResources is { } vegetation) {
             var typeStart = Profile.BeginSceneryType(SceneryProfileType.Vegetation);
             var apiCommands = vegetation.Draw(commandBuffer, currentFrame, parkRegions, Profile, uniformDescriptorSet, wireframe: ui.WireframeEnabled);
             Profile.SetVegetationSubmission(apiCommands);
@@ -541,7 +562,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         }
         Profile.SetSceneryTime(sceneryStart);
 
-        if (ui.DebugTrackPaths && resources.VehiclePathGraphicsResources is { IndexCount: > 0 } lineResources) {
+        if (ui.DebugTrackPaths && geometry.VehiclePathGraphicsResources is { IndexCount: > 0 } lineResources) {
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, lineResources.Pipeline);
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, lineResources.PipelineLayout,
                 0, 1, in uniformDescriptorSet, 0, null);
@@ -556,8 +577,8 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             }
         }
 
-        if (ui.RideViewpoints && resources.RideViewpointBuffer is { VertexCount: > 0 } viewpoints
-            && resources.VehiclePathGraphicsResources is { } viewpointPipeline) {
+        if (ui.RideViewpoints && geometry.RideViewpointBuffer is { VertexCount: > 0 } viewpoints
+            && geometry.VehiclePathGraphicsResources is { } viewpointPipeline) {
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, viewpointPipeline.Pipeline);
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, viewpointPipeline.PipelineLayout,
                 0, 1, in uniformDescriptorSet, 0, null);
@@ -593,7 +614,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         Vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-        if (waterMesh is { Indices.Length: > 0 } && resources.WaterGraphicsResources is { IndexCount: > 0 } waterResources) {
+        if (waterMesh is { Indices.Length: > 0 } && geometry.WaterGraphicsResources is { IndexCount: > 0 } waterResources) {
             visibleWaterRegions.Clear();
 
             foreach (var region in parkRegions) {
@@ -772,7 +793,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
 
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {
             Profile.BeginCascade(cascade);
-            if (resources.VegetationGraphicsResources is not null)
+            if (models.VegetationGraphicsResources is not null)
                 Profile.SetVegetationSubmission(0);
             var cascadeStart = Profile.Timestamp();
             var hasVisibleRegions = false;
@@ -833,46 +854,46 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
         var shadowDescriptorSets = stackalloc DescriptorSet[3];
         shadowDescriptorSets[0] = uniformDescriptorSet;
-        shadowDescriptorSets[1] = resources.ModelTextureHeap!.DescriptorSet;
-        shadowDescriptorSets[2] = resources.ModelTextureHeap.SamplerDescriptorSet;
+        shadowDescriptorSets[1] = models.ModelTextureHeap!.DescriptorSet;
+        shadowDescriptorSets[2] = models.ModelTextureHeap.SamplerDescriptorSet;
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, shadowResources.PipelineLayout,
             0, 3, shadowDescriptorSets, 0, null);
         var cascadeIndex = (uint)cascade;
         Vk.CmdPushConstants(commandBuffer, shadowResources.PipelineLayout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
             sizeof(uint), sizeof(uint), &cascadeIndex);
 
-        if (terrainMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.TerrainGraphicsResources is { IndexCount: > 0 } terrainResources)
+        if (terrainMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.TerrainGraphicsResources is { IndexCount: > 0 } terrainResources)
             DrawShadowTerrain(commandBuffer, currentFrame, cascade, shadowResources.TerrainPipeline,
                 terrainResources.VertexBuffer, terrainResources.IndexBuffer, parkRegions);
 
-        if (trackMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.TrackGraphicsResources is { IndexCount: > 0 } trackResources)
+        if (trackMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.TrackGraphicsResources is { IndexCount: > 0 } trackResources)
             DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, trackResources.VertexBuffer, trackResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.Tracks);
 
-        if (rideSupportMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.RideSupportGraphicsResources is { IndexCount: > 0 } supportResources)
+        if (rideSupportMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.RideSupportGraphicsResources is { IndexCount: > 0 } supportResources)
             DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, supportResources.VertexBuffer, supportResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.RideSupports);
 
-        if (rideEntranceExitMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && resources.RideEntranceGraphicsResources is { IndexCount: > 0 } entranceResources)
+        if (rideEntranceExitMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.RideEntranceGraphicsResources is { IndexCount: > 0 } entranceResources)
             DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, entranceResources.VertexBuffer, entranceResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.RideEntrances);
 
-        foreach (var (_, meshes) in resources.VehicleGraphicsResources)
+        foreach (var (_, meshes) in models.VehicleGraphicsResources)
         foreach (var vehicleResources in meshes)
             DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout,
                 vehicleResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Vehicles);
 
-        foreach (var modelResources in resources.RideEntranceModelResources)
+        foreach (var modelResources in models.RideEntranceModelResources)
             DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.RideEntrances);
 
         if (hasVisibleRegions) {
             var sceneryStart = Profile.Timestamp();
-            var sceneryIndirect = resources.SceneryIndirectBuffer;
+            var sceneryIndirect = geometry.SceneryIndirectBuffer;
             if (sceneryIndirect is not null)
                 PrepareSceneryIndirect(sceneryIndirect, currentFrame, cascade);
             var descriptorsBound = true;
             var typeStart = Profile.BeginSceneryType(SceneryProfileType.Accessories);
-            foreach (var (_, modelResources) in resources.PathAccessoryGraphicsResources) {
+            foreach (var (_, modelResources) in models.PathAccessoryGraphicsResources) {
                 if (sceneryIndirect is not null)
                     DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, modelResources, sceneryIndirect, ref descriptorsBound, cascade);
                 else
@@ -881,19 +902,19 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             Profile.EndSceneryType(typeStart);
 
             typeStart = Profile.BeginSceneryType(SceneryProfileType.Vegetation);
-            foreach (var (_, modelResources) in resources.TreeSceneryGraphicsResources)
+            foreach (var (_, modelResources) in models.TreeSceneryGraphicsResources)
                 DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
             Profile.EndSceneryType(typeStart);
 
             typeStart = Profile.BeginSceneryType(SceneryProfileType.BoundaryFences);
-            foreach (var modelResources in resources.BoundaryFenceGraphicsResources) {
+            foreach (var modelResources in models.BoundaryFenceGraphicsResources) {
                 if (sceneryIndirect is not null)
                     DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, modelResources, sceneryIndirect, ref descriptorsBound, cascade);
                 else
                     DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
             }
             Profile.EndSceneryType(typeStart);
-            if (resources.VegetationGraphicsResources is { } vegetation) {
+            if (models.VegetationGraphicsResources is { } vegetation) {
                 typeStart = Profile.BeginSceneryType(SceneryProfileType.Vegetation);
                 var apiCommands = vegetation.Draw(commandBuffer, currentFrame, parkRegions, Profile, uniformDescriptorSet,
                     shadowResources.VegetationPipeline, cascade);
@@ -903,7 +924,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
             Profile.SetSceneryTime(sceneryStart);
         }
 
-        if (pathMesh is { } && resources.PathGraphicsResources is { } pathAtlas) {
+        if (pathMesh is { } && geometry.PathGraphicsResources is { } pathAtlas) {
             var structureSets = stackalloc DescriptorSet[2] { uniformDescriptorSet, pathAtlas.DescriptorSet };
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, shadowResources.PathStructurePipelineLayout,
                 0, 2, structureSets, 0, null);
@@ -915,19 +936,19 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
                     parkRegions, ShadowRegionCategory.Paths);
 
             if (pathMesh.Supports is { Vertices.Length: > 0, Indices.Length: > 0 }
-                && resources.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources)
+                && geometry.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources)
                 DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, pathSupportResources.VertexBuffer, pathSupportResources.IndexBuffer,
                     parkRegions, ShadowRegionCategory.PathSupports);
 
             if (pathMesh.Railings is { Vertices.Length: > 0, Indices.Length: > 0 }
-                && resources.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources)
+                && geometry.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources)
                 DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, railingResources.VertexBuffer, railingResources.IndexBuffer,
                     parkRegions, ShadowRegionCategory.PathRailings);
         }
 
         if (pathMesh is { } pathsWithSurfaces
             && pathsWithSurfaces.Surfaces is { Vertices.Length: > 0, Indices.Length: > 0 }
-            && resources.PathSurfaceGraphicsResources is { IndexCount: > 0 } surfaceResources) {
+            && geometry.PathSurfaceGraphicsResources is { IndexCount: > 0 } surfaceResources) {
             surfaceResources.BindShadow(commandBuffer, uniformDescriptorSet, cascadeIndex);
             foreach (var region in parkRegions) {
                 if (region.PathSurfaces is { } range && region.ShadowVisible) {
@@ -949,7 +970,7 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
         Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertexBuffer, in offset);
         Vk.CmdBindIndexBuffer(commandBuffer, indexBuffer, 0, IndexType.Uint32);
 
-        var indirect = resources.TerrainIndirectBuffer;
+        var indirect = geometry.TerrainIndirectBuffer;
         uint directCalls = 0;
         foreach (var region in regions) {
             if (region.ShadowVisible && region.Terrain is { } range) {
@@ -983,9 +1004,9 @@ internal sealed unsafe class FrameRenderer(ParkRenderResources resources, Viewer
     private void PrepareSceneryIndirect(IndexedIndirectBuffer indirect, uint currentFrame, int cascade = -1)
     {
         var capacity = 0;
-        foreach (var (_, model) in resources.PathAccessoryGraphicsResources)
+        foreach (var (_, model) in models.PathAccessoryGraphicsResources)
             capacity = checked(capacity + model.RegionBatches.Length);
-        foreach (var model in resources.BoundaryFenceGraphicsResources)
+        foreach (var model in models.BoundaryFenceGraphicsResources)
             capacity = checked(capacity + model.RegionBatches.Length);
         indirect.BeginPass(currentFrame, capacity, cascade);
     }

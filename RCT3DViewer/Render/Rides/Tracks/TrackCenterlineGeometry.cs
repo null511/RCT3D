@@ -86,190 +86,190 @@ internal static class TrackCenterlineGeometry
         return MathF.Abs(signedTurn) <= 1e-5f ? 0 : Math.Sign(signedTurn);
     }
 
-    public static Vector3 GetTileCenter(in RCTTrackElementData track) =>
+    public static Vector3 GetTileCenter(in RctTrackElementData track) =>
         new((track.TileX + 0.5f) * WorldUnits.TileSize, 0.0f, (track.TileY + 0.5f) * WorldUnits.TileSize);
 
-    public static float GetPitchSlope(RCTTrackElementType pieceType, bool atStart)
+    public static float GetPitchSlope(RctTrackElementType pieceType, bool atStart)
     {
-        if (pieceType is RCTTrackElementType.LeftZeroGRollUp
-            or RCTTrackElementType.RightZeroGRollUp)
+        if (pieceType is RctTrackElementType.LeftZeroGRollUp
+            or RctTrackElementType.RightZeroGRollUp)
             return atStart ? Pitch.Slope25 : Pitch.None;
 
-        if (pieceType is RCTTrackElementType.LeftZeroGRollDown
-            or RCTTrackElementType.RightZeroGRollDown)
+        if (pieceType is RctTrackElementType.LeftZeroGRollDown
+            or RctTrackElementType.RightZeroGRollDown)
             return atStart ? Pitch.None : -Pitch.Slope25;
 
-        if (pieceType is RCTTrackElementType.LeftLargeZeroGRollUp
-            or RCTTrackElementType.RightLargeZeroGRollUp)
+        if (pieceType is RctTrackElementType.LeftLargeZeroGRollUp
+            or RctTrackElementType.RightLargeZeroGRollUp)
             return atStart ? Pitch.Slope60 : Pitch.None;
 
-        if (pieceType is RCTTrackElementType.LeftLargeZeroGRollDown
-            or RCTTrackElementType.RightLargeZeroGRollDown)
+        if (pieceType is RctTrackElementType.LeftLargeZeroGRollDown
+            or RctTrackElementType.RightLargeZeroGRollDown)
             return atStart ? Pitch.None : -Pitch.Slope60;
 
-        if (pieceType is RCTTrackElementType.LeftQuarterTurn1TileUp60
-            or RCTTrackElementType.RightQuarterTurn1TileUp60)
+        if (pieceType is RctTrackElementType.LeftQuarterTurn1TileUp60
+            or RctTrackElementType.RightQuarterTurn1TileUp60)
             return Pitch.Slope60;
 
-        if (pieceType is RCTTrackElementType.LeftQuarterTurn1TileDown60
-            or RCTTrackElementType.RightQuarterTurn1TileDown60)
+        if (pieceType is RctTrackElementType.LeftQuarterTurn1TileDown60
+            or RctTrackElementType.RightQuarterTurn1TileDown60)
             return -Pitch.Slope60;
 
-        if (pieceType is RCTTrackElementType.LeftQuarterTurn3TilesUp25
-            or RCTTrackElementType.RightQuarterTurn3TilesUp25
-            or RCTTrackElementType.LeftQuarterTurn5TilesUp25
-            or RCTTrackElementType.RightQuarterTurn5TilesUp25
-            or RCTTrackElementType.LeftBankedQuarterTurn3TileUp25
-            or RCTTrackElementType.RightBankedQuarterTurn3TileUp25
-            or RCTTrackElementType.LeftBankedQuarterTurn5TileUp25
-            or RCTTrackElementType.RightBankedQuarterTurn5TileUp25)
+        if (pieceType is RctTrackElementType.LeftQuarterTurn3TilesUp25
+            or RctTrackElementType.RightQuarterTurn3TilesUp25
+            or RctTrackElementType.LeftQuarterTurn5TilesUp25
+            or RctTrackElementType.RightQuarterTurn5TilesUp25
+            or RctTrackElementType.LeftBankedQuarterTurn3TileUp25
+            or RctTrackElementType.RightBankedQuarterTurn3TileUp25
+            or RctTrackElementType.LeftBankedQuarterTurn5TileUp25
+            or RctTrackElementType.RightBankedQuarterTurn5TileUp25)
             return Pitch.Slope25;
 
-        if (pieceType is RCTTrackElementType.LeftQuarterTurn3TilesDown25
-            or RCTTrackElementType.RightQuarterTurn3TilesDown25
-            or RCTTrackElementType.LeftQuarterTurn5TilesDown25
-            or RCTTrackElementType.RightQuarterTurn5TilesDown25
-            or RCTTrackElementType.LeftBankedQuarterTurn3TileDown25
-            or RCTTrackElementType.RightBankedQuarterTurn3TileDown25
-            or RCTTrackElementType.LeftBankedQuarterTurn5TileDown25
-            or RCTTrackElementType.RightBankedQuarterTurn5TileDown25)
+        if (pieceType is RctTrackElementType.LeftQuarterTurn3TilesDown25
+            or RctTrackElementType.RightQuarterTurn3TilesDown25
+            or RctTrackElementType.LeftQuarterTurn5TilesDown25
+            or RctTrackElementType.RightQuarterTurn5TilesDown25
+            or RctTrackElementType.LeftBankedQuarterTurn3TileDown25
+            or RctTrackElementType.RightBankedQuarterTurn3TileDown25
+            or RctTrackElementType.LeftBankedQuarterTurn5TileDown25
+            or RctTrackElementType.RightBankedQuarterTurn5TileDown25)
             return -Pitch.Slope25;
 
-        if (pieceType is RCTTrackElementType.Up25LeftBanked
-            or RCTTrackElementType.Up25RightBanked
-            or RCTTrackElementType.Up25ToLeftBankedUp25
-            or RCTTrackElementType.Up25ToRightBankedUp25
-            or RCTTrackElementType.LeftBankedUp25ToUp25
-            or RCTTrackElementType.RightBankedUp25ToUp25
-            or RCTTrackElementType.LeftEighthToDiagUp25
-            or RCTTrackElementType.RightEighthToDiagUp25
-            or RCTTrackElementType.LeftEighthToOrthogonalUp25
-            or RCTTrackElementType.RightEighthToOrthogonalUp25
-            or RCTTrackElementType.LeftEighthBankToDiagUp25
-            or RCTTrackElementType.RightEighthBankToDiagUp25
-            or RCTTrackElementType.LeftEighthBankToOrthogonalUp25
-            or RCTTrackElementType.RightEighthBankToOrthogonalUp25)
+        if (pieceType is RctTrackElementType.Up25LeftBanked
+            or RctTrackElementType.Up25RightBanked
+            or RctTrackElementType.Up25ToLeftBankedUp25
+            or RctTrackElementType.Up25ToRightBankedUp25
+            or RctTrackElementType.LeftBankedUp25ToUp25
+            or RctTrackElementType.RightBankedUp25ToUp25
+            or RctTrackElementType.LeftEighthToDiagUp25
+            or RctTrackElementType.RightEighthToDiagUp25
+            or RctTrackElementType.LeftEighthToOrthogonalUp25
+            or RctTrackElementType.RightEighthToOrthogonalUp25
+            or RctTrackElementType.LeftEighthBankToDiagUp25
+            or RctTrackElementType.RightEighthBankToDiagUp25
+            or RctTrackElementType.LeftEighthBankToOrthogonalUp25
+            or RctTrackElementType.RightEighthBankToOrthogonalUp25)
             return Pitch.Slope25;
 
-        if (pieceType is RCTTrackElementType.Down25LeftBanked
-            or RCTTrackElementType.Down25RightBanked
-            or RCTTrackElementType.Down25ToLeftBankedDown25
-            or RCTTrackElementType.Down25ToRightBankedDown25
-            or RCTTrackElementType.LeftBankedDown25ToDown25
-            or RCTTrackElementType.RightBankedDown25ToDown25
-            or RCTTrackElementType.LeftEighthToDiagDown25
-            or RCTTrackElementType.RightEighthToDiagDown25
-            or RCTTrackElementType.LeftEighthToOrthogonalDown25
-            or RCTTrackElementType.RightEighthToOrthogonalDown25
-            or RCTTrackElementType.LeftEighthBankToDiagDown25
-            or RCTTrackElementType.RightEighthBankToDiagDown25
-            or RCTTrackElementType.LeftEighthBankToOrthogonalDown25
-            or RCTTrackElementType.RightEighthBankToOrthogonalDown25)
+        if (pieceType is RctTrackElementType.Down25LeftBanked
+            or RctTrackElementType.Down25RightBanked
+            or RctTrackElementType.Down25ToLeftBankedDown25
+            or RctTrackElementType.Down25ToRightBankedDown25
+            or RctTrackElementType.LeftBankedDown25ToDown25
+            or RctTrackElementType.RightBankedDown25ToDown25
+            or RctTrackElementType.LeftEighthToDiagDown25
+            or RctTrackElementType.RightEighthToDiagDown25
+            or RctTrackElementType.LeftEighthToOrthogonalDown25
+            or RctTrackElementType.RightEighthToOrthogonalDown25
+            or RctTrackElementType.LeftEighthBankToDiagDown25
+            or RctTrackElementType.RightEighthBankToDiagDown25
+            or RctTrackElementType.LeftEighthBankToOrthogonalDown25
+            or RctTrackElementType.RightEighthBankToOrthogonalDown25)
             return -Pitch.Slope25;
 
-        var isUpTransition = pieceType is RCTTrackElementType.LeftBankToUp25
-            or RCTTrackElementType.RightBankToUp25
-            or RCTTrackElementType.Up25ToLeftBank
-            or RCTTrackElementType.Up25ToRightBank
-            or RCTTrackElementType.DiagLeftBankToUp25
-            or RCTTrackElementType.DiagRightBankToUp25
-            or RCTTrackElementType.DiagUp25ToLeftBank
-            or RCTTrackElementType.DiagUp25ToRightBank
-            or RCTTrackElementType.LeftBankedFlatToLeftBankedUp25
-            or RCTTrackElementType.RightBankedFlatToRightBankedUp25
-            or RCTTrackElementType.LeftBankedUp25ToLeftBankedFlat
-            or RCTTrackElementType.RightBankedUp25ToRightBankedFlat
-            or RCTTrackElementType.LeftBankedUp25ToFlat
-            or RCTTrackElementType.RightBankedUp25ToFlat
-            or RCTTrackElementType.FlatToLeftBankedUp25
-            or RCTTrackElementType.FlatToRightBankedUp25;
+        var isUpTransition = pieceType is RctTrackElementType.LeftBankToUp25
+            or RctTrackElementType.RightBankToUp25
+            or RctTrackElementType.Up25ToLeftBank
+            or RctTrackElementType.Up25ToRightBank
+            or RctTrackElementType.DiagLeftBankToUp25
+            or RctTrackElementType.DiagRightBankToUp25
+            or RctTrackElementType.DiagUp25ToLeftBank
+            or RctTrackElementType.DiagUp25ToRightBank
+            or RctTrackElementType.LeftBankedFlatToLeftBankedUp25
+            or RctTrackElementType.RightBankedFlatToRightBankedUp25
+            or RctTrackElementType.LeftBankedUp25ToLeftBankedFlat
+            or RctTrackElementType.RightBankedUp25ToRightBankedFlat
+            or RctTrackElementType.LeftBankedUp25ToFlat
+            or RctTrackElementType.RightBankedUp25ToFlat
+            or RctTrackElementType.FlatToLeftBankedUp25
+            or RctTrackElementType.FlatToRightBankedUp25;
 
-        var isDownTransition = pieceType is RCTTrackElementType.LeftBankToDown25
-            or RCTTrackElementType.RightBankToDown25
-            or RCTTrackElementType.Down25ToLeftBank
-            or RCTTrackElementType.Down25ToRightBank
-            or RCTTrackElementType.DiagLeftBankToDown25
-            or RCTTrackElementType.DiagRightBankToDown25
-            or RCTTrackElementType.DiagDown25ToLeftBank
-            or RCTTrackElementType.DiagDown25ToRightBank
-            or RCTTrackElementType.LeftBankedFlatToLeftBankedDown25
-            or RCTTrackElementType.RightBankedFlatToRightBankedDown25
-            or RCTTrackElementType.LeftBankedDown25ToLeftBankedFlat
-            or RCTTrackElementType.RightBankedDown25ToRightBankedFlat
-            or RCTTrackElementType.LeftBankedDown25ToFlat
-            or RCTTrackElementType.RightBankedDown25ToFlat
-            or RCTTrackElementType.FlatToLeftBankedDown25
-            or RCTTrackElementType.FlatToRightBankedDown25;
+        var isDownTransition = pieceType is RctTrackElementType.LeftBankToDown25
+            or RctTrackElementType.RightBankToDown25
+            or RctTrackElementType.Down25ToLeftBank
+            or RctTrackElementType.Down25ToRightBank
+            or RctTrackElementType.DiagLeftBankToDown25
+            or RctTrackElementType.DiagRightBankToDown25
+            or RctTrackElementType.DiagDown25ToLeftBank
+            or RctTrackElementType.DiagDown25ToRightBank
+            or RctTrackElementType.LeftBankedFlatToLeftBankedDown25
+            or RctTrackElementType.RightBankedFlatToRightBankedDown25
+            or RctTrackElementType.LeftBankedDown25ToLeftBankedFlat
+            or RctTrackElementType.RightBankedDown25ToRightBankedFlat
+            or RctTrackElementType.LeftBankedDown25ToFlat
+            or RctTrackElementType.RightBankedDown25ToFlat
+            or RctTrackElementType.FlatToLeftBankedDown25
+            or RctTrackElementType.FlatToRightBankedDown25;
 
         if (!isUpTransition && !isDownTransition) return Pitch.None;
 
-        var isSlopeAtStart = pieceType is RCTTrackElementType.Up25ToLeftBank
-            or RCTTrackElementType.Up25ToRightBank
-            or RCTTrackElementType.DiagUp25ToLeftBank
-            or RCTTrackElementType.DiagUp25ToRightBank
-            or RCTTrackElementType.Down25ToLeftBank
-            or RCTTrackElementType.Down25ToRightBank
-            or RCTTrackElementType.LeftBankedUp25ToLeftBankedFlat
-            or RCTTrackElementType.RightBankedUp25ToRightBankedFlat
-            or RCTTrackElementType.LeftBankedUp25ToFlat
-            or RCTTrackElementType.RightBankedUp25ToFlat
-            or RCTTrackElementType.LeftBankedDown25ToLeftBankedFlat
-            or RCTTrackElementType.RightBankedDown25ToRightBankedFlat
-            or RCTTrackElementType.LeftBankedDown25ToFlat
-            or RCTTrackElementType.RightBankedDown25ToFlat
-            or RCTTrackElementType.DiagDown25ToLeftBank
-            or RCTTrackElementType.DiagDown25ToRightBank;
+        var isSlopeAtStart = pieceType is RctTrackElementType.Up25ToLeftBank
+            or RctTrackElementType.Up25ToRightBank
+            or RctTrackElementType.DiagUp25ToLeftBank
+            or RctTrackElementType.DiagUp25ToRightBank
+            or RctTrackElementType.Down25ToLeftBank
+            or RctTrackElementType.Down25ToRightBank
+            or RctTrackElementType.LeftBankedUp25ToLeftBankedFlat
+            or RctTrackElementType.RightBankedUp25ToRightBankedFlat
+            or RctTrackElementType.LeftBankedUp25ToFlat
+            or RctTrackElementType.RightBankedUp25ToFlat
+            or RctTrackElementType.LeftBankedDown25ToLeftBankedFlat
+            or RctTrackElementType.RightBankedDown25ToRightBankedFlat
+            or RctTrackElementType.LeftBankedDown25ToFlat
+            or RctTrackElementType.RightBankedDown25ToFlat
+            or RctTrackElementType.DiagDown25ToLeftBank
+            or RctTrackElementType.DiagDown25ToRightBank;
 
         if (atStart != isSlopeAtStart) return Pitch.None;
 
         return isUpTransition ? Pitch.Slope25 : -Pitch.Slope25;
     }
 
-    public static (float Start, float End)? GetDiagonalSlopeTransitionPitches(RCTTrackElementType pieceType) => pieceType switch {
-        RCTTrackElementType.DiagLeftBankToUp25 or RCTTrackElementType.DiagRightBankToUp25
+    public static (float Start, float End)? GetDiagonalSlopeTransitionPitches(RctTrackElementType pieceType) => pieceType switch {
+        RctTrackElementType.DiagLeftBankToUp25 or RctTrackElementType.DiagRightBankToUp25
             => (Pitch.None, Pitch.Slope25),
-        RCTTrackElementType.DiagUp25ToLeftBank or RCTTrackElementType.DiagUp25ToRightBank
+        RctTrackElementType.DiagUp25ToLeftBank or RctTrackElementType.DiagUp25ToRightBank
             => (Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagLeftBankToDown25 or RCTTrackElementType.DiagRightBankToDown25
+        RctTrackElementType.DiagLeftBankToDown25 or RctTrackElementType.DiagRightBankToDown25
             => (Pitch.None, -Pitch.Slope25),
-        RCTTrackElementType.DiagDown25ToLeftBank or RCTTrackElementType.DiagDown25ToRightBank
+        RctTrackElementType.DiagDown25ToLeftBank or RctTrackElementType.DiagDown25ToRightBank
             => (-Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagFlatToUp25 => (Pitch.None, Pitch.Slope25),
-        RCTTrackElementType.DiagUp25ToFlat => (Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagFlatToDown25 => (Pitch.None, -Pitch.Slope25),
-        RCTTrackElementType.DiagDown25ToFlat => (-Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagFlatToUp60 => (Pitch.None, Pitch.Slope60),
-        RCTTrackElementType.DiagUp60ToFlat => (Pitch.Slope60, Pitch.None),
-        RCTTrackElementType.DiagFlatToDown60 => (Pitch.None, -Pitch.Slope60),
-        RCTTrackElementType.DiagDown60ToFlat => (-Pitch.Slope60, Pitch.None),
-        RCTTrackElementType.DiagUp25ToUp60 => (Pitch.Slope25, Pitch.Slope60),
-        RCTTrackElementType.DiagUp60ToUp25 => (Pitch.Slope60, Pitch.Slope25),
-        RCTTrackElementType.DiagDown25ToDown60 => (-Pitch.Slope25, -Pitch.Slope60),
-        RCTTrackElementType.DiagDown60ToDown25 => (-Pitch.Slope60, -Pitch.Slope25),
-        RCTTrackElementType.DiagUp25ToLeftBankedUp25 or RCTTrackElementType.DiagUp25ToRightBankedUp25
-            or RCTTrackElementType.DiagLeftBankedUp25ToUp25 or RCTTrackElementType.DiagRightBankedUp25ToUp25
-            or RCTTrackElementType.DiagUp25LeftBanked or RCTTrackElementType.DiagUp25RightBanked
+        RctTrackElementType.DiagFlatToUp25 => (Pitch.None, Pitch.Slope25),
+        RctTrackElementType.DiagUp25ToFlat => (Pitch.Slope25, Pitch.None),
+        RctTrackElementType.DiagFlatToDown25 => (Pitch.None, -Pitch.Slope25),
+        RctTrackElementType.DiagDown25ToFlat => (-Pitch.Slope25, Pitch.None),
+        RctTrackElementType.DiagFlatToUp60 => (Pitch.None, Pitch.Slope60),
+        RctTrackElementType.DiagUp60ToFlat => (Pitch.Slope60, Pitch.None),
+        RctTrackElementType.DiagFlatToDown60 => (Pitch.None, -Pitch.Slope60),
+        RctTrackElementType.DiagDown60ToFlat => (-Pitch.Slope60, Pitch.None),
+        RctTrackElementType.DiagUp25ToUp60 => (Pitch.Slope25, Pitch.Slope60),
+        RctTrackElementType.DiagUp60ToUp25 => (Pitch.Slope60, Pitch.Slope25),
+        RctTrackElementType.DiagDown25ToDown60 => (-Pitch.Slope25, -Pitch.Slope60),
+        RctTrackElementType.DiagDown60ToDown25 => (-Pitch.Slope60, -Pitch.Slope25),
+        RctTrackElementType.DiagUp25ToLeftBankedUp25 or RctTrackElementType.DiagUp25ToRightBankedUp25
+            or RctTrackElementType.DiagLeftBankedUp25ToUp25 or RctTrackElementType.DiagRightBankedUp25ToUp25
+            or RctTrackElementType.DiagUp25LeftBanked or RctTrackElementType.DiagUp25RightBanked
             => (Pitch.Slope25, Pitch.Slope25),
-        RCTTrackElementType.DiagDown25ToLeftBankedDown25 or RCTTrackElementType.DiagDown25ToRightBankedDown25
-            or RCTTrackElementType.DiagLeftBankedDown25ToDown25 or RCTTrackElementType.DiagRightBankedDown25ToDown25
-            or RCTTrackElementType.DiagDown25LeftBanked or RCTTrackElementType.DiagDown25RightBanked
+        RctTrackElementType.DiagDown25ToLeftBankedDown25 or RctTrackElementType.DiagDown25ToRightBankedDown25
+            or RctTrackElementType.DiagLeftBankedDown25ToDown25 or RctTrackElementType.DiagRightBankedDown25ToDown25
+            or RctTrackElementType.DiagDown25LeftBanked or RctTrackElementType.DiagDown25RightBanked
             => (-Pitch.Slope25, -Pitch.Slope25),
-        RCTTrackElementType.DiagLeftBankedFlatToLeftBankedUp25 or RCTTrackElementType.DiagRightBankedFlatToRightBankedUp25
-            or RCTTrackElementType.DiagFlatToLeftBankedUp25 or RCTTrackElementType.DiagFlatToRightBankedUp25
+        RctTrackElementType.DiagLeftBankedFlatToLeftBankedUp25 or RctTrackElementType.DiagRightBankedFlatToRightBankedUp25
+            or RctTrackElementType.DiagFlatToLeftBankedUp25 or RctTrackElementType.DiagFlatToRightBankedUp25
             => (Pitch.None, Pitch.Slope25),
-        RCTTrackElementType.DiagLeftBankedUp25ToLeftBankedFlat or RCTTrackElementType.DiagRightBankedUp25ToRightBankedFlat
-            or RCTTrackElementType.DiagLeftBankedUp25ToFlat or RCTTrackElementType.DiagRightBankedUp25ToFlat
+        RctTrackElementType.DiagLeftBankedUp25ToLeftBankedFlat or RctTrackElementType.DiagRightBankedUp25ToRightBankedFlat
+            or RctTrackElementType.DiagLeftBankedUp25ToFlat or RctTrackElementType.DiagRightBankedUp25ToFlat
             => (Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagLeftBankedFlatToLeftBankedDown25 or RCTTrackElementType.DiagRightBankedFlatToRightBankedDown25
-            or RCTTrackElementType.DiagFlatToLeftBankedDown25 or RCTTrackElementType.DiagFlatToRightBankedDown25
+        RctTrackElementType.DiagLeftBankedFlatToLeftBankedDown25 or RctTrackElementType.DiagRightBankedFlatToRightBankedDown25
+            or RctTrackElementType.DiagFlatToLeftBankedDown25 or RctTrackElementType.DiagFlatToRightBankedDown25
             => (Pitch.None, -Pitch.Slope25),
-        RCTTrackElementType.DiagLeftBankedDown25ToLeftBankedFlat or RCTTrackElementType.DiagRightBankedDown25ToRightBankedFlat
-            or RCTTrackElementType.DiagLeftBankedDown25ToFlat or RCTTrackElementType.DiagRightBankedDown25ToFlat
+        RctTrackElementType.DiagLeftBankedDown25ToLeftBankedFlat or RctTrackElementType.DiagRightBankedDown25ToRightBankedFlat
+            or RctTrackElementType.DiagLeftBankedDown25ToFlat or RctTrackElementType.DiagRightBankedDown25ToFlat
             => (-Pitch.Slope25, Pitch.None),
-        RCTTrackElementType.DiagFlatToUp60LongBase => (Pitch.None, Pitch.Slope60),
-        RCTTrackElementType.DiagUp60ToFlatLongBase => (Pitch.Slope60, Pitch.None),
-        RCTTrackElementType.DiagFlatToDown60LongBase => (Pitch.None, -Pitch.Slope60),
-        RCTTrackElementType.DiagDown60ToFlatLongBase => (-Pitch.Slope60, Pitch.None),
+        RctTrackElementType.DiagFlatToUp60LongBase => (Pitch.None, Pitch.Slope60),
+        RctTrackElementType.DiagUp60ToFlatLongBase => (Pitch.Slope60, Pitch.None),
+        RctTrackElementType.DiagFlatToDown60LongBase => (Pitch.None, -Pitch.Slope60),
+        RctTrackElementType.DiagDown60ToFlatLongBase => (-Pitch.Slope60, Pitch.None),
         _ => null,
     };
 
@@ -347,11 +347,11 @@ internal static class TrackCenterlineGeometry
     };
 
     public static void AddVerticallyAlignedParts(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         TrackMeshGeometry geometry,
         ReadOnlySpan<Vector3> centerline,
         IReadOnlyList<ITrackPartGenerator> partGenerators,
-        ReadOnlySpan<RCTPaletteEntry> paletteEntries,
+        ReadOnlySpan<RctPaletteEntry> paletteEntries,
         bool startVertical,
         bool endVertical,
         float rollBegin = 0.0f,
@@ -396,7 +396,7 @@ internal static class TrackCenterlineGeometry
         return frame.Up * geometry.CenterlineVerticalOffset;
     }
 
-    public static void AddParts(in RCTTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries, float rollBegin = 0.0f, float rollEnd = 0.0f, Vector3? startTangent = null, Vector3? endTangent = null, Vector3? preferredSide = null, bool smoothRollTransition = false)
+    public static void AddParts(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, float rollBegin = 0.0f, float rollEnd = 0.0f, Vector3? startTangent = null, Vector3? endTangent = null, Vector3? preferredSide = null, bool smoothRollTransition = false)
     {
         geometry.CaptureCenterline(
             in track, centerline, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);

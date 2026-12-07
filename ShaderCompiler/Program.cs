@@ -50,94 +50,18 @@ namespace ShaderCompiler
                     if (!Directory.Exists(outDir)) Directory.CreateDirectory(outDir);
 
                     if (IsComputeShader(file)) {
-                        var computeOutPath = Path.Combine(outDir, Path.GetFileNameWithoutExtension(file) + ".comp.spv");
-                        try {
-                            var computeArgs = new[] { file, "-I", importRoot, "-stage", "compute", "-entry", "main", "-target", "spirv" };
-                            var computeBytes = Slangc.NET.SlangCompiler.Compile(computeArgs);
-                            if (computeBytes is not { Length: > 0 })
-                                throw new InvalidOperationException("compute compile produced no output");
-
-                            File.WriteAllBytes(computeOutPath, computeBytes);
-                            Console.WriteLine($" Wrote: {computeOutPath}");
-                            anyCompiled = true;
-                        }
-                        catch (Exception ex) {
-                            if (File.Exists(computeOutPath))
-                                File.Delete(computeOutPath);
-                            Console.WriteLine($" Error: compute compile failed for {file}: {ex.Message}");
+                        var computeOk = CompileStage(file, importRoot, outDir, "compute", "main", "comp");
+                        anyCompiled |= computeOk;
+                        if (!computeOk) {
                             Console.WriteLine($"ERROR: Shader file '{file}' failed to compile.");
                             hasCompilationFailures = true;
                         }
-
                         continue;
                     }
 
-                    // Vertex
-                    var vertOk = false;
-                    var vertOutPath = Path.Combine(outDir, Path.GetFileNameWithoutExtension(file) + ".vert.spv");
-
-                    try {
-                        var vertArgs = new[] { file, "-I", importRoot, "-stage", "vertex", "-entry", "vertexMain", "-target", "spirv" };
-                        var vertBytes = Slangc.NET.SlangCompiler.Compile(vertArgs);
-
-                        if (vertBytes is { Length: > 0 }) {
-                            File.WriteAllBytes(vertOutPath, vertBytes);
-                            Console.WriteLine($" Wrote: {vertOutPath}");
-                            anyCompiled = true;
-                            vertOk = true;
-                        }
-                        else {
-                            Console.WriteLine($" Warning: vertex compile produced no output for {file}");
-                        }
-                    }
-                    catch (Exception ex) {
-                        Console.WriteLine($" Error: vertex compile failed for {file}: {ex.Message}");
-                    }
-                    finally {
-                        if (!vertOk && File.Exists(vertOutPath)) {
-                            // Remove stale output to avoid using invalid shaders later
-                            try {
-                                File.Delete(vertOutPath);
-                            }
-                            catch {
-                                // TODO: log?
-                            }
-                        }
-                    }
-
-                    // Fragment
-                    var fragOk = false;
-                    var fragOutPath = Path.Combine(outDir, Path.GetFileNameWithoutExtension(file) + ".frag.spv");
-
-                    try {
-                        var fragArgs = new[] { file, "-I", importRoot, "-stage", "fragment", "-entry", "fragmentMain", "-target", "spirv" };
-                        var fragBytes = Slangc.NET.SlangCompiler.Compile(fragArgs);
-
-                        if (fragBytes is { Length: > 0 }) {
-                            File.WriteAllBytes(fragOutPath, fragBytes);
-                            Console.WriteLine($" Wrote: {fragOutPath}");
-                            anyCompiled = true;
-                            fragOk = true;
-                        }
-                        else {
-                            Console.WriteLine($" Warning: fragment compile produced no output for {file}");
-                        }
-                    }
-                    catch (Exception ex) {
-                        Console.WriteLine($" Error: fragment compile failed for {file}: {ex.Message}");
-                    }
-                    finally {
-                        if (!fragOk && File.Exists(fragOutPath)) {
-                            try {
-                                File.Delete(fragOutPath);
-                            }
-                            catch {
-                                // TODO: log?
-                            }
-                        }
-                    }
-
-                    // If either stage failed, consider overall compilation for this shader file a failure
+                    var vertOk = CompileStage(file, importRoot, outDir, "vertex", "vertexMain", "vert");
+                    var fragOk = CompileStage(file, importRoot, outDir, "fragment", "fragmentMain", "frag");
+                    anyCompiled |= vertOk || fragOk;
                     if (!vertOk || !fragOk) {
                         Console.WriteLine($"ERROR: Shader file '{file}' failed to compile both stages cleanly.");
                         hasCompilationFailures = true;
@@ -158,6 +82,34 @@ namespace ShaderCompiler
                 Console.WriteLine($"CRITICAL ERROR during shader compile pass: {ex.Message}");
                 return 4;
             }
+        }
+
+        private static bool CompileStage(string file, string importRoot, string outDir, string stage, string entry, string suffix)
+        {
+            var outputPath = Path.Combine(outDir, Path.GetFileNameWithoutExtension(file) + $".{suffix}.spv");
+            try {
+                var args = new[] { file, "-I", importRoot, "-stage", stage, "-entry", entry, "-target", "spirv" };
+                var bytes = Slangc.NET.SlangCompiler.Compile(args);
+                if (bytes is not { Length: > 0 }) {
+                    Console.WriteLine($" Warning: {stage} compile produced no output for {file}");
+                }
+                else {
+                    File.WriteAllBytes(outputPath, bytes);
+                    Console.WriteLine($" Wrote: {outputPath}");
+                    return true;
+                }
+            }
+            catch (Exception ex) {
+                Console.WriteLine($" Error: {stage} compile failed for {file}: {ex.Message}");
+            }
+
+            try {
+                File.Delete(outputPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                Console.WriteLine($" ERROR: Could not remove stale shader output '{outputPath}': {ex.Message}");
+            }
+            return false;
         }
 
         private static bool IsModuleSource(string file)

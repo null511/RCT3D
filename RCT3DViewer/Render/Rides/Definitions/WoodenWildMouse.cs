@@ -13,7 +13,7 @@ internal class WoodenWildMouse : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(180, 0);
 
 
-    public WoodenWildMouse() : base(RCTRideType.WoodenWildMouse)
+    public WoodenWildMouse() : base(RctRideType.WoodenWildMouse)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -23,7 +23,7 @@ internal class WoodenWildMouse : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float halfHeight = 0.07f;
         const float halfWidth = 0.14f;

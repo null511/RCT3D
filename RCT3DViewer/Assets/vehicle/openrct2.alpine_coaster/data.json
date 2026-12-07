@@ -1,0 +1,13 @@
+{
+  "matches": [ "openrct2.ride.alpine_coaster" ],
+  "cars": [
+    {
+      //"model": "AlpineCoasterCars/car.glb",
+      "size": [ 0.4, 0.1, 0.8 ],
+      "seats": [
+        { "position": [ 0.0, 0.6, 0.0 ] },
+        { "position": [ 0.0, 0.6, -0.3 ] }
+      ]
+    }
+  ]
+}

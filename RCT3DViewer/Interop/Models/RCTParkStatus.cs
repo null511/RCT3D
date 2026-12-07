@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace RCT3D.Interop.Models;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTParkStatus
+public struct RctParkStatus
 {
     public long Cash;
     public uint Guests;

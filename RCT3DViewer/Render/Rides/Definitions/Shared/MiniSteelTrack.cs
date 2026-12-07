@@ -17,7 +17,7 @@ internal class MiniSteelTrack
     private static readonly TrackRailSpecularData railSpecular = new(80, 80);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.8f,

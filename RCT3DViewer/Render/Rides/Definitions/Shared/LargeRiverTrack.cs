@@ -9,7 +9,7 @@ internal static class LargeRiverTrack
     private static readonly TrackRailSpecularData paintSpecular = new(120, 0);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart {
             WaterPlane = [

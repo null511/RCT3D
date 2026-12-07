@@ -19,7 +19,7 @@ internal static class BoxSpineTrack
     private const float BraceHalfThickness = 0.03f;
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.8f,

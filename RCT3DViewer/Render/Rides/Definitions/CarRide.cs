@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class CarRide : RideDefinition
 {
-    public CarRide() : base(RCTRideType.CarRide)
+    public CarRide() : base(RctRideType.CarRide)
     {
         SupportStyle = RideSupportStyle.MetalBoxed;
 
@@ -15,7 +15,7 @@ internal sealed class CarRide : RideDefinition
         //Vehicles.LocalOffset = 0.2f;
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return CarRideTrack.Build(track);
     }

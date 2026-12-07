@@ -14,7 +14,7 @@ internal sealed class DinghySlide : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(160, 0);
 
 
-    public DinghySlide() : base(RCTRideType.DinghySlide)
+    public DinghySlide() : base(RctRideType.DinghySlide)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 1.35f;
@@ -25,7 +25,7 @@ internal sealed class DinghySlide : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart();
 

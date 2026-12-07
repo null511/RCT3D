@@ -10,7 +10,7 @@ internal sealed class SingleRailRollerCoaster : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(80, 20);
 
 
-    public SingleRailRollerCoaster() : base(RCTRideType.SingleRailRollerCoaster)
+    public SingleRailRollerCoaster() : base(RctRideType.SingleRailRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.3f;
@@ -20,7 +20,7 @@ internal sealed class SingleRailRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float RailCenterY = 0f;
         const float RailHalfWidth = 0.08f;

@@ -9,7 +9,7 @@ namespace RCT3D.Render.Rides.Tracks;
 
 internal sealed class TrackMeshBuilder
 {
-    private readonly Dictionary<RCTRideType, TrackRideConfiguration> rideConfigurations;
+    private readonly Dictionary<RctRideType, TrackRideConfiguration> rideConfigurations;
     private readonly TrackPieceBuilderCatalog pieceBuilders = TrackPieceBuilderCatalog.Shared;
     private readonly RidePlatformBuilder ridePlatformBuilder = new();
 
@@ -22,15 +22,15 @@ internal sealed class TrackMeshBuilder
 
     private readonly record struct TrackPieceKey(
         ushort RideId,
-        RCTRideType RideType,
-        RCTTrackElementType TrackType,
+        RctRideType RideType,
+        RctTrackElementType TrackType,
         int OriginTileX,
         int OriginTileY,
         byte Direction,
         int OriginBaseHeight);
 
     private static bool TryValidateTrackElement(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         int mapWidth,
         int mapHeight,
         out string reason)
@@ -67,14 +67,14 @@ internal sealed class TrackMeshBuilder
     }
 
     public TrackMeshBuildData Build(
-        ReadOnlySpan<RCTTrackElementData> trackElements,
-        ReadOnlySpan<RCTTilePathData> pathElements,
-        ReadOnlySpan<RCTRideEntranceData> entrances,
-        ReadOnlySpan<RCTTileSurfaceData> surfaces,
+        ReadOnlySpan<RctTrackElementData> trackElements,
+        ReadOnlySpan<RctTilePathData> pathElements,
+        ReadOnlySpan<RctRideEntranceData> entrances,
+        ReadOnlySpan<RctTileSurfaceData> surfaces,
         MapOccupancyMap occupancy,
         int mapWidth,
         int mapHeight,
-        ReadOnlySpan<RCTPaletteEntry> palette)
+        ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (mapWidth < 0 || mapHeight < 0)
             throw new ArgumentOutOfRangeException(nameof(mapWidth));
@@ -85,7 +85,7 @@ internal sealed class TrackMeshBuilder
         if (occupancy.Width != mapWidth || occupancy.Height != mapHeight)
             throw new InvalidDataException("The occupancy map dimensions do not match the terrain map.");
 
-        var validTrackElements = new List<RCTTrackElementData>(trackElements.Length);
+        var validTrackElements = new List<RctTrackElementData>(trackElements.Length);
         foreach (ref readonly var track in trackElements) {
             if (!TryValidateTrackElement(track, mapWidth, mapHeight, out var reason)) {
                 Log.Warning(
@@ -112,7 +112,7 @@ internal sealed class TrackMeshBuilder
             occupancy.AddTrack(track);
 
         var entranceSideOpenings = BuildEntranceSideOpenings(filteredTrackElements, entrances);
-        var pieces = new Dictionary<TrackPieceKey, List<RCTTrackElementData>>();
+        var pieces = new Dictionary<TrackPieceKey, List<RctTrackElementData>>();
 
         foreach (ref readonly var track in filteredTrackElements) {
             if (!rideConfigurations.TryGetValue(track.RideType, out var configuration)) continue;
@@ -133,7 +133,7 @@ internal sealed class TrackMeshBuilder
                 track.BaseHeight - track.SequenceOffsetZ);
 
             if (!pieces.TryGetValue(key, out var pieceElements)) {
-                pieceElements = new List<RCTTrackElementData>(track.SequenceCount);
+                pieceElements = new List<RctTrackElementData>(track.SequenceCount);
                 pieces.Add(key, pieceElements);
             }
 
@@ -151,7 +151,7 @@ internal sealed class TrackMeshBuilder
         var waterGeometry = new WaterPlaneMeshGeometry();
         var supportGeometry = new RideSupportMeshGeometry();
         var rideCenterlines = new List<TrackCenterlinePiece>();
-        var piecesByRegion = new Dictionary<RenderRegionCoordinate, List<(TrackPieceKey Key, TrackRideConfiguration Configuration, List<RCTTrackElementData> Elements)>>();
+        var piecesByRegion = new Dictionary<RenderRegionCoordinate, List<(TrackPieceKey Key, TrackRideConfiguration Configuration, List<RctTrackElementData> Elements)>>();
         
         foreach (var (key, pieceElements) in pieces) {
             pieceElements.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
@@ -169,7 +169,7 @@ internal sealed class TrackMeshBuilder
                 Math.Clamp(key.OriginTileY / RenderRegionLayout.RegionSizeInTiles, 0, Math.Max(0, RenderRegionLayout.GetRegionCount(mapHeight) - 1)));
             
             if (!piecesByRegion.TryGetValue(region, out var regionPieces)) {
-                regionPieces = new List<(TrackPieceKey, TrackRideConfiguration, List<RCTTrackElementData>)>();
+                regionPieces = new List<(TrackPieceKey, TrackRideConfiguration, List<RctTrackElementData>)>();
                 piecesByRegion.Add(region, regionPieces);
             }
 
@@ -340,7 +340,7 @@ internal sealed class TrackMeshBuilder
     }
 
     private static TrackSupportAnchor ResolveSupportAnchor(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportPlacementMode placementMode,
         ReadOnlySpan<TrackCenterlinePath> centerlines,
@@ -373,7 +373,7 @@ internal sealed class TrackMeshBuilder
         return new TrackSupportAnchor(position, tangent, surfaceTileX, surfaceTileY);
     }
 
-    private static float GetLowestSurfaceCornerHeight(RCTTileSurfaceData surface)
+    private static float GetLowestSurfaceCornerHeight(RctTileSurfaceData surface)
     {
         var lowestCornerHeight = Math.Min(
             Math.Min(surface.NorthCornerHeight, surface.EastCornerHeight),
@@ -426,7 +426,7 @@ internal sealed class TrackMeshBuilder
         throw new InvalidDataException("Could not resolve a point on the rendered track centerline.");
     }
 
-    private static bool IsSurfaceLevelWithTrackBase(RCTTileSurfaceData surface, float trackBaseHeight)
+    private static bool IsSurfaceLevelWithTrackBase(RctTileSurfaceData surface, float trackBaseHeight)
     {
         var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
         return baseHeight + surface.NorthCornerHeight * 1.5f == trackBaseHeight
@@ -443,7 +443,7 @@ internal sealed class TrackMeshBuilder
         _ => throw new InvalidDataException($"OpenRCT2 returned invalid track direction {direction}.")
     };
 
-    private static TrackRgba8 GetPaletteColor(byte paletteIndex, ReadOnlySpan<RCTPaletteEntry> palette)
+    private static TrackRgba8 GetPaletteColor(byte paletteIndex, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (paletteIndex >= palette.Length)
             throw new InvalidDataException($"OpenRCT2 returned invalid support palette index {paletteIndex}.");
@@ -454,13 +454,13 @@ internal sealed class TrackMeshBuilder
 
     private static Dictionary<(ushort RideId, int TileX, int TileY, byte BaseHeight), StationSideOpenings>
         BuildEntranceSideOpenings(
-            ReadOnlySpan<RCTTrackElementData> trackElements,
-            ReadOnlySpan<RCTRideEntranceData> entrances)
+            ReadOnlySpan<RctTrackElementData> trackElements,
+            ReadOnlySpan<RctRideEntranceData> entrances)
     {
-        var tracksByTile = new Dictionary<(int X, int Y), List<RCTTrackElementData>>();
+        var tracksByTile = new Dictionary<(int X, int Y), List<RctTrackElementData>>();
         foreach (ref readonly var track in trackElements) {
             if (!tracksByTile.TryGetValue((track.TileX, track.TileY), out var tileTracks)) {
-                tileTracks = new List<RCTTrackElementData>();
+                tileTracks = new List<RctTrackElementData>();
                 tracksByTile.Add((track.TileX, track.TileY), tileTracks);
             }
             tileTracks.Add(track);
@@ -507,7 +507,7 @@ internal sealed class TrackMeshBuilder
         return openings;
     }
 
-    private static bool HasCompletePieceSequences(List<RCTTrackElementData> elements)
+    private static bool HasCompletePieceSequences(List<RctTrackElementData> elements)
     {
         var expectedCount = elements[0].SequenceCount;
         if (elements.Count != expectedCount || elements.Any(element => element.SequenceCount != expectedCount))

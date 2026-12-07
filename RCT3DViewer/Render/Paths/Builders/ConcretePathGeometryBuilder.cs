@@ -10,12 +10,12 @@ internal sealed class ConcretePathGeometryBuilder(PathMaterialLibrary materials)
     private const float SupportBase_HalfWidth = 0.32f;
     private const float SupportBase_Height = 0.18f;
 
-    protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
+    protected override void AddRailingEdge(RctTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         BuildRailingEdge(path, direction, start, end, baseHeight, 12, geometry);
     }
 
-    protected override void AddSupports(RCTTilePathData path, RCTTileSurfaceData surface, PathRailingMeshGeometry geometry, PathSupportStationRegistry supportStations, float? supportBaseHeight)
+    protected override void AddSupports(RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry, PathSupportStationRegistry supportStations, float? supportBaseHeight)
     {
         var x = (path.TileX + 0.5f) * WorldUnits.TileSize;
         var z = (path.TileY + 0.5f) * WorldUnits.TileSize;

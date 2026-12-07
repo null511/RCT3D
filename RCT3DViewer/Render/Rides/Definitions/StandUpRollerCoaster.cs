@@ -7,14 +7,14 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class StandUpRollerCoaster : RideDefinition
 {
-    public StandUpRollerCoaster() : base(RCTRideType.StandUpRollerCoaster)
+    public StandUpRollerCoaster() : base(RctRideType.StandUpRollerCoaster)
     {
         SupportStyle = RideSupportStyle.MetalTubes;
 
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return SchwarzkopfTrack.Build(track);
     }

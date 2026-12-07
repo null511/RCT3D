@@ -1,0 +1,20 @@
+{
+  "matches": [ "rct2.ride.mono1", "rct1.ride.streamlined_monorail_trains" ],
+  "cars": [
+    {
+      "size": [ 1.8, 2.2, 2.7 ],
+      "localOffset": 1.5,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    },
+    {
+      "size": [ 1.8, 2.2, 2.7 ],
+      "localOffset": 1.5,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    },
+    {
+      "size": [ 1.8, 2.2, 2.7 ],
+      "localOffset": 1.5,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    }
+  ]
+}

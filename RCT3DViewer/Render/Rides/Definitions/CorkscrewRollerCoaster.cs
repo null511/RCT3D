@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class CorkscrewRollerCoaster : RideDefinition
 {
-    public CorkscrewRollerCoaster() : base(RCTRideType.CorkscrewRollerCoaster)
+    public CorkscrewRollerCoaster() : base(RctRideType.CorkscrewRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -19,7 +19,7 @@ internal class CorkscrewRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return ArrowTubularTrack.Build(track);
     }

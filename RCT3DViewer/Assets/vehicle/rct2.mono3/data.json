@@ -1,0 +1,20 @@
+{
+  "matches": [ "rct2.ride.mono3" ],
+  "cars": [
+    {
+      "size": [ 1.0, 0.60, 1.4 ],
+      "localOffset": 1.0,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    },
+    {
+      "size": [ 1.0, 0.60, 1.8 ],
+      "localOffset": 1.0,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    },
+    {
+      "size": [ 1.0, 0.60, 1.8 ],
+      "localOffset": 1.0,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    }
+  ]
+}

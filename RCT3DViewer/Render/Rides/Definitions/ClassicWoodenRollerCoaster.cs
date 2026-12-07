@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class ClassicWoodenRollerCoaster : RideDefinition
 {
-    public ClassicWoodenRollerCoaster() : base(RCTRideType.ClassicWoodenRollerCoaster)
+    public ClassicWoodenRollerCoaster() : base(RctRideType.ClassicWoodenRollerCoaster)
     {
         SmoothMovement = true;
         TrackBankAngleDegrees = 30f;
@@ -18,7 +18,7 @@ internal sealed class ClassicWoodenRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return WoodenCoasterTrack.Build(track);
     }

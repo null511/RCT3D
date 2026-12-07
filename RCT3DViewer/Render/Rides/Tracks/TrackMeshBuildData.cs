@@ -9,12 +9,12 @@ internal sealed record TrackMeshBuildData(
     RideSupportMeshData RideSupports,
     WaterMeshData Water,
     TrackCenterlinePiece[] Centerlines,
-    RCTTrackElementData[] TrackElements);
+    RctTrackElementData[] TrackElements);
 
 internal readonly record struct TrackCenterlinePiece(
     ushort RideId,
-    RCTRideType RideType,
-    RCTTrackElementType TrackType,
+    RctRideType RideType,
+    RctTrackElementType TrackType,
     int OriginTileX,
     int OriginTileY,
     byte Direction,

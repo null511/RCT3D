@@ -11,7 +11,7 @@ internal sealed class Steeplechase : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(100, 20);
 
 
-    public Steeplechase() : base(RCTRideType.Steeplechase)
+    public Steeplechase() : base(RctRideType.Steeplechase)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.3f;
@@ -23,7 +23,7 @@ internal sealed class Steeplechase : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

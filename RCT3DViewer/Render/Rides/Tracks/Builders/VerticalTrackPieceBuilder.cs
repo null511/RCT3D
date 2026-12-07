@@ -3,33 +3,33 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class VerticalTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class VerticalTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Vertical track geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 
         var first = tracks[0];
         var (startVertical, endVertical) = PieceType switch {
-            RCTTrackElementType.Up90 => (true, true),
-            RCTTrackElementType.ReverseFreefallVertical => (true, true),
-            RCTTrackElementType.Down90 => (true, true),
-            RCTTrackElementType.AirThrustVerticalDown => (true, true),
-            RCTTrackElementType.Up60ToUp90 => (false, true),
-            RCTTrackElementType.Down60ToDown90 => (false, true),
-            RCTTrackElementType.Up90ToUp60 => (true, false),
-            RCTTrackElementType.Down90ToDown60 => (true, false),
+            RctTrackElementType.Up90 => (true, true),
+            RctTrackElementType.ReverseFreefallVertical => (true, true),
+            RctTrackElementType.Down90 => (true, true),
+            RctTrackElementType.AirThrustVerticalDown => (true, true),
+            RctTrackElementType.Up60ToUp90 => (false, true),
+            RctTrackElementType.Down60ToDown90 => (false, true),
+            RctTrackElementType.Up90ToUp60 => (true, false),
+            RctTrackElementType.Down90ToDown60 => (true, false),
             _ => throw new InvalidOperationException($"Unsupported vertical track piece: {PieceType}."),
         };
         var direction = TrackCenterlineGeometry.GetTrackDirection(
             TrackCenterlineGeometry.CombineDirection(first.Direction, first.RotationBegin));
         var centerTrack = first;
-        if (PieceType == RCTTrackElementType.ReverseFreefallVertical) {
+        if (PieceType == RctTrackElementType.ReverseFreefallVertical) {
             var hasTrackTile = false;
             foreach (ref readonly var candidate in tracks) {
                 if (candidate.Sequence != 1) continue;

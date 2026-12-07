@@ -22,7 +22,7 @@ internal readonly record struct VehiclePose(
 internal sealed class VehiclePoseResolver
 {
     private readonly Dictionary<ushort, VehiclePose> poses = new();
-    private readonly Dictionary<ushort, RCTVehicleData> previousVehicles = new();
+    private readonly Dictionary<ushort, RctVehicleData> previousVehicles = new();
 
     private VehicleSnapshot? previousSnapshot;
 
@@ -61,7 +61,7 @@ internal sealed class VehiclePoseResolver
             var orientation = GetOrientation(current);
             var swingPosition = (float)current.SwingPosition;
             var spinPosition = (float)current.SpinPosition;
-            var previous = default(RCTVehicleData);
+            var previous = default(RctVehicleData);
             var canInterpolate = interval > 0
                 && previousVehicles.TryGetValue(current.EntityId, out previous)
                 && previous.RideId == current.RideId
@@ -148,7 +148,7 @@ internal sealed class VehiclePoseResolver
     }
 
     private static Vector3? GetLookAheadOffset(
-        in RCTVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot? lookAhead)
+        in RctVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot? lookAhead)
     {
         if (vehicle.HasIndependentSpin != 0
             || lookAhead is null || lookAhead.EntityId != vehicle.EntityId
@@ -172,7 +172,7 @@ internal sealed class VehiclePoseResolver
     }
 
     private static bool TryGetSmoothedLookAheadOffset(
-        in RCTVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot lookAhead,
+        in RctVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot lookAhead,
         TryGetCenterlinePoseDelegate tryGetCenterlinePose, out Vector3 offset)
     {
         offset = default;
@@ -191,7 +191,7 @@ internal sealed class VehiclePoseResolver
         return true;
     }
 
-    private static RCTVehicleData ToTrackVehicle(in RCTVehiclePathSample sample) => new() {
+    private static RctVehicleData ToTrackVehicle(in RctVehiclePathSample sample) => new() {
         RideId = sample.RideId,
         TrackLocationX = sample.TrackLocationX,
         TrackLocationY = sample.TrackLocationY,
@@ -202,12 +202,12 @@ internal sealed class VehiclePoseResolver
         TrackSubposition = sample.TrackSubposition,
     };
 
-    private static Vector3 ToWorldPosition(in RCTVehicleData vehicle) => new(
+    private static Vector3 ToWorldPosition(in RctVehicleData vehicle) => new(
         vehicle.X * (WorldUnits.TileSize / 32.0f),
         vehicle.Z * (WorldUnits.HeightPerBaseUnit / 8.0f),
         vehicle.Y * (WorldUnits.TileSize / 32.0f));
 
-    private static Quaternion GetOrientation(in RCTVehicleData vehicle) =>
+    private static Quaternion GetOrientation(in RctVehicleData vehicle) =>
         GetOrientation(vehicle.Orientation, vehicle.PitchRadians, vehicle.RollRadians);
 
     internal static Quaternion GetOrientation(byte orientation, float pitchRadians, float rollRadians)

@@ -9,14 +9,16 @@ internal sealed record VehicleModel(RideVehicleCarDefinition Definition, Importe
         if (definition.Model is { } reference) {
             string? path = null;
             try {
-                var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Models", "Vehicle");
+                var directory = definition.AssetDirectory
+                    ?? throw new InvalidDataException("Vehicle model has no asset directory.");
                 if (string.IsNullOrWhiteSpace(reference) || Path.IsPathRooted(reference))
                     throw new InvalidDataException("Vehicle model must specify a nonempty relative path.");
 
+                directory = Path.GetFullPath(directory);
                 path = Path.GetFullPath(Path.Combine(directory, reference));
                 var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 if (!path.StartsWith(directory + Path.DirectorySeparatorChar, comparison))
-                    throw new InvalidDataException("Vehicle model path must remain inside Assets\\Models\\Vehicle.");
+                    throw new InvalidDataException("Vehicle model path must remain inside its vehicle asset folder.");
 
                 var extension = Path.GetExtension(path);
                 if (!extension.Equals(".glb", StringComparison.OrdinalIgnoreCase)

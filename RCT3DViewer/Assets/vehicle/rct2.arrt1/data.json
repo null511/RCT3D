@@ -1,0 +1,15 @@
+{
+  "matches": [ "rct2.ride.arrt1", "rct1.ride.corkscrew_trains" ],
+  "cars": [
+    {
+      "size": [ 1.34, 0.90, 2.20 ],
+      "localOffset": 0.47,
+      "seats": [ { "position": [ 0, 0.8, 0 ] } ]
+    },
+    {
+      "size": [ 1.34, 0.90, 1.90 ],
+      "localOffset": 0.47,
+      "seats": [ { "position": [ 0, 0.8, 0 ] } ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class LIMLaunchedRollerCoaster : RideDefinition
 {
-    public LIMLaunchedRollerCoaster() : base(RCTRideType.LIMLaunchedRollerCoaster)
+    public LIMLaunchedRollerCoaster() : base(RctRideType.LIMLaunchedRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
@@ -21,7 +21,7 @@ internal sealed class LIMLaunchedRollerCoaster : RideDefinition
         //Vehicles.Size = new Vector3(1.0f, 0.6f, 1.6f);
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return SchwarzkopfTrack.Build(track);
     }

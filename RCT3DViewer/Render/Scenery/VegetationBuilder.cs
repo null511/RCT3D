@@ -1,12 +1,12 @@
 using RCT3D.Render.Terrain;
 using StbImageSharp;
 using System.Numerics;
+using System.Text.Json;
 
 namespace RCT3D.Render.Scenery;
 
 internal sealed class VegetationBuilder
 {
-    private const float SurfaceBias = -0.12f;
     private const bool UseUpNormals = true;
 
     private readonly Dictionary<uint, (string ObjectId, string Path)> texturesByObjectIdHash = new();
@@ -62,10 +62,22 @@ internal sealed class VegetationBuilder
         using var stream = File.OpenRead(path);
         var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
         var baseTexture = new ImportedModelTexture(image.Width, image.Height, image.Data);
+        var metadataPath = Path.ChangeExtension(path, ".json");
+        if (!File.Exists(metadataPath))
+            throw new InvalidDataException($"Vegetation atlas '{path}' is missing anchor metadata. Re-export vegetation with AssetExtractor.");
+        using var metadata = JsonDocument.Parse(File.ReadAllText(metadataPath));
+        var root = metadata.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("panelWidth", out var panelWidth) || panelWidth.ValueKind != JsonValueKind.Number || !panelWidth.TryGetInt32(out var width)
+            || !root.TryGetProperty("panelHeight", out var panelHeight) || panelHeight.ValueKind != JsonValueKind.Number || !panelHeight.TryGetInt32(out var height)
+            || !root.TryGetProperty("groundAnchorY", out var anchor) || anchor.ValueKind != JsonValueKind.Number || !anchor.TryGetInt32(out var anchorY)
+            || width <= 0 || height <= 0 || width != image.Width / 2 || image.Width % 2 != 0
+            || height != image.Height || anchorY < 0 || anchorY > height)
+            throw new InvalidDataException($"Invalid or mismatched vegetation anchor metadata '{metadataPath}'. Re-export vegetation with AssetExtractor.");
 
         return new VegetationTexture(baseTexture,
             LoadCompanion(path, image.Width, image.Height, "_n", [128, 128, 255, 255]),
-            LoadCompanion(path, image.Width, image.Height, "_s", [255, 0, 0, 0]));
+            LoadCompanion(path, image.Width, image.Height, "_s", [255, 0, 0, 0]), anchorY);
     }
 
     private ImportedModelMesh CreateMesh(string name, VegetationTexture textures)
@@ -94,7 +106,7 @@ internal sealed class VegetationBuilder
         var vertices = new List<ImportedModelVertex>(16);
         var indices = new List<uint>(24);
 
-        var minY = SurfaceBias;
+        var minY = (textures.GroundAnchorY - textures.BaseColor.Height) * WorldUnits.NativeUnit;
         var maxY = minY + height;
 
         AddPlane(vertices, indices, [
@@ -165,5 +177,6 @@ internal sealed class VegetationBuilder
     private sealed record VegetationTexture(
         ImportedModelTexture BaseColor,
         ImportedModelTexture Normal,
-        ImportedModelTexture Specular);
+        ImportedModelTexture Specular,
+        int GroundAnchorY);
 }

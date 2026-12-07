@@ -27,14 +27,14 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
 
     public TrackSupportPlacementMode PlacementMode => TrackSupportPlacementMode.TrackBased;
 
-    public float GetTrackLateralOffset(in RCTTrackElementData track, ReadOnlySpan<Vector3> centerlinePoints, float progress)
+    public float GetTrackLateralOffset(in RctTrackElementData track, ReadOnlySpan<Vector3> centerlinePoints, float progress)
     {
         var turnDirection = TrackCenterlineGeometry.GetHorizontalTurnDirection(centerlinePoints, progress);
         return SupportLateralOffset * (turnDirection < 0 ? -1.0f : 1.0f);
     }
 
     public float GetSupportTopHeight(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         float trackHeightOffset) => anchor.Position.Y
@@ -43,11 +43,11 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
             + trackHeightOffset;
 
     public void AddSupport(
-        RCTTrackElementData track,
+        RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
-        RCTTileSurfaceData surface,
+        RctTileSurfaceData surface,
         TrackRgba8 color,
         float trackHeightOffset)
     {
@@ -106,7 +106,7 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
             supportSpecular);
     }
 
-    private static float GetSurfaceHeight(RCTTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
+    private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
     {
         var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
         var northEast = baseHeight + surface.NorthCornerHeight * 1.5f;

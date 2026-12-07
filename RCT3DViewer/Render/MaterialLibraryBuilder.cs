@@ -6,10 +6,8 @@ namespace RCT3D.Render;
 internal class MaterialLibraryBuilder
 {
     private readonly List<ImageData> images = new();
-    //private readonly Dictionary<uint, uint> _layers = new();
     private readonly HashSet<string> objectIds = new(StringComparer.Ordinal);
 
-    //public IReadOnlyDictionary<uint, uint> Layers => _layers;
     public int? Width {get; private set;}
     public int? Height {get; private set;}
 
@@ -43,12 +41,9 @@ internal class MaterialLibraryBuilder
         Height ??= height;
 
         images.Add(new ImageData {
-            //ObjectId = objectId,
             Pixels = RepeatIfNeeded(image.Data),
             NormalPixels = RepeatIfNeeded(LoadCompanion("n", 128, 128, 255, 255)),
             SpecularPixels = RepeatIfNeeded(LoadCompanion("s", 255, 0, 0, 0)),
-            //Width = image.Width,
-            //Height = image.Height,
         });
         return;
 
@@ -146,11 +141,8 @@ internal class MaterialLibraryBuilder
 
     private class ImageData
     {
-        //public string ObjectId;
         public required byte[] Pixels;
         public required byte[] NormalPixels;
         public required byte[] SpecularPixels;
-        //public int Width;
-        //public int Height;
     }
 }

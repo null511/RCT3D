@@ -1,0 +1,17 @@
+{
+  "matches": [
+    "rct2.ride.vreel",
+    "rct1aa.ride.virginia_reel_tubs"
+  ],
+  "cars": [
+    {
+      "model": "car.glb",
+      "seats": [
+        { "position": [ 0.0, 0.9, -0.5 ] },
+        { "position": [ 0.0, 0.9, -0.5 ] },
+        { "position": [ 0.0, 0.9, -0.5 ] },
+        { "position": [ 0.0, 0.9, -0.5 ] }
+      ]
+    }
+  ]
+}

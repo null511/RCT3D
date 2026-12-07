@@ -16,7 +16,7 @@ internal sealed class TreeSceneryMeshBuilder(VegetationBuilder assets)
         assets.ClearCache();
     }
 
-    public TreeSceneryBatch[] Build(ReadOnlySpan<RCTTreeSceneryData> trees, int mapWidth, int mapHeight)
+    public TreeSceneryBatch[] Build(ReadOnlySpan<RctTreeSceneryData> trees, int mapWidth, int mapHeight)
     {
         if (trees.IsEmpty) return [];
 

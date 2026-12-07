@@ -10,7 +10,7 @@ internal sealed class BoundaryFenceMeshBuilder
     private const float Inset = 0.0625f;
 
 
-    public BoundaryFenceBatch[] Build(ReadOnlySpan<RCTTileSurfaceData> surfaces, int mapWidth, int mapHeight)
+    public BoundaryFenceBatch[] Build(ReadOnlySpan<RctTileSurfaceData> surfaces, int mapWidth, int mapHeight)
     {
         if (mapWidth <= 0 || mapHeight <= 0 || (long)mapWidth * mapHeight != surfaces.Length)
             throw new InvalidDataException($"Boundary fence surface data does not match the {mapWidth}x{mapHeight} map.");

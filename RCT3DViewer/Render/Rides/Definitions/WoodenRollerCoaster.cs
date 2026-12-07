@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class WoodenRollerCoaster : RideDefinition
 {
-    public WoodenRollerCoaster() : base(RCTRideType.WoodenRollerCoaster)
+    public WoodenRollerCoaster() : base(RctRideType.WoodenRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = WoodenCoasterTrack.CenterlineHeightOffset;
@@ -17,7 +17,7 @@ internal sealed class WoodenRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return WoodenCoasterTrack.Build(track);
     }

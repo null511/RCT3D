@@ -82,12 +82,11 @@ internal sealed class PeepCameraController(CameraManager camera, CameraOrientati
             rideLookAheadPitch = lookAheadPitch;
         }
 
-        orientation.BaseRotation = pose.Rotation;
+        var seat = seatIndex < pose.Definition.Seats.Length ? pose.Definition.Seats[seatIndex] : default;
+        orientation.BaseRotation = seat.RotationMatrix * pose.Rotation;
         orientation.Update(camera);
         rideCameraAttached = true;
-        camera.Position = seatIndex < pose.Definition.CameraOffsets.Length
-            ? pose.GetCameraPosition(pose.Definition.CameraOffsets[seatIndex])
-            : pose.Position;
+        camera.Position = pose.GetCameraPosition(seat.Position);
     }
 
     public void SuspendRideCamera()

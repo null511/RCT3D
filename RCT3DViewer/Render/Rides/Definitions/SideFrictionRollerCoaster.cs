@@ -21,7 +21,7 @@ internal sealed class SideFrictionRollerCoaster : RideDefinition
     private static readonly TrackRailSpecularData WoodSpecular = new(220, 0);
 
 
-    public SideFrictionRollerCoaster() : base(RCTRideType.SideFrictionRollerCoaster)
+    public SideFrictionRollerCoaster() : base(RctRideType.SideFrictionRollerCoaster)
     {
         CenterlineHeightOffset = 0.5f;
 
@@ -30,7 +30,7 @@ internal sealed class SideFrictionRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

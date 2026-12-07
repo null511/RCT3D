@@ -8,6 +8,8 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class MiniatureRailway : RideDefinition
 {
+    private const float RailHeight = 0.11f;
+
     private static readonly TrackRgba8 BallastColor = new(153, 152, 113, 255);
     private static readonly TrackRailSpecularData BallastSpecular = new(220, 0);
 
@@ -18,46 +20,51 @@ internal class MiniatureRailway : RideDefinition
     private static readonly TrackRailSpecularData RailSpecular = new(80, 255);
 
 
-    public MiniatureRailway() : base(RCTRideType.MiniatureRailway)
+    public MiniatureRailway() : base(RctRideType.MiniatureRailway)
     {
         SmoothMovement = true;
-        CenterlineHeightOffset = 0.25f;
-        //Vehicles.LocalOffset = 0.5f;
+        CenterlineHeightOffset = 0.36f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
 
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
+        const float railHalfSeparation = 0.4f;
+
         var shape = new TrackPart {
             BraceInterval = 0.5f,
             RailProfiles = [
-                CreateRailRectangle(-0.40f, 0f),
-                CreateRailRectangle( 0.40f, 0f),
+                CreateRailRectangle(-railHalfSeparation),
+                CreateRailRectangle( railHalfSeparation),
             ],
         };
 
         if (!track.Part.IsStationPlatform()) {
             // ballast
             shape.RailProfiles.Add(new TrackRailProfileShape([
-                new Vector2( 1.2f, -0.28f),
-                new Vector2( 0.5f, -0.08f),
+                new Vector2( 1.2f, -0.39f),
+                new Vector2( 0.5f, -0.19f),
 
-                new Vector2( 0.0f, -0.06f),
+                new Vector2( 0.0f, -0.17f),
 
-                new Vector2(-0.5f, -0.08f),
-                new Vector2(-1.2f, -0.28f),
+                new Vector2(-0.5f, -0.19f),
+                new Vector2(-1.2f, -0.39f),
             ], false) {
                 Color = BallastColor,
                 Specular = BallastSpecular,
             });
 
+            const float TieHalfHeight = 0.16f;
+
+            var tieCenterY = -RailHeight - TieHalfHeight;
+
             // ties
             shape.AppendBracePart.Box(
-                new Vector3(0f, -0.05f, 0f),
-                new Vector3(0.64f, 0.05f, 0.08f),
+                new Vector3(0f, tieCenterY, 0f),
+                new Vector3(0.64f, TieHalfHeight, 0.08f),
                 p => {
                     p.Color = WoodColor;
                     p.Specular = WoodSpecular;
@@ -67,26 +74,25 @@ internal class MiniatureRailway : RideDefinition
         return shape;
     }
 
-    private static TrackRailProfileShape CreateRailRectangle(float centerX, float baseY)
+    private static TrackRailProfileShape CreateRailRectangle(float centerX)
     {
         const float halfWidth = 0.042f;
-        const float height = 0.11f;
         const float radius = 0.014f;
 
         return new TrackRailProfileShape([
-            new Vector2(centerX + halfWidth, baseY),
+            new Vector2(centerX + halfWidth, -RailHeight),
 
-            new Vector2(centerX + halfWidth, baseY + height-2f*radius),
-            new Vector2(centerX + halfWidth, baseY + height-radius),
-            new Vector2(centerX + halfWidth-radius, baseY + height),
-            new Vector2(centerX + halfWidth-2f*radius, baseY + height),
+            new Vector2(centerX + halfWidth, -2f*radius),
+            new Vector2(centerX + halfWidth, -radius),
+            new Vector2(centerX + halfWidth-radius, 0f),
+            new Vector2(centerX + halfWidth-2f*radius, 0f),
 
-            new Vector2(centerX - halfWidth+2f*radius, baseY + height),
-            new Vector2(centerX - halfWidth+radius, baseY + height),
-            new Vector2(centerX - halfWidth, baseY + height-radius),
-            new Vector2(centerX - halfWidth, baseY + height-2f*radius),
+            new Vector2(centerX - halfWidth+2f*radius, 0f),
+            new Vector2(centerX - halfWidth+radius, 0f),
+            new Vector2(centerX - halfWidth, -radius),
+            new Vector2(centerX - halfWidth, -2f*radius),
 
-            new Vector2(centerX - halfWidth, baseY),
+            new Vector2(centerX - halfWidth, -RailHeight),
         ], false) {
             Color = RailColor,
             Specular = RailSpecular,

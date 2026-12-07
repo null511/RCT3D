@@ -11,7 +11,7 @@ internal sealed class CompactInvertedCoaster : RideDefinition
     private static readonly TrackRailSpecularData paintSpecular = new(100, 0);
 
 
-    public CompactInvertedCoaster() : base(RCTRideType.CompactInvertedCoaster)
+    public CompactInvertedCoaster() : base(RctRideType.CompactInvertedCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 3.0f;
@@ -22,7 +22,7 @@ internal sealed class CompactInvertedCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.42f;
         const float railCenterY = 0.12f;

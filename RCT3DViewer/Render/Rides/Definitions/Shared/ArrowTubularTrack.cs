@@ -9,7 +9,7 @@ internal class ArrowTubularTrack
     private static readonly TrackRailSpecularData paintSpecular = new(100, 0);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         const float railSeparation = 0.42f;
 

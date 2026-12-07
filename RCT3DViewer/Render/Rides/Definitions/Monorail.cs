@@ -8,7 +8,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class Monorail : RideDefinition
 {
-    public Monorail() : base(RCTRideType.Monorail)
+    public Monorail() : base(RctRideType.Monorail)
     {
         SmoothMovement = true;
 
@@ -20,7 +20,7 @@ internal class Monorail : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return new TrackPart {
             RailProfiles = [

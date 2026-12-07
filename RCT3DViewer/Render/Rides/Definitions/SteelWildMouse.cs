@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class SteelWildMouse : RideDefinition
 {
-    public SteelWildMouse() : base(RCTRideType.SteelWildMouse)
+    public SteelWildMouse() : base(RctRideType.SteelWildMouse)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = SteelWildMouseTrack.CenterlineHeight;
@@ -17,7 +17,7 @@ internal sealed class SteelWildMouse : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return SteelWildMouseTrack.Build(track);
     }

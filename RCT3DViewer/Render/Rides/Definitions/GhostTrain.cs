@@ -12,7 +12,7 @@ internal sealed class GhostTrain : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(180, 0);
 
 
-    public GhostTrain() : base(RCTRideType.GhostTrain)
+    public GhostTrain() : base(RctRideType.GhostTrain)
     {
         CenterlineHeightOffset = 0.25f;
 
@@ -21,7 +21,7 @@ internal sealed class GhostTrain : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float platformHalfHeight = 0.08f;
         const float railSeparation = 0.40f;

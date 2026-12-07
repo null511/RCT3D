@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class HeartlineTwisterCoaster : RideDefinition
 {
-    public HeartlineTwisterCoaster() : base(RCTRideType.HeartlineTwisterCoaster)
+    public HeartlineTwisterCoaster() : base(RctRideType.HeartlineTwisterCoaster)
     {
         CenterlineHeightOffset = 1.0f;
 
@@ -15,7 +15,7 @@ internal class HeartlineTwisterCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         var part = new TrackPart();
 

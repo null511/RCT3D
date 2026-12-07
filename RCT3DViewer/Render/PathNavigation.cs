@@ -12,7 +12,7 @@ internal sealed class PathNavigation
     private readonly Dictionary<(int X, int Y), List<int>> nodesByTile = new();
 
 
-    public PathNavigation(ReadOnlySpan<RCTTilePathData> paths)
+    public PathNavigation(ReadOnlySpan<RctTilePathData> paths)
     {
         nodes = new PathNode[paths.Length];
         for (var index = 0; index < paths.Length; index++) {
@@ -117,9 +117,9 @@ internal sealed class PathNavigation
         return false;
     }
 
-    private static bool HasEdge(RCTTilePathData path, byte direction) => (path.Edges & (1 << direction)) != 0;
+    private static bool HasEdge(RctTilePathData path, byte direction) => (path.Edges & (1 << direction)) != 0;
 
-    private static float GetEdgeHeight(RCTTilePathData path, byte direction)
+    private static float GetEdgeHeight(RctTilePathData path, byte direction)
     {
         var baseHeight = path.BaseZ * WorldUnits.HeightPerBaseUnit;
         return direction switch {
@@ -130,7 +130,7 @@ internal sealed class PathNavigation
         };
     }
 
-    private static float GetPathHeight(RCTTilePathData path, float worldX, float worldZ)
+    private static float GetPathHeight(RctTilePathData path, float worldX, float worldZ)
     {
         var fractionX = (worldX - path.TileX * WorldUnits.TileSize) / WorldUnits.TileSize;
         var fractionZ = (worldZ - path.TileY * WorldUnits.TileSize) / WorldUnits.TileSize;
@@ -145,7 +145,7 @@ internal sealed class PathNavigation
             : southEast * fractionX + southWest * (1.0f - fractionX - fractionZ) + northWest * fractionZ;
     }
 
-    private static float GetCornerHeight(RCTTilePathData path, bool west, bool north, float baseHeight)
+    private static float GetCornerHeight(RctTilePathData path, bool west, bool north, float baseHeight)
     {
         if (!path.IsSloped) return baseHeight;
         var uphill = path.SlopeDirection switch {
@@ -158,7 +158,7 @@ internal sealed class PathNavigation
         return baseHeight + (uphill ? 2.0f * WorldUnits.HeightPerBaseUnit : 0.0f);
     }
 
-    private readonly record struct PathNode(RCTTilePathData Path);
+    private readonly record struct PathNode(RctTilePathData Path);
 }
 
 internal readonly record struct PathPose(int NodeIndex, Vector3 Position);

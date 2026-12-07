@@ -36,7 +36,6 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
             var mesh = batches[0].Mesh;
             var texture = batches[0].Material.BaseColorTexture ?? throw new InvalidDataException("Vegetation texture is missing.");
             var halfWidth = texture.Width * 0.25f * WorldUnits.NativeUnit;
-            var height = texture.Height * WorldUnits.NativeUnit;
             if (mesh.Vertices.Length != 16 || mesh.Indices.Length != 24)
                 throw new InvalidDataException("Unexpected fallback vegetation mesh topology.");
             var vertices = new ModelVertex[mesh.Vertices.Length];
@@ -68,7 +67,7 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
                     foreach (var source in region.Instances) {
                         var instance = source;
                         instance.ColorBody = dimensions;
-                        instance.ColorTrim = new Vector4(materialIndex, 0, 0, 0);
+                        instance.ColorTrim = new Vector4(materialIndex, batch.Mesh.Vertices[0].Position.Y, 0, 0);
                         builder.Instances.Add(instance);
                     }
                 }

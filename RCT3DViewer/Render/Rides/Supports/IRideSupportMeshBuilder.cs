@@ -10,12 +10,12 @@ internal interface IRideSupportMeshBuilder
 
     bool HasDefaultSupportPlacements => false;
 
-    void GetDefaultSupportPlacements(RCTTrackElementData track, List<TrackSupportPlacement> placements) => placements.Clear();
+    void GetDefaultSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements) => placements.Clear();
 
-    float GetTrackLateralOffset(in RCTTrackElementData track, ReadOnlySpan<Vector3> centerlinePoints, float progress) => 0.0f;
+    float GetTrackLateralOffset(in RctTrackElementData track, ReadOnlySpan<Vector3> centerlinePoints, float progress) => 0.0f;
 
     float GetSupportTopHeight(
-        in RCTTrackElementData track,
+        in RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         float trackHeightOffset) => PlacementMode == TrackSupportPlacementMode.TrackBased
@@ -23,11 +23,11 @@ internal interface IRideSupportMeshBuilder
             : track.BaseHeight * WorldUnits.HeightPerBaseUnit + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f;
 
     void AddSupport(
-        RCTTrackElementData track,
+        RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
-        RCTTileSurfaceData surface,
+        RctTileSurfaceData surface,
         TrackRgba8 color,
         float trackHeightOffset);
 }

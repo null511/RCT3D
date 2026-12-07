@@ -1,0 +1,9 @@
+{
+  "matches": [ "rct2.ride.ssc1" ],
+  "cars": [
+    {
+      "size": [ 3.4, 2.8, 3.4 ],
+      "worldOffset": 1.5
+    }
+  ]
+}

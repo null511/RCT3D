@@ -58,6 +58,7 @@ internal sealed class ParkInputController : IDisposable
         var right = mouse.IsButtonPressed(MouseButton.Right);
         var middle = mouse.IsButtonPressed(MouseButton.Middle);
         MouseButton? gesture = null;
+
         if (!waitForRelease && !peepMode.IsEntering && !imgui.WantCaptureMouse) {
             if (right && !middle)
                 gesture = MouseButton.Right;

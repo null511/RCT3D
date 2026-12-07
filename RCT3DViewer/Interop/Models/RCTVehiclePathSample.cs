@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace RCT3D.Interop.Models;
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RCTVehiclePathSample
+public struct RctVehiclePathSample
 {
     public uint PathId;
     public int X;

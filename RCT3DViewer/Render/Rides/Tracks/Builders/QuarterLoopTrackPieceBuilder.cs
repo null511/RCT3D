@@ -3,21 +3,21 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class QuarterLoopTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class QuarterLoopTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
         throw new InvalidOperationException("Quarter-loop geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
     {
         if (tracks.IsEmpty) return;
 
         var first = tracks[0];
-        var isUp = PieceType is RCTTrackElementType.Up90ToInvertedFlatQuarterLoop
-            or RCTTrackElementType.MultiDimUp90ToInvertedFlatQuarterLoop
-            or RCTTrackElementType.MultiDimInvertedUp90ToFlatQuarterLoop;
+        var isUp = PieceType is RctTrackElementType.Up90ToInvertedFlatQuarterLoop
+            or RctTrackElementType.MultiDimUp90ToInvertedFlatQuarterLoop
+            or RctTrackElementType.MultiDimInvertedUp90ToFlatQuarterLoop;
         var startDirection = TrackCenterlineGeometry.GetTrackDirection(
             TrackCenterlineGeometry.CombineDirection(first.Direction, first.RotationBegin));
         var endDirection = TrackCenterlineGeometry.GetTrackDirection(
@@ -35,7 +35,7 @@ internal sealed class QuarterLoopTrackPieceBuilder(RCTTrackElementType pieceType
         var originHeight = (first.BaseHeight - first.SequenceOffsetZ) * WorldUnits.HeightPerBaseUnit;
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit;
-        var startsInvertedFlat = PieceType is RCTTrackElementType.InvertedFlatToDown90QuarterLoop;
+        var startsInvertedFlat = PieceType is RctTrackElementType.InvertedFlatToDown90QuarterLoop;
         if (isUp || startsInvertedFlat)
             start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
         end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;

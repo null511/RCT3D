@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
 namespace RCT3D.Configuration;
@@ -9,10 +10,12 @@ internal sealed class GraphicsOptionsStore
     };
 
     private readonly string _settingsPath;
+    private readonly ILogger<GraphicsOptionsStore> logger;
 
 
-    public GraphicsOptionsStore()
+    public GraphicsOptionsStore(ILogger<GraphicsOptionsStore> logger)
     {
+        this.logger = logger;
         var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
         if (string.IsNullOrWhiteSpace(localApplicationData))
@@ -24,19 +27,28 @@ internal sealed class GraphicsOptionsStore
     public GraphicsOptionsSettings Load()
     {
         try {
-            if (!File.Exists(_settingsPath))
-                return GraphicsOptionsSettings.Defaults;
-
             var settings = JsonSerializer.Deserialize<GraphicsOptionsSettings>(File.ReadAllText(_settingsPath));
-            return settings is not null && IsValid(settings) ? settings : GraphicsOptionsSettings.Defaults;
+
+            if (settings is null) {
+                logger.LogWarning("Graphics settings in {SettingsPath} are null; using defaults", _settingsPath);
+                return GraphicsOptionsSettings.Defaults;
+            }
+
+            if (!IsValid(settings)) {
+                logger.LogWarning("Graphics settings in {SettingsPath} contain invalid values; using defaults", _settingsPath);
+                return GraphicsOptionsSettings.Defaults;
+            }
+
+            return settings;
         }
-        catch (JsonException) {
+        catch (FileNotFoundException) {
             return GraphicsOptionsSettings.Defaults;
         }
-        catch (IOException) {
+        catch (DirectoryNotFoundException) {
             return GraphicsOptionsSettings.Defaults;
         }
-        catch (UnauthorizedAccessException) {
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) {
+            logger.LogWarning(ex, "Could not read graphics settings from {SettingsPath}; using defaults", _settingsPath);
             return GraphicsOptionsSettings.Defaults;
         }
     }
@@ -62,12 +74,10 @@ internal sealed class GraphicsOptionsStore
         }
         finally {
             try {
-                if (File.Exists(temporaryPath))
-                    File.Delete(temporaryPath);
+                File.Delete(temporaryPath);
             }
-            catch (IOException) {
-            }
-            catch (UnauthorizedAccessException) {
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                logger.LogWarning(ex, "Could not remove graphics settings staging file {TemporaryPath}", temporaryPath);
             }
         }
     }

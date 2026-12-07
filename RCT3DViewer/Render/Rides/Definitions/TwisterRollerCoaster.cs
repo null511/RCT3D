@@ -7,7 +7,7 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class TwisterRollerCoaster : RideDefinition
 {
-    public TwisterRollerCoaster() : base(RCTRideType.TwisterRollerCoaster)
+    public TwisterRollerCoaster() : base(RctRideType.TwisterRollerCoaster)
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.75f;
@@ -19,7 +19,7 @@ internal sealed class TwisterRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         return BoxSpineTrack.Build(track);
     }

@@ -22,7 +22,7 @@ internal sealed class PathSurfaceMaterials
         this.materials = materials;
     }
 
-    public PathSurfaceMaterial GetMaterial(RCTTilePathData path)
+    public PathSurfaceMaterial GetMaterial(RctTilePathData path)
     {
         if (PathSurfaceVariant.TryGetSpriteIndex(path, out var spriteIndex)
             && materials.TryGetValue((path.SurfaceIdHash, spriteIndex), out var material))
@@ -31,7 +31,7 @@ internal sealed class PathSurfaceMaterials
         return default;
     }
 
-    public static PathSurfaceMaterials Load(string assetRoot, ReadOnlySpan<RCTTilePathData> paths)
+    public static PathSurfaceMaterials Load(string assetRoot, ReadOnlySpan<RctTilePathData> paths)
     {
         var catalog = PathSurfaceCatalog.Load(assetRoot);
         var requested = new HashSet<(uint SurfaceIdHash, int SpriteIndex)>();

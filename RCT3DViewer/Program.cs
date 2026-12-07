@@ -4,6 +4,7 @@ using RCT3D.Configuration;
 using RCT3D.Interop;
 using RCT3D.Render;
 using RCT3D.Render.Park;
+using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.UI;
 using Serilog;
 using Silk.NET.Maths;
@@ -17,6 +18,8 @@ Log.Logger = new LoggerConfiguration()
     .CreateLogger();
 
 try {
+    RideVehicleDefinitions.Initialize(Path.Combine(AppContext.BaseDirectory, "Assets"));
+
     var configBuilder = new ConfigurationBuilder()
         .AddEnvironmentVariables("RCT3D_");
 
@@ -31,6 +34,8 @@ try {
     services.AddSingleton<GamePathSettingsStore>();
     services.AddSingleton<GamePathConfiguration>();
     services.AddSingleton<ViewerCommandQueue>();
+    services.AddSingleton<ViewerSettingsUiController>();
+    services.AddSingleton<ProfilerUiController>();
     services.AddSingleton<ViewerUiController>();
     services.AddSingleton<MenuScreen>();
     services.AddSingleton<VulkanRenderResources>();
@@ -39,7 +44,7 @@ try {
     services.AddSingleton<ParkScreenFactory>();
     services.AddSingleton<Renderer>();
 
-    services.AddSingleton(new ViewerStartupOptions(config["OPENRCT2_DLL"] ?? LibOpenRCT2.DefaultLibraryPath, config["PARK"]));
+    services.AddSingleton(new ViewerStartupOptions(LibOpenRCT2.DefaultLibraryPath, config["PARK"]));
 
     services.AddSingleton<IWindow>(_ => {
         var options = WindowOptions.DefaultVulkan;

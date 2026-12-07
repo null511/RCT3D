@@ -10,7 +10,7 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
 
     private static readonly TrackRailSpecularData supportSpecular = new(220, 0);
 
-    private static readonly HashSet<RCTTrackElementType> loopTrackTypes = Enum.GetValues<RCTTrackElementType>()
+    private static readonly HashSet<RctTrackElementType> loopTrackTypes = Enum.GetValues<RctTrackElementType>()
         .Where(trackType => trackType.ToString().Contains("Loop", StringComparison.Ordinal))
         .ToHashSet();
 
@@ -18,7 +18,7 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
     public bool HasDefaultSupportPlacements => true;
 
 
-    public void GetDefaultSupportPlacements(RCTTrackElementData track, List<TrackSupportPlacement> placements)
+    public void GetDefaultSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements)
     {
         placements.Clear();
         if (loopTrackTypes.Contains(track.Part)) return;
@@ -27,11 +27,11 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
     }
 
     public void AddSupport(
-        RCTTrackElementData track,
+        RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
-        RCTTileSurfaceData surface,
+        RctTileSurfaceData surface,
         TrackRgba8 color,
         float trackHeightOffset)
     {
@@ -236,10 +236,10 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
         geometry.AddBeam(start, end, Vector3.UnitX, BeamHalfWidth, BeamHalfWidth, color, supportSpecular);
     }
 
-    private static float GetCornerHeight(RCTTileSurfaceData surface, byte cornerHeight) =>
+    private static float GetCornerHeight(RctTileSurfaceData surface, byte cornerHeight) =>
         surface.BaseZ * WorldUnits.HeightPerBaseUnit + cornerHeight * 1.5f;
 
-    private static int GetCornerHeightInBaseUnits(RCTTileSurfaceData surface, byte cornerHeight) =>
+    private static int GetCornerHeightInBaseUnits(RctTileSurfaceData surface, byte cornerHeight) =>
         surface.BaseZ + cornerHeight * 2;
 
     private static void AddTopFrame(

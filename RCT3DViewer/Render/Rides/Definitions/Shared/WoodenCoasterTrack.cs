@@ -23,7 +23,7 @@ internal static class WoodenCoasterTrack
     private static readonly TrackRailSpecularData WoodSpecular = new(220, 0);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

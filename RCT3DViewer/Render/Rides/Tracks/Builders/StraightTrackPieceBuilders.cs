@@ -3,9 +3,9 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal sealed class StraightTrackPieceBuilder(RCTTrackElementType pieceType, float rise = 0f) : TrackPieceMeshBuilder(pieceType)
+internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, float rise = 0f) : TrackPieceMeshBuilder(pieceType)
 {
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);
@@ -25,9 +25,9 @@ internal sealed class StraightTrackPieceBuilder(RCTTrackElementType pieceType, f
     }
 }
 
-internal sealed class BankedSlopeTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal sealed class BankedSlopeTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);
@@ -52,14 +52,14 @@ internal sealed class BankedSlopeTrackPieceBuilder(RCTTrackElementType pieceType
     }
 }
 
-internal sealed class LongBaseSlopeTrackPieceBuilder(RCTTrackElementType pieceType, float startPitch, float endPitch) : TrackPieceMeshBuilder(pieceType)
+internal sealed class LongBaseSlopeTrackPieceBuilder(RctTrackElementType pieceType, float startPitch, float endPitch) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries) =>
         throw new InvalidOperationException("Long-base slope geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         if (tracks.IsEmpty) return;
 
@@ -87,12 +87,12 @@ internal sealed class LongBaseSlopeTrackPieceBuilder(RCTTrackElementType pieceTy
     }
 }
 
-internal sealed class SlopeTrackPieceBuilder(RCTTrackElementType pieceType, float startPitch, float endPitch)
+internal sealed class SlopeTrackPieceBuilder(RctTrackElementType pieceType, float startPitch, float endPitch)
     : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);

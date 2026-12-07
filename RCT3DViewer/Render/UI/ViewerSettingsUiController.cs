@@ -1,0 +1,287 @@
+using ImGuiNET;
+using Microsoft.Extensions.Logging;
+using RCT3D.Configuration;
+using System.Text.Json;
+
+namespace RCT3D.Render.UI;
+
+internal sealed class ViewerSettingsUiController
+{
+    private static readonly string[] ShadowResolutionOptions = { "512", "1024", "2048", "4096" };
+
+    private readonly ILogger logger;
+    private readonly GraphicsOptionsStore graphicsOptionsStore;
+    private readonly AudioOptionsStore audioOptionsStore;
+
+    private AudioOptionsSettings appliedAudioOptions = new();
+    private bool showAudioOptions;
+    private bool audioMuted;
+    private float effectsVolume = 1.0f;
+    private float musicVolume = 1.0f;
+    private string? audioError;
+    private bool showAudioError;
+    private bool showGraphicsOptions;
+    private bool taaEnabled;
+    private bool performanceOverlay;
+    private float fieldOfView;
+    private float lookAheadDistance;
+    private float sharpening;
+    private float mipBias;
+    private float ridesRenderDistance;
+    private float supportsRenderDistance;
+    private float sceneryRenderDistance;
+    private bool shadowMappingEnabled;
+    private float shadowRadius;
+    private uint appliedShadowResolution;
+    private uint selectedShadowResolution;
+    private string? graphicsOptionsSaveError;
+    private GraphicsOptionsSettings appliedGraphicsOptions;
+    private bool editingGraphicsOptions;
+
+    public bool TaaEnabled => taaEnabled;
+    public bool PerformanceOverlay => performanceOverlay;
+    public float LookAheadDistance => lookAheadDistance;
+    public float Sharpening => sharpening;
+    public float MipBias => mipBias;
+    public float RidesRenderDistance => ridesRenderDistance;
+    public float SupportsRenderDistance => supportsRenderDistance;
+    public float SceneryRenderDistance => sceneryRenderDistance;
+    public bool ShadowMappingEnabled => appliedGraphicsOptions.ShadowMappingEnabled;
+    public float ShadowRadius => shadowRadius;
+    public uint ShadowResolution => appliedShadowResolution;
+    public GraphicsOptionsSettings AppliedGraphicsOptions => appliedGraphicsOptions;
+    public bool AudioMuted => audioMuted;
+    public float EffectsVolume => effectsVolume;
+    public float MusicVolume => musicVolume;
+
+    private bool HasPendingGraphicsOptions => CaptureGraphicsOptions() != appliedGraphicsOptions
+                                               || selectedShadowResolution != appliedShadowResolution
+                                               || graphicsOptionsSaveError is not null;
+
+    public ViewerSettingsUiController(
+        ILogger<ViewerSettingsUiController> logger,
+        GraphicsOptionsStore graphicsOptionsStore,
+        AudioOptionsStore audioOptionsStore)
+    {
+        this.logger = logger;
+        this.graphicsOptionsStore = graphicsOptionsStore;
+        this.audioOptionsStore = audioOptionsStore;
+
+        try {
+            appliedAudioOptions = audioOptionsStore.Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) {
+            ShowAudioError($"Could not load audio settings: {ex.Message}");
+        }
+
+        RestoreAudioOptions();
+
+        var settings = graphicsOptionsStore.Load();
+        taaEnabled = settings.TaaEnabled;
+        performanceOverlay = settings.PerformanceOverlay;
+        fieldOfView = settings.FieldOfView;
+        lookAheadDistance = settings.LookAheadDistance;
+        sharpening = settings.Sharpening;
+        mipBias = settings.MipBias;
+        ridesRenderDistance = settings.RidesRenderDistance;
+        supportsRenderDistance = settings.SupportsRenderDistance;
+        sceneryRenderDistance = settings.SceneryRenderDistance;
+        shadowMappingEnabled = settings.ShadowMappingEnabled;
+        shadowRadius = settings.ShadowRadius;
+        appliedShadowResolution = settings.ShadowResolution;
+        selectedShadowResolution = settings.ShadowResolution;
+        appliedGraphicsOptions = settings;
+    }
+
+    public void ShowAudioError(string error)
+    {
+        logger.LogWarning("Audio: {AudioError}", error);
+        audioError = error;
+        showAudioError = true;
+    }
+
+    public void CloseScreenWindows(Action<float> applyFieldOfView)
+    {
+        CancelGraphicsOptionsEdit(applyFieldOfView);
+        showGraphicsOptions = false;
+        RestoreAudioOptions();
+        showAudioOptions = false;
+    }
+
+    public void OpenGraphicsOptions()
+    {
+        if (!showGraphicsOptions)
+            BeginGraphicsOptionsEdit();
+        showGraphicsOptions = true;
+    }
+
+    public void OpenAudioOptions() => showAudioOptions = true;
+
+    public void DrawOptionsMenu(Action<float> applyFieldOfView)
+    {
+        var graphicsOptionsWereOpen = showGraphicsOptions;
+        ImGui.MenuItem("Graphics Options", string.Empty, ref showGraphicsOptions);
+        if (!graphicsOptionsWereOpen && showGraphicsOptions)
+            BeginGraphicsOptionsEdit();
+        else if (graphicsOptionsWereOpen && !showGraphicsOptions)
+            CancelGraphicsOptionsEdit(applyFieldOfView);
+
+        var audioOptionsWereOpen = showAudioOptions;
+        ImGui.MenuItem("Audio Options", string.Empty, ref showAudioOptions);
+        if (audioOptionsWereOpen && !showAudioOptions)
+            RestoreAudioOptions();
+    }
+
+    public void DrawWindows(Action<uint, float> applyShadowSettings, Action<float> applyFieldOfView)
+    {
+        if (showGraphicsOptions) {
+            if (!editingGraphicsOptions)
+                BeginGraphicsOptionsEdit();
+            var graphicsOptionsWereOpen = showGraphicsOptions;
+            var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref showGraphicsOptions, ImGuiWindowFlags.AlwaysAutoResize);
+            if (graphicsOptionsVisible) {
+                ImGui.Checkbox("TAA", ref taaEnabled);
+                ImGui.Checkbox("Performance Overlay", ref performanceOverlay);
+                if (ImGui.SliderFloat("FOV", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
+                    applyFieldOfView(fieldOfView);
+                ImGui.SliderFloat("Look-Ahead Distance", ref lookAheadDistance, 0.0f, 12.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Sharpening", ref sharpening, 0.0f, 1.0f, "%.2f");
+                ImGui.SliderFloat("Mip Bias", ref mipBias, -2.0f, 0.0f, "%.2f");
+                ImGui.SeparatorText("Render Distance");
+                ImGui.SliderFloat("Rides", ref ridesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Supports", ref supportsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Scenery", ref sceneryRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.TextDisabled("World-space units; 0.0 = unlimited. Supports includes path supports.");
+                ImGui.SeparatorText("Shadows");
+                ImGui.Checkbox("Shadow Mapping", ref shadowMappingEnabled);
+                var shadowResolutionIndex = selectedShadowResolution switch {
+                    512 => 0,
+                    1024 => 1,
+                    2048 => 2,
+                    4096 => 3,
+                    _ => 2
+                };
+                if (ImGui.Combo("Resolution", ref shadowResolutionIndex, ShadowResolutionOptions, ShadowResolutionOptions.Length))
+                    selectedShadowResolution = (uint)(512 << shadowResolutionIndex);
+                ImGui.SliderFloat("Radius", ref shadowRadius, 16.0f, 512.0f, "%.0f");
+                if (graphicsOptionsSaveError is not null)
+                    ImGui.TextWrapped($"Settings are active but could not be saved: {graphicsOptionsSaveError}");
+                ImGui.Separator();
+                ImGui.BeginDisabled(!HasPendingGraphicsOptions);
+                if (ImGui.Button("Apply"))
+                    ApplyGraphicsOptions(applyShadowSettings, applyFieldOfView);
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+                if (ImGui.Button("Cancel")) {
+                    CancelGraphicsOptionsEdit(applyFieldOfView);
+                    showGraphicsOptions = false;
+                }
+            }
+            ImGui.End();
+            if (graphicsOptionsWereOpen && !showGraphicsOptions)
+                CancelGraphicsOptionsEdit(applyFieldOfView);
+        }
+
+        if (showAudioError) {
+            if (ImGui.Begin("Audio error", ref showAudioError, ImGuiWindowFlags.AlwaysAutoResize)) {
+                ImGui.TextWrapped(audioError ?? string.Empty);
+                if (ImGui.Button("OK"))
+                    showAudioError = false;
+            }
+            ImGui.End();
+        }
+
+        if (showAudioOptions) {
+            var wasOpen = showAudioOptions;
+            if (ImGui.Begin("Audio Options", ref showAudioOptions, ImGuiWindowFlags.AlwaysAutoResize)) {
+                ImGui.Checkbox("Mute", ref audioMuted);
+                ImGui.SliderFloat("Vehicle effects", ref effectsVolume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Ride music", ref musicVolume, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags.AlwaysClamp);
+                if (ImGui.Button("Apply")) {
+                    var settings = new AudioOptionsSettings { Muted = audioMuted, EffectsVolume = effectsVolume, MusicVolume = musicVolume };
+                    try {
+                        audioOptionsStore.Save(settings);
+                        appliedAudioOptions = settings;
+                        showAudioOptions = false;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                        ShowAudioError($"Could not save audio settings: {ex.Message}");
+                    }
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Cancel")) {
+                    RestoreAudioOptions();
+                    showAudioOptions = false;
+                }
+            }
+            ImGui.End();
+            if (wasOpen && !showAudioOptions)
+                RestoreAudioOptions();
+        }
+    }
+
+    private void BeginGraphicsOptionsEdit()
+    {
+        selectedShadowResolution = appliedShadowResolution;
+        editingGraphicsOptions = true;
+    }
+
+    private void CancelGraphicsOptionsEdit(Action<float> applyFieldOfView)
+    {
+        taaEnabled = appliedGraphicsOptions.TaaEnabled;
+        performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
+        fieldOfView = appliedGraphicsOptions.FieldOfView;
+        applyFieldOfView(fieldOfView);
+        lookAheadDistance = appliedGraphicsOptions.LookAheadDistance;
+        sharpening = appliedGraphicsOptions.Sharpening;
+        mipBias = appliedGraphicsOptions.MipBias;
+        ridesRenderDistance = appliedGraphicsOptions.RidesRenderDistance;
+        supportsRenderDistance = appliedGraphicsOptions.SupportsRenderDistance;
+        sceneryRenderDistance = appliedGraphicsOptions.SceneryRenderDistance;
+        shadowMappingEnabled = appliedGraphicsOptions.ShadowMappingEnabled;
+        shadowRadius = appliedGraphicsOptions.ShadowRadius;
+        selectedShadowResolution = appliedShadowResolution;
+        editingGraphicsOptions = false;
+    }
+
+    private void ApplyGraphicsOptions(Action<uint, float> applyShadowSettings, Action<float> applyFieldOfView)
+    {
+        applyShadowSettings(selectedShadowResolution, shadowRadius);
+        applyFieldOfView(fieldOfView);
+
+        appliedShadowResolution = selectedShadowResolution;
+        appliedGraphicsOptions = CaptureGraphicsOptions();
+        editingGraphicsOptions = false;
+
+        try {
+            graphicsOptionsStore.Save(appliedGraphicsOptions);
+            graphicsOptionsSaveError = null;
+        }
+        catch (Exception ex) {
+            logger.LogError(ex, "Failed to save graphics options");
+            graphicsOptionsSaveError = ex.Message;
+        }
+    }
+
+    private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
+        TaaEnabled = taaEnabled,
+        PerformanceOverlay = performanceOverlay,
+        FieldOfView = fieldOfView,
+        LookAheadDistance = lookAheadDistance,
+        Sharpening = sharpening,
+        MipBias = mipBias,
+        RidesRenderDistance = ridesRenderDistance,
+        SupportsRenderDistance = supportsRenderDistance,
+        SceneryRenderDistance = sceneryRenderDistance,
+        ShadowMappingEnabled = shadowMappingEnabled,
+        ShadowResolution = selectedShadowResolution,
+        ShadowRadius = shadowRadius
+    };
+
+    private void RestoreAudioOptions()
+    {
+        audioMuted = appliedAudioOptions.Muted;
+        effectsVolume = appliedAudioOptions.EffectsVolume;
+        musicVolume = appliedAudioOptions.MusicVolume;
+    }
+}

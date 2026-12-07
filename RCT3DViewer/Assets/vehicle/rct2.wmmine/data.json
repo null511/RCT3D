@@ -1,0 +1,14 @@
+{
+  "matches": [ "rct2.ride.wmmine", "rct1.ride.mine_cars" ],
+  "cars": [
+    {
+      "model": "MineCars.glb",
+      "size": [ 0.8, 0.6, 1.4 ],
+      //"localOffset": 0.34,
+      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

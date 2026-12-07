@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace RCT3D.Interop.Models;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
-public struct RCTTilePathData
+public struct RctTilePathData
 {
     public int TileX;
     public int TileY;
@@ -16,7 +16,7 @@ public struct RCTTilePathData
     public byte Corners;
     public byte Flags;
     public byte RailingsSupportType;
-    public RCTPathSupportOrientation SupportOrientation;
+    public RctPathSupportOrientation SupportOrientation;
     public uint AdditionIdHash;
     public byte AdditionFlags;
 

@@ -11,13 +11,13 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
     private readonly Dictionary<uint, PathTypeGeometryBuilder> buildersByRailingIdHash = new();
 
 
-    public static RCTTilePathData[] GetVisibleSurfaces(PathMaterialLibrary materials, ReadOnlySpan<RCTTilePathData> paths, ReadOnlySpan<RCTTileSurfaceData> surfaces, int mapWidth, int mapHeight)
+    public static RctTilePathData[] GetVisibleSurfaces(PathMaterialLibrary materials, ReadOnlySpan<RctTilePathData> paths, ReadOnlySpan<RctTileSurfaceData> surfaces, int mapWidth, int mapHeight)
     {
         if (surfaces.Length < checked(mapWidth * mapHeight))
             throw new InvalidDataException("OpenRCT2 returned fewer terrain surfaces than the map dimensions require.");
 
         var builders = new Dictionary<uint, PathTypeGeometryBuilder>();
-        var visible = new List<RCTTilePathData>();
+        var visible = new List<RctTilePathData>();
 
         foreach (var path in paths) {
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
@@ -35,8 +35,8 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         return visible.ToArray();
     }
 
-    public PathMeshData Build(ReadOnlySpan<RCTTilePathData> paths, ReadOnlySpan<RCTTrackElementData> tracks,
-        ReadOnlySpan<RCTRideEntranceData> entrances, ReadOnlySpan<RCTTileSurfaceData> surfaces,
+    public PathMeshData Build(ReadOnlySpan<RctTilePathData> paths, ReadOnlySpan<RctTrackElementData> tracks,
+        ReadOnlySpan<RctRideEntranceData> entrances, ReadOnlySpan<RctTileSurfaceData> surfaces,
         MapOccupancyMap occupancy, int mapWidth, int mapHeight)
     {
         if (surfaces.Length < checked(mapWidth * mapHeight))
@@ -45,7 +45,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         if (occupancy.Width != mapWidth || occupancy.Height != mapHeight)
             throw new InvalidDataException("The occupancy map dimensions do not match the terrain map.");
 
-        var pathsByRegion = new Dictionary<RenderRegionCoordinate, List<RCTTilePathData>>();
+        var pathsByRegion = new Dictionary<RenderRegionCoordinate, List<RctTilePathData>>();
 
         foreach (var path in paths) {
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
@@ -59,21 +59,21 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
                 path.TileY / RenderRegionLayout.RegionSizeInTiles);
 
             if (!pathsByRegion.TryGetValue(region, out var regionPaths)) {
-                regionPaths = new List<RCTTilePathData>();
+                regionPaths = new List<RctTilePathData>();
                 pathsByRegion.Add(region, regionPaths);
             }
 
             regionPaths.Add(path);
         }
 
-        var buildingPlatformsByRegion = new Dictionary<RenderRegionCoordinate, List<RCTTilePathData>>();
+        var buildingPlatformsByRegion = new Dictionary<RenderRegionCoordinate, List<RctTilePathData>>();
         foreach (var track in tracks) {
             if (track.IsShopOrFacility == 0) continue;
             AddBuildingPlatform(track.TileX, track.TileY, track.BaseHeight, track.Direction);
         }
 
         foreach (var entrance in entrances) {
-            if (entrance.EntranceType is not (RCTRideEntranceType.Entrance or RCTRideEntranceType.Exit))
+            if (entrance.EntranceType is not (RctRideEntranceType.Entrance or RctRideEntranceType.Exit))
                 throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance type {(byte)entrance.EntranceType}.");
             AddBuildingPlatform(entrance.TileX, entrance.TileY, entrance.BaseHeight, entrance.Direction);
         }
@@ -95,19 +95,19 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
                 tileX / RenderRegionLayout.RegionSizeInTiles,
                 tileY / RenderRegionLayout.RegionSizeInTiles);
             if (!buildingPlatformsByRegion.TryGetValue(region, out var platforms)) {
-                platforms = new List<RCTTilePathData>();
+                platforms = new List<RctTilePathData>();
                 buildingPlatformsByRegion.Add(region, platforms);
             }
 
             // Native neSw wooden supports rotate to nwSe for odd directions.
-            platforms.Add(new RCTTilePathData {
+            platforms.Add(new RctTilePathData {
                 TileX = tileX,
                 TileY = tileY,
                 BaseZ = baseHeight,
                 RailingsIdHash = woodenRailingIdHash,
                 SupportOrientation = (direction & 1) == 0
-                    ? RCTPathSupportOrientation.NorthEastSouthWest
-                    : RCTPathSupportOrientation.NorthWestSouthEast
+                    ? RctPathSupportOrientation.NorthEastSouthWest
+                    : RctPathSupportOrientation.NorthWestSouthEast
             });
         }
 

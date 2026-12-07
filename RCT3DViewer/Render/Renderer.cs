@@ -60,6 +60,7 @@ internal sealed class Renderer : IDisposable
         this.parkFactory = parkFactory;
         this.commands = commands;
         this.options = options;
+
         ui.PerformanceStatistics = frameCoordinator.PerformanceStatistics;
     }
 
@@ -196,7 +197,7 @@ internal sealed class Renderer : IDisposable
             loadingParkPath = parkPath;
             ui.BeginParkLoad(parkPath);
             ui.SetParkLoadStatus("Initializing OpenRCT2 and park rendering assets...");
-            startupTask = parkFactory.StartAsync(paths.Effective, options.LibraryPath, ui.AppliedGraphicsOptions);
+            startupTask = parkFactory.StartAsync(paths.Saved, options.LibraryPath, ui.AppliedGraphicsOptions);
         }
         catch (Exception ex) {
             FailParkLoad(ex);

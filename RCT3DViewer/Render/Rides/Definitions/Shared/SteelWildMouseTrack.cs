@@ -17,7 +17,7 @@ internal class SteelWildMouseTrack
     private static readonly TrackRailSpecularData railSpecular = new(120, 40);
 
 
-    public static TrackPart Build(RCTTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

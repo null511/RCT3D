@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using RCT3D.Configuration;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
-using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
 using RCT3D.Render.UI;
@@ -13,7 +12,6 @@ namespace RCT3D.Render.Park;
 internal sealed class ParkScreenFactory(
     VulkanRenderResources resources,
     ViewerUiController ui,
-    GraphicsOptionsStore graphicsOptionsStore,
     ILogger<ParkScreenFactory> logger)
 {
     public Task<ParkStartupData> StartAsync(GamePathSettings paths, string libraryPath, GraphicsOptionsSettings graphicsOptions)
@@ -28,9 +26,6 @@ internal sealed class ParkScreenFactory(
                 throw new InvalidOperationException($"OpenRCT2 adapter DLL does not exist: '{libraryPath}'.");
 
             var openRCT2 = GamePathSettingsStore.ResolveDirectoryPath(paths.OpenRCT2Path!);
-            var rct2 = GamePathSettingsStore.ResolveDirectoryPath(paths.Rct2Path!);
-            var rct1 = GamePathSettingsStore.ResolveDirectoryPath(paths.Rct1Path!);
-            RideVehicleDefinitions.Initialize(openRCT2);
 
             var assetRoot = Path.Combine(AppContext.BaseDirectory, "Assets");
             var missingTexturePath = Path.Combine(assetRoot, "terrain_surface", "missing.png");
@@ -40,23 +35,38 @@ internal sealed class ParkScreenFactory(
             var trees = new VegetationBuilder(assetRoot);
 
             logger.LogInformation("Starting the OpenRCT2 park session");
-            var simulation = new SimulationBridge(libraryPath, openRCT2, rct2, rct1);
+            var simulation = new SimulationBridge(libraryPath, openRCT2);
             return new ParkStartupData(simulation, terrainMaterials, pathMaterials, accessories, trees, graphicsOptions);
         });
     }
 
     public ParkScreen Create(ParkStartupData startup)
     {
+        ParkRenderSession? session = null;
+
         try {
-            return new ParkScreen(graphicsOptionsStore, resources, ui, startup);
+            session = new ParkRenderSession(resources, startup);
+            return new ParkScreen(resources, ui, startup, session);
         }
         catch (Exception failure) {
+            Exception? shutdownFailure = null;
+
+            try {
+                session?.Dispose();
+            }
+            catch (Exception ex) {
+                shutdownFailure = ex;
+            }
+
             try {
                 startup.Dispose();
             }
-            catch (Exception shutdownFailure) {
-                throw new AggregateException("Park creation and shutdown failed.", failure, shutdownFailure);
+            catch (Exception ex) {
+                shutdownFailure = shutdownFailure is null ? ex : new AggregateException(shutdownFailure, ex);
             }
+
+            if (shutdownFailure is not null)
+                throw new AggregateException("Park creation and shutdown failed.", failure, shutdownFailure);
 
             throw;
         }

@@ -3,20 +3,20 @@ using RCT3D.Interop.Models;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
 
-internal class CurveTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
+internal class CurveTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RCTTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries) =>
         throw new InvalidOperationException("Curved track geometry must be built from a complete piece.");
 
-    protected virtual float GetRollBegin(in RCTTrackElementData track, float bankAngleDegrees) => 0.0f;
-    protected virtual float GetRollEnd(in RCTTrackElementData track, float bankAngleDegrees) => 0.0f;
+    protected virtual float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) => 0.0f;
+    protected virtual float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) => 0.0f;
     protected virtual bool SmoothRollTransition => false;
     protected virtual float GetControlLength(Vector3 start, Vector3 end) => Vector3.Distance(start, end) * 0.4f;
     protected virtual int GetSubdivisions(int trackCount) => trackCount * TrackCenterlineGeometry.CurveSubdivisionsPerTile;
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         if (tracks.IsEmpty) return;
 
@@ -59,72 +59,72 @@ internal class CurveTrackPieceBuilder(RCTTrackElementType pieceType) : TrackPiec
     }
 }
 
-internal sealed class SteepQuarterTurnTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal sealed class SteepQuarterTurnTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
     protected override int GetSubdivisions(int trackCount) =>
         Math.Max(trackCount * TrackCenterlineGeometry.CurveSubdivisionsPerTile, 32);
 }
 
-internal sealed class BankedCurveTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal sealed class BankedCurveTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
     protected override bool SmoothRollTransition => true;
 
-    protected override float GetRollBegin(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) =>
         TrackCenterlineGeometry.GetRollRadians(track.RollBegin, bankAngleDegrees);
-    protected override float GetRollEnd(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) =>
         TrackCenterlineGeometry.GetRollRadians(track.RollEnd, bankAngleDegrees);
 }
 
-internal sealed class CorkscrewTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal sealed class CorkscrewTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
     private const float HalfTwist = MathF.PI;
 
-    private bool IsUp => PieceType is RCTTrackElementType.LeftCorkscrewUp
-        or RCTTrackElementType.RightCorkscrewUp
-        or RCTTrackElementType.LeftLargeCorkscrewUp
-        or RCTTrackElementType.RightLargeCorkscrewUp;
-    private float SignedHalfTwist => PieceType is RCTTrackElementType.LeftCorkscrewUp
-        or RCTTrackElementType.LeftCorkscrewDown
-        or RCTTrackElementType.LeftLargeCorkscrewUp
-        or RCTTrackElementType.LeftLargeCorkscrewDown
+    private bool IsUp => PieceType is RctTrackElementType.LeftCorkscrewUp
+        or RctTrackElementType.RightCorkscrewUp
+        or RctTrackElementType.LeftLargeCorkscrewUp
+        or RctTrackElementType.RightLargeCorkscrewUp;
+    private float SignedHalfTwist => PieceType is RctTrackElementType.LeftCorkscrewUp
+        or RctTrackElementType.LeftCorkscrewDown
+        or RctTrackElementType.LeftLargeCorkscrewUp
+        or RctTrackElementType.LeftLargeCorkscrewDown
         ? HalfTwist
         : -HalfTwist;
 
-    protected override float GetRollBegin(in RCTTrackElementData track, float bankAngleDegrees) => IsUp ? 0.0f : SignedHalfTwist;
-    protected override float GetRollEnd(in RCTTrackElementData track, float bankAngleDegrees) => IsUp ? SignedHalfTwist : 0.0f;
+    protected override float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) => IsUp ? 0.0f : SignedHalfTwist;
+    protected override float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) => IsUp ? SignedHalfTwist : 0.0f;
     protected override bool SmoothRollTransition => true;
 }
 
-internal sealed class ZeroGRollTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal sealed class ZeroGRollTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
-    private bool IsUp => PieceType is RCTTrackElementType.LeftZeroGRollUp
-        or RCTTrackElementType.RightZeroGRollUp
-        or RCTTrackElementType.LeftLargeZeroGRollUp
-        or RCTTrackElementType.RightLargeZeroGRollUp;
-    private float SignedHalfTwist => PieceType is RCTTrackElementType.LeftZeroGRollUp
-        or RCTTrackElementType.LeftZeroGRollDown
-        or RCTTrackElementType.LeftLargeZeroGRollUp
-        or RCTTrackElementType.LeftLargeZeroGRollDown
+    private bool IsUp => PieceType is RctTrackElementType.LeftZeroGRollUp
+        or RctTrackElementType.RightZeroGRollUp
+        or RctTrackElementType.LeftLargeZeroGRollUp
+        or RctTrackElementType.RightLargeZeroGRollUp;
+    private float SignedHalfTwist => PieceType is RctTrackElementType.LeftZeroGRollUp
+        or RctTrackElementType.LeftZeroGRollDown
+        or RctTrackElementType.LeftLargeZeroGRollUp
+        or RctTrackElementType.LeftLargeZeroGRollDown
         ? MathF.PI
         : -MathF.PI;
 
-    protected override float GetRollBegin(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) =>
         IsUp ? 0.0f : -SignedHalfTwist;
-    protected override float GetRollEnd(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) =>
         IsUp ? SignedHalfTwist : 0.0f;
     protected override bool SmoothRollTransition => true;
     protected override int GetSubdivisions(int trackCount) =>
         Math.Max(base.GetSubdivisions(trackCount), 32);
 }
 
-internal class DiagonalTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal class DiagonalTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
-    protected override float GetRollBegin(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) =>
         TrackCenterlineGeometry.GetRollRadians(track.RollBegin, bankAngleDegrees);
-    protected override float GetRollEnd(in RCTTrackElementData track, float bankAngleDegrees) =>
+    protected override float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) =>
         TrackCenterlineGeometry.GetRollRadians(track.RollEnd, bankAngleDegrees);
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         if (tracks.IsEmpty) return;
 
@@ -158,13 +158,13 @@ internal class DiagonalTrackPieceBuilder(RCTTrackElementType pieceType) : CurveT
     }
 }
 
-internal sealed class DiagonalFlatTrackPieceBuilder() : DiagonalTrackPieceBuilder(RCTTrackElementType.DiagFlat);
+internal sealed class DiagonalFlatTrackPieceBuilder() : DiagonalTrackPieceBuilder(RctTrackElementType.DiagFlat);
 
-internal sealed class HelixTrackPieceBuilder(RCTTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
+internal sealed class HelixTrackPieceBuilder(RctTrackElementType pieceType) : CurveTrackPieceBuilder(pieceType)
 {
-    private readonly RCTTrackElementType pieceType = pieceType;
+    private readonly RctTrackElementType pieceType = pieceType;
 
-    public override void AddPiece(ReadOnlySpan<RCTTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RCTPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
     {
         if (tracks.IsEmpty) return;
 
@@ -183,10 +183,10 @@ internal sealed class HelixTrackPieceBuilder(RCTTrackElementType pieceType) : Cu
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit;
 
-        var turnLeft = pieceType is RCTTrackElementType.LeftHalfBankedHelixUpSmall
-            or RCTTrackElementType.LeftHalfBankedHelixDownSmall
-            or RCTTrackElementType.LeftHalfBankedHelixUpLarge
-            or RCTTrackElementType.LeftHalfBankedHelixDownLarge;
+        var turnLeft = pieceType is RctTrackElementType.LeftHalfBankedHelixUpSmall
+            or RctTrackElementType.LeftHalfBankedHelixDownSmall
+            or RctTrackElementType.LeftHalfBankedHelixUpLarge
+            or RctTrackElementType.LeftHalfBankedHelixDownLarge;
 
         var centerline = TrackCenterlineGeometry.CreateSemicirclePoints(
             start, end, startDirection, endDirection, turnLeft, tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile);

@@ -10,7 +10,7 @@ internal sealed class SuspendedSwingingCoaster : RideDefinition
     private static readonly TrackRailSpecularData railSpecular = new(160, 0);
 
 
-    public SuspendedSwingingCoaster() : base(RCTRideType.SuspendedSwingingCoaster)
+    public SuspendedSwingingCoaster() : base(RctRideType.SuspendedSwingingCoaster)
     {
         CenterlineHeightOffset = 3.0f;
 
@@ -21,7 +21,7 @@ internal sealed class SuspendedSwingingCoaster : RideDefinition
         //Vehicles.LocalOffset = -0.5f;
     }
 
-    protected override TrackPart GetTrackShape(RCTTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
         const float railSeparation = 0.53f;
         const float railRadius = 0.07f;
