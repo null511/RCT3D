@@ -27,6 +27,7 @@ internal sealed class ViewerUiController(
     private bool _showDebug;
     private bool _debugTrackPaths;
     private bool _rideViewpoints;
+    private bool _showPeeps = true;
     private bool _showParkLoadError;
     private string? _uiSpriteError;
     private bool _showUiSpriteError;
@@ -51,12 +52,14 @@ internal sealed class ViewerUiController(
     public uint DebugView => (uint)_debugView;
     public bool DebugTrackPaths => _debugTrackPaths;
     public bool RideViewpoints => _rideViewpoints;
+    public bool ShowPeeps => _showPeeps;
     public float LookAheadDistance => settings.LookAheadDistance;
     public float Sharpening => settings.Sharpening;
     public float MipBias => settings.MipBias;
     public float RidesRenderDistance => settings.RidesRenderDistance;
     public float SupportsRenderDistance => settings.SupportsRenderDistance;
     public float SceneryRenderDistance => settings.SceneryRenderDistance;
+    public float PeepsRenderDistance => settings.PeepsRenderDistance;
     public bool ShadowMappingEnabled => settings.ShadowMappingEnabled;
     public float ShadowRadius => settings.ShadowRadius;
     public uint ShadowResolution => settings.ShadowResolution;
@@ -233,6 +236,7 @@ internal sealed class ViewerUiController(
                 if (ImGui.MenuItem("Peep Mode", "P", peepModeEnabled))
                     togglePeepMode();
                 ImGui.Separator();
+                ImGui.MenuItem("Show Peeps", string.Empty, ref _showPeeps);
                 settings.DrawOptionsMenu(applyFieldOfView);
                 ImGui.MenuItem("Debug Options", "F3", ref _showDebugPanel);
                 ImGui.EndPopup();
@@ -455,6 +459,6 @@ internal sealed class ViewerUiController(
 
 
     private static readonly string[] DebugViewOptions = {
-        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission"
+        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld"
     };
 }

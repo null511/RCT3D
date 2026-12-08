@@ -9,7 +9,7 @@ namespace RCT3D.Render;
 
 internal sealed class PeepModeController(CameraManager camera, ParkSceneController scene)
 {
-    private const float EyeHeight = 1.2f;
+    private const float EyeHeight = 14.5f * WorldUnits.NativeUnit;
     private const float PlacementRadius = 4.5f;
     private const float WalkingSpeed = 2.8f;
     private const float RunningSpeed = 7.0f;

@@ -15,7 +15,8 @@ internal sealed class BoatHire : RideDefinition
         SmoothMovement = true;
 
         StationBuilder = new DefaultTrackStationBuilder {
-            HasBottomPlatform = false,
+            HasBase = false,
+            PlatformHeight = 0.25f,
         };
     }
 

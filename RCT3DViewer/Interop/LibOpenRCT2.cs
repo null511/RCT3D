@@ -7,7 +7,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 57;
+    private const uint ExpectedAbiVersion = 59;
     private const int DateTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 40;
     private const int ExpectedPeepDataSize = 26;
@@ -59,6 +59,21 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CopyPaletteDataDelegate(IntPtr context, RctPaletteEntry* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyPeepRenderSecondaryBaseRemapDelegate(IntPtr context, byte* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int PeepRenderCatalogDelegate(IntPtr context, uint* ids, ulong capacity, out ulong count, out ulong version);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int PeepRenderRemapsDelegate(IntPtr context, byte* output, ulong capacity, out uint colourCount);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int PeepRenderSpriteDelegate(IntPtr context, uint id, out RctPeepRenderSpriteInfo info, byte* indices, byte* coverage, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyPeepRenderDataDelegate(IntPtr context, RctPeepRenderData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int AdvanceSimulationDelegate(IntPtr context);
@@ -141,6 +156,13 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly GetRideEntranceCountDelegate _getRideEntranceCount;
     private readonly CopyRideEntranceDataDelegate _copyRideEntranceData;
     private readonly CopyPaletteDataDelegate _copyPaletteData;
+    private readonly CopyPaletteDataDelegate _copyPeepRenderPalette;
+    private readonly CopyPeepRenderSecondaryBaseRemapDelegate _copyPeepRenderSecondaryBaseRemap;
+    private readonly PeepRenderCatalogDelegate _getPeepRenderCatalog;
+    private readonly PeepRenderRemapsDelegate _copyPeepRenderRemaps;
+    private readonly PeepRenderSpriteDelegate _copyPeepRenderSprite;
+    private readonly GetVehicleCountDelegate _getPeepRenderCount;
+    private readonly CopyPeepRenderDataDelegate _copyPeepRenderData;
     private readonly AdvanceSimulationDelegate _advanceSimulation;
     private readonly PauseStateDelegate _getPauseState;
     private readonly PauseStateDelegate _togglePause;
@@ -232,6 +254,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
                 throw new InvalidOperationException("Managed audio snapshots do not match the OpenRCT2 adapter ABI.");
 
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
+            if (Marshal.SizeOf<RctPeepRenderData>() != 50 || Marshal.SizeOf<RctPeepRenderSpriteInfo>() != 9)
+                throw new InvalidOperationException("Managed peep render data does not match the OpenRCT2 adapter ABI.");
             if (Marshal.SizeOf<RctVehiclePathSample>() != 48
                 || Marshal.OffsetOf<RctVehiclePathSample>(nameof(RctVehiclePathSample.TrackLocationX)).ToInt32() != 28)
                 throw new InvalidOperationException("RCTVehiclePathSample must match the 48-byte OpenRCT2 adapter ABI layout.");
@@ -250,6 +274,13 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _getRideEntranceCount = Bind<GetRideEntranceCountDelegate>("rct3d_openrct2_get_ride_entrance_count");
             _copyRideEntranceData = Bind<CopyRideEntranceDataDelegate>("rct3d_openrct2_copy_ride_entrance_data");
             _copyPaletteData = Bind<CopyPaletteDataDelegate>("rct3d_openrct2_copy_palette_data");
+            _copyPeepRenderPalette = Bind<CopyPaletteDataDelegate>("rct3d_openrct2_copy_peep_render_palette");
+            _copyPeepRenderSecondaryBaseRemap = Bind<CopyPeepRenderSecondaryBaseRemapDelegate>("rct3d_openrct2_copy_peep_render_secondary_base_remap");
+            _getPeepRenderCatalog = Bind<PeepRenderCatalogDelegate>("rct3d_openrct2_get_peep_render_catalog");
+            _copyPeepRenderRemaps = Bind<PeepRenderRemapsDelegate>("rct3d_openrct2_copy_peep_render_remaps");
+            _copyPeepRenderSprite = Bind<PeepRenderSpriteDelegate>("rct3d_openrct2_copy_peep_render_sprite");
+            _getPeepRenderCount = Bind<GetVehicleCountDelegate>("rct3d_openrct2_get_peep_render_count");
+            _copyPeepRenderData = Bind<CopyPeepRenderDataDelegate>("rct3d_openrct2_copy_peep_render_data");
             _advanceSimulation = Bind<AdvanceSimulationDelegate>("rct3d_openrct2_advance_simulation");
             _getPauseState = Bind<PauseStateDelegate>("rct3d_openrct2_get_pause_state");
             _togglePause = Bind<PauseStateDelegate>("rct3d_openrct2_toggle_pause");
@@ -375,6 +406,64 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RctPaletteEntry* pointer = output)
             ThrowIfFailed(_copyPaletteData(_context, pointer, (ulong)output.Length));
+    }
+
+    public (RctPaletteEntry[] Palette, int ColourCount, byte[] Remaps, byte[] SecondaryBaseRemap) ReadPeepRenderPalette()
+    {
+        var palette = new RctPaletteEntry[256];
+        fixed (RctPaletteEntry* p = palette)
+            ThrowIfFailed(_copyPeepRenderPalette(_context, p, 256));
+        ThrowIfFailed(_copyPeepRenderRemaps(_context, null, 0, out var colourCount));
+        var remaps = new byte[checked((int)colourCount * 256)];
+        fixed (byte* p = remaps)
+            ThrowIfFailed(_copyPeepRenderRemaps(_context, p, (ulong)remaps.Length, out _));
+        var secondaryBaseRemap = new byte[256];
+        fixed (byte* p = secondaryBaseRemap)
+            ThrowIfFailed(_copyPeepRenderSecondaryBaseRemap(_context, p, 256));
+        return (palette, (int)colourCount, remaps, secondaryBaseRemap);
+    }
+
+    public ulong GetPeepRenderCatalogVersion()
+    {
+        ThrowIfFailed(_getPeepRenderCatalog(_context, null, 0, out _, out var version));
+        return version;
+    }
+
+    public (ulong Version, uint[] Ids) ReadPeepRenderCatalog()
+    {
+        ThrowIfFailed(_getPeepRenderCatalog(_context, null, 0, out var count, out var version));
+        if (count > int.MaxValue) throw new InvalidOperationException("Peep sprite catalog is too large.");
+        var ids = new uint[(int)count];
+        if (count != 0) {
+            ulong actual, actualVersion;
+            fixed (uint* p = ids)
+                ThrowIfFailed(_getPeepRenderCatalog(_context, p, count, out actual, out actualVersion));
+            if (actual != count || actualVersion != version)
+                throw new InvalidOperationException("Peep catalog changed during its read.");
+        }
+        return (version, ids);
+    }
+
+    public (RctPeepRenderSpriteInfo Info, byte[] Indices, byte[] Coverage) ReadPeepRenderSprite(uint id)
+    {
+        ThrowIfFailed(_copyPeepRenderSprite(_context, id, out var info, null, null, 0));
+        var size = checked(info.Width * info.Height);
+        var indices = new byte[size];
+        var coverage = new byte[size];
+        fixed (byte* i = indices)
+        fixed (byte* c = coverage)
+            ThrowIfFailed(_copyPeepRenderSprite(_context, id, out info, i, c, (ulong)size));
+        return (info, indices, coverage);
+    }
+
+    public RctPeepRenderData[] ReadPeepRenderData()
+    {
+        ThrowIfFailed(_getPeepRenderCount(_context, out var count));
+        if (count > int.MaxValue) throw new InvalidOperationException("Too many peep entities.");
+        var result = new RctPeepRenderData[(int)count];
+        fixed (RctPeepRenderData* p = result)
+            ThrowIfFailed(_copyPeepRenderData(_context, p, count));
+        return result;
     }
 
     public void AdvanceSimulation() => ThrowIfFailed(_advanceSimulation(_context));

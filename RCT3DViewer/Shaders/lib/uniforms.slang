@@ -44,4 +44,5 @@ enum DebugView : uint {
 	SpecularMetalness = 5,
 	SpecularSss = 6,
 	SpecularEmission = 7,
+	Whiteworld = 8,
 };

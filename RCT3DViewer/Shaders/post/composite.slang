@@ -50,7 +50,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float4 normalsMap = defer_normals.Load(pos);
         float4 specularMap = defer_specular.Load(pos);
 
-        float3 albedo = albedoMap.rgb;
+        float3 albedo = sceneUniforms.debugView == DebugView.Whiteworld ? 0.85 : albedoMap.rgb;
         float3 geoNormal = octohedral::decode(normalsMap.xy);
         float3 texNormal = octohedral::decode(normalsMap.zw);
 
@@ -119,7 +119,12 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
 
 
-        color = ambientLight * (1.0 - fresnel_sky) * ao;
+        //color = ambientLight * (1.0 - fresnel_sky) * ao;
+        color = ambientLight;
+
+        if (ao > 0.0) {
+            color = ambientLight * (1.0 - fresnel_sky) * ao;
+        }
 
         color += (1.0 - fresnel_sun) * (diffuseNdotL / PI) * sunLight * shadowVisibility;
 
@@ -129,7 +134,9 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         color *= albedo;
 
-        color += specular;
+        if (ao > 0.0) {
+            color += specular;
+        }
 
         // TODO: why does this exist?
         if (normalsMap.x < 0.0)

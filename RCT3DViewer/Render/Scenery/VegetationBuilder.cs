@@ -8,6 +8,7 @@ namespace RCT3D.Render.Scenery;
 internal sealed class VegetationBuilder
 {
     private const bool UseUpNormals = true;
+    internal static readonly float PixelToWorld = WorldUnits.TileSize * MathF.Sqrt(2.0f) / 64.0f;
 
     private readonly Dictionary<uint, (string ObjectId, string Path)> texturesByObjectIdHash = new();
     private readonly Dictionary<uint, ImportedModelMesh[]?> builtByObjectIdHash = new();
@@ -95,8 +96,8 @@ internal sealed class VegetationBuilder
             MetallicRoughnessTexture: textures.Specular,
             HasPackedPbrTextures: true);
 
-        var halfWidth = textures.BaseColor.Width * 0.25f * WorldUnits.NativeUnit;
-        var height = textures.BaseColor.Height * WorldUnits.NativeUnit;
+        var halfWidth = textures.BaseColor.Width * 0.25f * PixelToWorld;
+        var height = textures.BaseColor.Height * PixelToWorld;
         var uInset = 0.5f / textures.BaseColor.Width;
         var vInset = 0.5f / textures.BaseColor.Height;
         var northUMin = uInset;
@@ -106,7 +107,7 @@ internal sealed class VegetationBuilder
         var vertices = new List<ImportedModelVertex>(16);
         var indices = new List<uint>(24);
 
-        var minY = (textures.GroundAnchorY - textures.BaseColor.Height) * WorldUnits.NativeUnit;
+        var minY = (textures.GroundAnchorY - textures.BaseColor.Height) * PixelToWorld;
         var maxY = minY + height;
 
         AddPlane(vertices, indices, [

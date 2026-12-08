@@ -1,5 +1,8 @@
 {
-  "matches": [ "rct2.ride.zlog" ],
+  "matches": [
+    "rct1.ride.log_trains",
+    "rct2.ride.zlog"
+  ],
   "cars": [
     {
       "model": "car1.glb",

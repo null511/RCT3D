@@ -12,6 +12,7 @@ internal enum RendererWorkCategory
     Supports,
     Scenery,
     Vehicles,
+    Peeps,
     Other,
     Count
 }
@@ -45,9 +46,11 @@ internal sealed class RendererFrameProfile
     internal const int ShadowCascadeSceneryTiming = ShadowSceneryTiming + 1;
     private const int SceneryTypeTimingStart = ShadowCascadeSceneryTiming + RendererFrameSnapshot.CascadeCount;
     private const int SceneryTypePassCount = 2 + RendererFrameSnapshot.CascadeCount;
-    private const int TimingCount = SceneryTypeTimingStart + (int)SceneryProfileType.Count * SceneryTypePassCount;
+    internal const int PeepUpdateTiming = SceneryTypeTimingStart + (int)SceneryProfileType.Count * SceneryTypePassCount;
+    internal const int PeepDrawTiming = PeepUpdateTiming + 1;
+    private const int TimingCount = PeepDrawTiming + 1;
     private const string WaitingSummary = "Waiting for completed submissions";
-    private static readonly string[] CategoryLabels = ["Terrain", "Paths", "Tracks", "Supports", "Scenery", "Vehicles", "Other"];
+    private static readonly string[] CategoryLabels = ["Terrain", "Paths", "Tracks", "Supports", "Scenery", "Vehicles", "Peeps", "Other"];
     private readonly double[,] samples = new double[TimingCount, SampleCapacity];
     private readonly double[] scratch = new double[SampleCapacity];
     private readonly StringBuilder summaryBuilder = new(8192);
@@ -145,6 +148,16 @@ internal sealed class RendererFrameProfile
     internal void SetVehicleTime(long start)
     {
         if (Enabled && pending) recording.VehicleUpdatesMilliseconds = Elapsed(start);
+    }
+
+    internal void SetPeepUpdateTime(long start)
+    {
+        if (Enabled && pending) recording.PeepUpdatesMilliseconds = Elapsed(start);
+    }
+
+    internal void SetPeepDrawTime(long start)
+    {
+        if (Enabled && pending) recording.PeepDrawMilliseconds = Elapsed(start);
     }
 
     internal void AddMainGeometryTime(long start)
@@ -257,7 +270,7 @@ internal sealed class RendererFrameProfile
 
         recording.RecordingMilliseconds = Elapsed(start);
         recording.OtherRecordingMilliseconds = Math.Max(0, recording.RecordingMilliseconds
-            - recording.VisibilityAndRangesMilliseconds - recording.VehicleUpdatesMilliseconds
+            - recording.VisibilityAndRangesMilliseconds - recording.VehicleUpdatesMilliseconds - recording.PeepUpdatesMilliseconds
             - recording.MainGeometryMilliseconds
             - (recording.ShadowsEnabled ? recording.ShadowsMilliseconds : 0));
     }
@@ -340,6 +353,8 @@ internal sealed class RendererFrameProfile
         samples[6, nextSample] = completed.PresentationMilliseconds;
         samples[MainSceneryTiming, nextSample] = completed.MainSceneryMilliseconds;
         samples[ShadowSceneryTiming, nextSample] = completed.ShadowSceneryMilliseconds;
+        samples[PeepUpdateTiming, nextSample] = completed.PeepUpdatesMilliseconds;
+        samples[PeepDrawTiming, nextSample] = completed.PeepDrawMilliseconds;
 
         for (var i = 0; i < RendererFrameSnapshot.CascadeCount; i++) {
             samples[7 + i, nextSample] = completed.ShadowCascadeMilliseconds[i];
@@ -369,8 +384,10 @@ internal sealed class RendererFrameProfile
         AppendTiming(0, "Renderer record");
         AppendTiming(1, "  Visibility + ranges");
         AppendTiming(2, "  Vehicle updates");
+        AppendTiming(PeepUpdateTiming, "  Peep updates");
         AppendTiming(3, "  Main geometry");
         AppendTiming(MainSceneryTiming, "    Scenery");
+        AppendTiming(PeepDrawTiming, "    Peep draw recording");
         AppendTiming(4, "  Shadows");
         AppendTiming(ShadowSceneryTiming, "    Scenery (all cascades)");
         AppendTiming(5, "  Other recording");
@@ -575,9 +592,9 @@ internal sealed class SceneryBindingStatistics
 }
 
 /// <summary>
-/// CPU wall-clock milliseconds. Visibility/ranges, vehicles, main geometry, shadows and other
-/// partition Recording; cascades are nested inside Shadows. Main geometry includes opaque and water
-/// recording (including water sorting). Presentation is separate and only times final draw recording,
+/// CPU wall-clock milliseconds. Visibility/ranges, vehicles, peep updates, main geometry, shadows and other
+/// partition Recording; cascades are nested inside Shadows. Peep draw recording is nested in main geometry.
+/// Main geometry includes opaque and water recording (including water sorting). Presentation only times final draw recording,
 /// not swapchain presentation. Disabled shadows and unrecorded presentation use NaN; shadow work is zero.
 /// Main work includes final presentation; Other contains water, ride entrances and debug lines.
 /// Path structures are Paths, path/ride supports and railings are Supports, accessories are Scenery.
@@ -609,6 +626,8 @@ internal sealed class RendererFrameSnapshot
     public double RecordingMilliseconds { get; internal set; }
     public double VisibilityAndRangesMilliseconds { get; internal set; }
     public double VehicleUpdatesMilliseconds { get; internal set; }
+    public double PeepUpdatesMilliseconds { get; internal set; }
+    public double PeepDrawMilliseconds { get; internal set; }
     public double MainGeometryMilliseconds { get; internal set; }
     public double MainSceneryMilliseconds { get; internal set; }
     public double ShadowsMilliseconds { get; internal set; }
@@ -667,6 +686,8 @@ internal sealed class RendererFrameSnapshot
         RecordingMilliseconds = double.NaN;
         VisibilityAndRangesMilliseconds = 0;
         VehicleUpdatesMilliseconds = 0;
+        PeepUpdatesMilliseconds = 0;
+        PeepDrawMilliseconds = 0;
         MainGeometryMilliseconds = 0;
         MainSceneryMilliseconds = 0;
         ShadowsMilliseconds = double.NaN;

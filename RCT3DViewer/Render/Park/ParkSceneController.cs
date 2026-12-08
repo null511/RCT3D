@@ -9,10 +9,12 @@ using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
+using RCT3D.Render.Peep;
 using RCT3D.Render.Terrain;
 using RCT3D.Render.UI;
 using RCT3D.Simulation;
 using Serilog;
+using Silk.NET.Vulkan;
 using System.Diagnostics;
 using System.Numerics;
 
@@ -39,9 +41,14 @@ internal sealed class ParkSceneController(
     private readonly VehiclePoseResolver vehiclePoseResolver = new();
     private readonly VehicleRenderer vehicleRenderer = new();
     private readonly RideViewpointRenderer rideViewpoints = new();
+    private readonly PeepSceneRenderer peepRenderer = new(shared, targets);
 
     private Func<ushort, bool>? usesSmoothMovement;
     private TryGetCenterlinePoseDelegate? tryGetCenterlinePose;
+    private Task<PeepSpriteCatalog>? peepCatalogTask;
+    private long peepGeneration = -1;
+    private ulong peepCatalogVersion;
+    private long requestedPeepGeneration;
 
     private Task<ParkLoadResult>? parkLoadTask;
     private ParkLoadResult? pendingParkLoadResult;
@@ -245,6 +252,45 @@ internal sealed class ParkSceneController(
             ui.SetParkLoadStatus(Volatile.Read(ref parkLoadProgress));
 
         PrepareVehiclePoses();
+        if (IsReady && ui.ShowPeeps) {
+            try {
+                PreparePeepAssets();
+            }
+            catch (Exception ex) {
+                ClearParkState($"Failed to prepare peep sprites: {ex.Message}");
+            }
+        }
+    }
+
+    private void PreparePeepAssets()
+    {
+        var snapshot = simulation.PeepRender;
+        var palette = simulation.PeepPalette;
+        if (snapshot is null || palette is null || snapshot.ParkGeneration != palette.ParkGeneration) return;
+
+        if (peepCatalogTask is { IsCompleted: true } task) {
+            peepCatalogTask = null;
+            PeepSpriteCatalog? catalog = null;
+            try {
+                catalog = task.GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) {
+                Log.Debug("Peep sprite catalog request was cancelled when rendering was disabled");
+            }
+            catch (Exception ex) when (requestedPeepGeneration != snapshot.ParkGeneration) {
+                Log.Warning(ex, "Park changed before the peep sprite catalog request completed");
+            }
+            if (catalog is not null && catalog.ParkGeneration == snapshot.ParkGeneration && catalog.CatalogVersion == snapshot.CatalogVersion) {
+                peepRenderer.UpdateAssets(catalog, palette);
+                peepGeneration = catalog.ParkGeneration;
+                peepCatalogVersion = catalog.CatalogVersion;
+            }
+        }
+
+        if (peepCatalogTask is null && (peepGeneration != snapshot.ParkGeneration || peepCatalogVersion != snapshot.CatalogVersion)) {
+            requestedPeepGeneration = snapshot.ParkGeneration;
+            peepCatalogTask = simulation.ReadPeepCatalogAsync(requestedPeepGeneration);
+        }
     }
 
     private void ClearParkState(string failure)
@@ -528,6 +574,15 @@ internal sealed class ParkSceneController(
         }
     }
 
+    public void UpdatePeepInstances(uint currentFrame, ViewFrustum frustum, ReadOnlySpan<ViewFrustum> shadowFrusta) =>
+        peepRenderer.UpdateInstances(IsReady ? simulation.PeepRender : null,
+            camera.Mode == CameraMode.Peep ? simulation.ActivePeepEntityId : null, camera.Position, ui.PeepsRenderDistance, in frustum, shadowFrusta, currentFrame);
+
+    public void DrawPeeps(CommandBuffer commandBuffer, DescriptorSet uniforms) => peepRenderer.Draw(commandBuffer, uniforms, frameRenderer.Profile);
+
+    public void DrawPeepShadows(CommandBuffer commandBuffer, DescriptorSet uniforms, int cascade) =>
+        peepRenderer.DrawShadow(commandBuffer, uniforms, frameRenderer.Profile, cascade);
+
     public void FrameSubmitted() => vehicleRenderer.CommitMotionFrame();
 
     public void InvalidateVehicleMotionHistory() => vehicleRenderer.ClearMotionHistory();
@@ -578,7 +633,9 @@ internal sealed class ParkSceneController(
         ResetVehicleState();
         vehicleRenderer.Clear();
 
-        simulation.Dispose();
+        Cleanup.Aggregate(o => o
+            .Run(peepRenderer.Dispose)
+            .Run(simulation.Dispose));
     }
 
     private sealed record ParkLoadResult(

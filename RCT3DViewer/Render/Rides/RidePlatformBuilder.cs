@@ -1,10 +1,11 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Supports.Builders;
-using System.Numerics;
+using RCT3D.Render.Rides.Tracks;
 using Serilog;
+using System.Numerics;
 
-namespace RCT3D.Render.Rides.Tracks.Builders;
+namespace RCT3D.Render.Rides;
 
 [Flags]
 internal enum PlatformSideOpenings : byte

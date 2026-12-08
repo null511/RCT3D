@@ -107,10 +107,13 @@ internal sealed class ParkAudioController : IDisposable
             }
 
             var sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
-            if (activeSources.Contains(sourceKey) && engine.TryTakeFinishedSource(sourceKey)) {
+            if (activeSources.Contains(sourceKey) && engine.TryTakeFinishedSource(sourceKey))
                 state.Track = (state.Track + 1) % state.TrackCount;
-                sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
-            }
+
+            if (state.UnavailableTracks.Count >= state.TrackCount) continue;
+            while (state.UnavailableTracks.Contains(state.Track))
+                state.Track = (state.Track + 1) % state.TrackCount;
+            sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
 
             var assetKey = (ride.RideId, ride.MusicObjectIndex, state.Track);
             candidates.Add(new Candidate(sourceKey, () => GetMusic(assetKey), position, ui.MusicVolume,
@@ -123,17 +126,20 @@ internal sealed class ParkAudioController : IDisposable
 
         foreach (var candidate in candidates.OrderBy(c => c.Distance).Take(MaximumSources)) {
             if (candidate.MusicKey is { } musicKey) neededMusic.Add(musicKey);
-            if (reportedFailures.Contains($"playback:{candidate.Key}")) continue;
+            if (reportedFailures.Contains($"playback:{candidate.Key}")) {
+                if (candidate.MusicKey is { } failedKey) MarkMusicUnavailable(failedKey);
+                continue;
+            }
 
             var task = candidate.Load();
             if (!task.IsCompleted) continue;
 
-            if (task.IsFaulted) {
-                ReportOnce(candidate.Key, $"Could not load {candidate.Key}: {task.Exception!.GetBaseException().Message}");
+            if (task.IsFaulted || task.IsCanceled) {
+                var reason = task.IsCanceled ? "Asset loading was canceled." : task.Exception!.GetBaseException().Message;
+                ReportOnce(candidate.Key, $"Could not load {candidate.Key}: {reason}");
+                if (candidate.MusicKey is { } failedKey) MarkMusicUnavailable(failedKey);
                 continue;
             }
-
-            if (task.IsCanceled) continue;
 
             desired.Add(candidate.Key);
             ready.Add((candidate, task.Result));
@@ -150,6 +156,7 @@ internal sealed class ParkAudioController : IDisposable
             catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or NotSupportedException) {
                 desired.Remove(candidate.Key);
                 ReportOnce($"playback:{candidate.Key}", $"Audio source {candidate.Key} failed: {ex.Message}");
+                if (candidate.MusicKey is { } failedKey) MarkMusicUnavailable(failedKey);
             }
         }
 
@@ -158,10 +165,26 @@ internal sealed class ParkAudioController : IDisposable
 
         foreach (var key in music.Keys.ToArray())
             if (!neededMusic.Contains(key) && music[key].IsCompleted) {
-                if (music[key].IsFaulted)
-                    ReportOnce($"music:{key.RideId}", $"Could not load music for ride {key.RideId}: {music[key].Exception!.GetBaseException().Message}");
+                var task = music[key];
+                if (task.IsFaulted || task.IsCanceled) {
+                    var reason = task.IsCanceled ? "Asset loading was canceled." : task.Exception!.GetBaseException().Message;
+                    ReportOnce($"music:{key.RideId}:{key.ObjectIndex}:{key.Track}",
+                        $"Could not load music:{key.RideId}:{key.ObjectIndex}:{key.Track}: {reason}");
+                    MarkMusicUnavailable(key);
+                }
                 music.Remove(key);
             }
+    }
+
+    private void MarkMusicUnavailable((ushort RideId, ushort ObjectIndex, uint Track) key)
+    {
+        if (!musicStates.TryGetValue(key.RideId, out var state)
+            || state.ObjectIndex != key.ObjectIndex || key.Track >= state.TrackCount)
+            return;
+
+        if (state.UnavailableTracks.Add(key.Track) && state.UnavailableTracks.Count >= state.TrackCount)
+            ReportOnce($"music-unavailable:{key.RideId}:{key.ObjectIndex}",
+                $"No playable music tracks remain for ride {key.RideId} (music object {key.ObjectIndex}); music is disabled for this playlist until the park is reloaded or its music selection changes.");
     }
 
     private void AddVehicleCandidate(List<Candidate> candidates, Vector3 listener, RctVehicleAudio vehicle, Vector3 position, bool secondary)
@@ -257,6 +280,7 @@ internal sealed class ParkAudioController : IDisposable
         public ushort ObjectIndex { get; } = objectIndex;
         public uint TrackCount { get; } = trackCount;
         public uint Track { get; set; } = track;
+        public HashSet<uint> UnavailableTracks { get; } = new();
     }
 
     private readonly record struct Candidate(string Key, Func<Task<AudioAsset>> Load, Vector3 Position,

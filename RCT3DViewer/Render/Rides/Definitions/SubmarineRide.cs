@@ -12,7 +12,8 @@ internal sealed class SubmarineRide : RideDefinition
         CenterlineHeightOffset = -1.35f;
 
         StationBuilder = new DefaultTrackStationBuilder {
-            HasBottomPlatform = false,
+            HasBase = false,
+            PlatformHeight = 0.1f,
         };
     }
 

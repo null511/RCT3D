@@ -12,12 +12,12 @@ internal class ClassicMiniRollerCoaster : RideDefinition
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
 
-        //Vehicles.LocalOffset = 0.25f;
-
         SupportTrackOffset = 0.25f;
         SupportStyle = RideSupportStyle.MetalFork;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 0.75f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

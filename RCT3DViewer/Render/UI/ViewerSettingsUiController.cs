@@ -30,6 +30,7 @@ internal sealed class ViewerSettingsUiController
     private float ridesRenderDistance;
     private float supportsRenderDistance;
     private float sceneryRenderDistance;
+    private float peepsRenderDistance;
     private bool shadowMappingEnabled;
     private float shadowRadius;
     private uint appliedShadowResolution;
@@ -46,6 +47,7 @@ internal sealed class ViewerSettingsUiController
     public float RidesRenderDistance => ridesRenderDistance;
     public float SupportsRenderDistance => supportsRenderDistance;
     public float SceneryRenderDistance => sceneryRenderDistance;
+    public float PeepsRenderDistance => peepsRenderDistance;
     public bool ShadowMappingEnabled => appliedGraphicsOptions.ShadowMappingEnabled;
     public float ShadowRadius => shadowRadius;
     public uint ShadowResolution => appliedShadowResolution;
@@ -86,6 +88,7 @@ internal sealed class ViewerSettingsUiController
         ridesRenderDistance = settings.RidesRenderDistance;
         supportsRenderDistance = settings.SupportsRenderDistance;
         sceneryRenderDistance = settings.SceneryRenderDistance;
+        peepsRenderDistance = settings.PeepsRenderDistance;
         shadowMappingEnabled = settings.ShadowMappingEnabled;
         shadowRadius = settings.ShadowRadius;
         appliedShadowResolution = settings.ShadowResolution;
@@ -151,6 +154,7 @@ internal sealed class ViewerSettingsUiController
                 ImGui.SliderFloat("Rides", ref ridesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.SliderFloat("Supports", ref supportsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.SliderFloat("Scenery", ref sceneryRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Peeps", ref peepsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.TextDisabled("World-space units; 0.0 = unlimited. Supports includes path supports.");
                 ImGui.SeparatorText("Shadows");
                 ImGui.Checkbox("Shadow Mapping", ref shadowMappingEnabled);
@@ -238,6 +242,7 @@ internal sealed class ViewerSettingsUiController
         ridesRenderDistance = appliedGraphicsOptions.RidesRenderDistance;
         supportsRenderDistance = appliedGraphicsOptions.SupportsRenderDistance;
         sceneryRenderDistance = appliedGraphicsOptions.SceneryRenderDistance;
+        peepsRenderDistance = appliedGraphicsOptions.PeepsRenderDistance;
         shadowMappingEnabled = appliedGraphicsOptions.ShadowMappingEnabled;
         shadowRadius = appliedGraphicsOptions.ShadowRadius;
         selectedShadowResolution = appliedShadowResolution;
@@ -273,6 +278,7 @@ internal sealed class ViewerSettingsUiController
         RidesRenderDistance = ridesRenderDistance,
         SupportsRenderDistance = supportsRenderDistance,
         SceneryRenderDistance = sceneryRenderDistance,
+        PeepsRenderDistance = peepsRenderDistance,
         ShadowMappingEnabled = shadowMappingEnabled,
         ShadowResolution = selectedShadowResolution,
         ShadowRadius = shadowRadius

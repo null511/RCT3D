@@ -35,7 +35,7 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
             graphics.CreatePipeline();
             var mesh = batches[0].Mesh;
             var texture = batches[0].Material.BaseColorTexture ?? throw new InvalidDataException("Vegetation texture is missing.");
-            var halfWidth = texture.Width * 0.25f * WorldUnits.NativeUnit;
+            var halfWidth = texture.Width * 0.25f * VegetationBuilder.PixelToWorld;
             if (mesh.Vertices.Length != 16 || mesh.Indices.Length != 24)
                 throw new InvalidDataException("Unexpected fallback vegetation mesh topology.");
             var vertices = new ModelVertex[mesh.Vertices.Length];
@@ -55,8 +55,8 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
             foreach (var batch in batches) {
                 var image = batch.Material.BaseColorTexture ?? throw new InvalidDataException("Vegetation texture is missing.");
                 var materialIndex = textureHeap.AddMaterial(ModelMaterialLibrary.FromImportedMaterial(batch.Material));
-                var dimensions = new Vector4(image.Width * 0.25f * WorldUnits.NativeUnit,
-                    image.Height * WorldUnits.NativeUnit, 0.5f / image.Width, 0.5f / image.Height);
+                var dimensions = new Vector4(image.Width * 0.25f * VegetationBuilder.PixelToWorld,
+                    image.Height * VegetationBuilder.PixelToWorld, 0.5f / image.Width, 0.5f / image.Height);
                 foreach (var region in batch.Regions) {
                     if (!regions.TryGetValue(region.Region, out var builder)) {
                         builder = new RegionBuilder(region.Bounds);

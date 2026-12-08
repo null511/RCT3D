@@ -41,6 +41,7 @@ internal sealed class ParkScreen : IViewerScreen
         camera = new CameraManager { FieldOfViewDegrees = startup.GraphicsOptions.FieldOfView };
 
         frameRenderer = new FrameRenderer(shared, targets, renderSession.Geometry, renderSession.Models, ui, camera);
+        startup.Simulation.PeepRenderingEnabled = ui.ShowPeeps;
         scene = new ParkSceneController(startup.Simulation, shared, targets, renderSession.Geometry, renderSession.Models, ui, camera, frameRenderer);
         peepMode = new PeepModeController(camera, scene);
         audio = new ParkAudioController(startup.Simulation, ui);
@@ -96,13 +97,14 @@ internal sealed class ParkScreen : IViewerScreen
             ui.LoadedParkName, extent.Width, extent.Height, shared.SwapchainResources!.PresentMode.ToString(),
             camera.Position, camera.Mode.ToString(), camera.CaptureView(), camera.FieldOfViewDegrees, scene.IsPaused, ui.TaaEnabled, ui.WireframeEnabled,
             ui.ShadowMappingEnabled, ui.ShadowResolution, ui.ShadowRadius,
-            ui.RidesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance);
+            ui.RidesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance, ui.PeepsRenderDistance, ui.ShowPeeps);
 
         ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused, scene.ParkStatus, uiSprites,
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,
             frameRenderer.ShadowVisibilityMetrics, scene.GetTrackElementsAtTile(tileX, tileY),
             scene.TogglePause, camera.Mode, peepMode.SelectCameraMode, peepMode.IsEnabled, peepMode.StatusMessage,
             peepMode.Toggle, QueueShadowSettings, ApplyFieldOfView, shared.DeviceContext!.SupportsWireframe);
+        scene.Simulation.PeepRenderingEnabled = ui.ShowPeeps;
     }
 
     private void QueueShadowSettings(uint resolution, float radius) => pendingShadows = (resolution, radius);
@@ -124,7 +126,7 @@ internal sealed class ParkScreen : IViewerScreen
     public void Record(CommandBuffer commandBuffer, uint imageIndex, uint currentFrame) =>
         frameRenderer.Record(commandBuffer, imageIndex, currentFrame, scene.TerrainMesh, scene.PathMesh,
             scene.WaterMesh, scene.TrackMesh, scene.RideSupportMesh, scene.RideEntranceExitMesh,
-            scene.RenderRegions, scene.UpdateVehicleInstances);
+            scene.RenderRegions, scene.UpdateVehicleInstances, scene.UpdatePeepInstances, scene.DrawPeeps, scene.DrawPeepShadows);
 
     public void DrawPresentation(CommandBuffer commandBuffer, uint currentFrame) =>
         frameRenderer.DrawPresentation(commandBuffer, currentFrame);

@@ -90,6 +90,7 @@ internal sealed class GraphicsOptionsStore
         && float.IsFinite(settings.RidesRenderDistance) && settings.RidesRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SupportsRenderDistance) && settings.SupportsRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SceneryRenderDistance) && settings.SceneryRenderDistance is >= 0.0f and <= 400.0f
+        && float.IsFinite(settings.PeepsRenderDistance) && settings.PeepsRenderDistance is >= 0.0f and <= 400.0f
         && settings.ShadowResolution is 512 or 1024 or 2048 or 4096
         && float.IsFinite(settings.ShadowRadius) && settings.ShadowRadius is >= 16.0f and <= 512.0f;
 }

@@ -9,8 +9,10 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
     private static readonly TrackRailSpecularData MetalPlatformSpecular = new(80, 20);
     private static readonly TrackRgba8 MetalPlatformColor = new(20, 20, 20, 255);
 
+    private const float RiserHalfThickness = 0.1f;
+
     private const float WoodPlatformWidth = 0.64f;
-    private const float WoodPlatformThickness = 0.10f;
+    private const float PlatformHalfThickness = 0.10f;
     private static readonly TrackRailSpecularData WoodPlatformSpecular = new(220, 0);
     private static readonly TrackRgba8 WoodPlatformColor = new(128, 104, 55, 255);
 
@@ -20,8 +22,8 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
     private const float RailingPostHeight = 0.56f;
     private const float RailingPostHalfSize = 0.03f;
 
-
-    public bool HasBottomPlatform {get; set;} = true;
+    public float PlatformHeight {get; set;} = 0.5f;
+    public bool HasBase {get; set;} = true;
 
 
     public void AddStationTile(
@@ -46,7 +48,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             baseY,
             (tileY + 0.5f) * WorldUnits.TileSize);
 
-        if (HasBottomPlatform) {
+        if (HasBase) {
             // metal base
             AddBox(
                 geometry,
@@ -60,10 +62,43 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
                 MetalPlatformSpecular);
         }
 
+        var riserTop = PlatformHeight - PlatformHalfThickness * 2f;
+        var riserBottom = HasBase ? MetalPlatformThickness : 0f;
+        var riserHalfHeight = (riserTop - riserBottom) * 0.5f;
+
+        // riser left
+        var leftRiserCenter = center - side * (halfTile - RiserHalfThickness);
+        leftRiserCenter.Y += (riserBottom + riserTop) * 0.5f;
+
+        AddBox(
+            geometry,
+            leftRiserCenter,
+            forward,
+            side,
+            halfTile,
+            RiserHalfThickness,
+            riserHalfHeight,
+            MetalPlatformColor,
+            MetalPlatformSpecular);
+
+        // riser right
+        var rightRiserCenter = center + side * (halfTile - RiserHalfThickness);
+        rightRiserCenter.Y += (riserBottom + riserTop) * 0.5f;
+
+        AddBox(
+            geometry,
+            rightRiserCenter,
+            forward,
+            side,
+            halfTile,
+            RiserHalfThickness,
+            riserHalfHeight,
+            MetalPlatformColor,
+            MetalPlatformSpecular);
+
         // wood left
-        var leftWoodCenter = center
-            - side * (halfTile - WoodPlatformWidth*0.5f)
-            + Vector3.UnitY * (MetalPlatformThickness + WoodPlatformThickness * 0.5f);
+        var leftWoodCenter = center - side * (halfTile - WoodPlatformWidth * 0.5f);
+        leftWoodCenter.Y += PlatformHeight - PlatformHalfThickness;
 
         AddBox(
             geometry,
@@ -72,14 +107,13 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             side,
             halfTile,
             WoodPlatformWidth * 0.5f,
-            WoodPlatformThickness * 0.5f,
+            PlatformHalfThickness,
             WoodPlatformColor,
             WoodPlatformSpecular);
 
         // wood right
-        var rightWoodCenter = center
-                             + side * (halfTile - WoodPlatformWidth*0.5f)
-                             + Vector3.UnitY * (MetalPlatformThickness + WoodPlatformThickness * 0.5f);
+        var rightWoodCenter = center + side * (halfTile - WoodPlatformWidth * 0.5f);
+        rightWoodCenter.Y += PlatformHeight - PlatformHalfThickness;
 
         AddBox(
             geometry,
@@ -88,7 +122,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             side,
             halfTile,
             WoodPlatformWidth * 0.5f,
-            WoodPlatformThickness * 0.5f,
+            PlatformHalfThickness,
             WoodPlatformColor,
             WoodPlatformSpecular);
 
@@ -100,7 +134,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             AddSideRailing(geometry, center, forward, side, halfTile - RailingBeamHalfSize, halfTile, supportColor);
     }
 
-    private static void AddSideRailing(
+    private void AddSideRailing(
         TrackMeshGeometry geometry,
         Vector3 tileCenter,
         Vector3 forward,
@@ -109,9 +143,8 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
         float halfTile,
         TrackRgba8 color)
     {
-        var railCenter = tileCenter
-            + side * sideOffset
-            + Vector3.UnitY * (MetalPlatformThickness + WoodPlatformThickness + RailingBeamHeight);
+        var railCenter = tileCenter + side * sideOffset;
+        railCenter.Y += PlatformHeight + RailingBeamHeight;
 
         // top rail
         AddBox(
@@ -129,9 +162,9 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
         const int beamCount = 10;
         for (var i = 0; i <= beamCount; i++) {
             var along = (i / (float)beamCount - 0.5f) * halfTile*2f;
-            
-            var postCenter = tileCenter + forward * along + side * sideOffset
-                + Vector3.UnitY * (MetalPlatformThickness + WoodPlatformThickness + RailingPostHeight * 0.5f);
+
+            var postCenter = tileCenter + forward * along + side * sideOffset;
+            postCenter.Y += PlatformHeight + RailingPostHeight * 0.5f;
 
             AddBox(
                 geometry,

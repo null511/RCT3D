@@ -14,6 +14,8 @@ using System.Numerics;
 
 namespace RCT3D.Render;
 
+internal delegate void UpdatePeepInstances(uint frame, ViewFrustum cameraFrustum, ReadOnlySpan<ViewFrustum> shadowFrusta);
+
 internal sealed unsafe class FrameRenderer(
     VulkanRenderResources shared,
     ParkRenderTargetResources resources,
@@ -72,7 +74,10 @@ internal sealed unsafe class FrameRenderer(
         RideSupportMeshData? rideSupportMesh,
         RideEntranceExitMeshData? rideEntranceExitMesh,
         ParkRenderRegion[] parkRegions,
-        Action<uint> updateVehicleInstances)
+        Action<uint> updateVehicleInstances,
+        UpdatePeepInstances updatePeepInstances,
+        Action<CommandBuffer, DescriptorSet> drawPeeps,
+        Action<CommandBuffer, DescriptorSet, int> drawPeepShadows)
     {
         if (!ReferenceEquals(cachedParkRegions, parkRegions))
             Profile.Reset();
@@ -169,6 +174,11 @@ internal sealed unsafe class FrameRenderer(
         var vehiclesStart = Profile.Timestamp();
         updateVehicleInstances(currentFrame);
         Profile.SetVehicleTime(vehiclesStart);
+        if (ui.ShowPeeps) {
+            var peepsStart = Profile.Timestamp();
+            updatePeepInstances(currentFrame, viewFrustum, ui.ShadowMappingEnabled ? shadowFrusta : ReadOnlySpan<ViewFrustum>.Empty);
+            Profile.SetPeepUpdateTime(peepsStart);
+        }
 
         var renderDimensions = new Vector2D<uint>(extent.Width, extent.Height);
         var uniformDescriptorSet = resources.UniformBufferResources!.GetDescriptorSet(currentFrame);
@@ -588,13 +598,18 @@ internal sealed unsafe class FrameRenderer(
             Profile.CountDraw(RendererWorkCategory.Other, viewpoints.VertexCount, triangleList: false);
         }
 
+        if (ui.ShowPeeps) {
+            var peepsStart = Profile.Timestamp();
+            drawPeeps(commandBuffer, uniformDescriptorSet);
+            Profile.SetPeepDrawTime(peepsStart);
+        }
         Vk.CmdEndRenderPass(commandBuffer);
 
         Profile.AddMainGeometryTime(mainGeometryStart);
         if (ui.ShadowMappingEnabled || !shadowMapInitialized) {
             var shadowsStart = Profile.Timestamp();
             RecordShadowPass(commandBuffer, uniformDescriptorSet, currentFrame, terrainMesh, pathMesh, trackMesh,
-                rideSupportMesh, rideEntranceExitMesh, parkRegions, ui.ShadowMappingEnabled);
+                rideSupportMesh, rideEntranceExitMesh, parkRegions, ui.ShadowMappingEnabled, drawPeepShadows);
             Profile.SetShadowTime(shadowsStart);
         }
 
@@ -777,7 +792,7 @@ internal sealed unsafe class FrameRenderer(
     private void RecordShadowPass(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, uint currentFrame,
         TerrainMeshData? terrainMesh, PathMeshData? pathMesh, TrackMeshData? trackMesh,
         RideSupportMeshData? rideSupportMesh, RideEntranceExitMeshData? rideEntranceExitMesh,
-        ParkRenderRegion[] parkRegions, bool renderGeometry)
+        ParkRenderRegion[] parkRegions, bool renderGeometry, Action<CommandBuffer, DescriptorSet, int> drawPeepShadows)
     {
         var targets = resources.DeferredTargets!.ShadowTargets!;
         var shadowResources = resources.ShadowGraphicsResources!;
@@ -805,7 +820,7 @@ internal sealed unsafe class FrameRenderer(
             }
 
             DrawShadowCascade(commandBuffer, uniformDescriptorSet, currentFrame, terrainMesh, pathMesh, trackMesh,
-                rideSupportMesh, rideEntranceExitMesh, parkRegions, targets, shadowResources, cascade, renderGeometry, hasVisibleRegions);
+                rideSupportMesh, rideEntranceExitMesh, parkRegions, targets, shadowResources, cascade, renderGeometry, hasVisibleRegions, drawPeepShadows);
             Profile.EndCascade(cascadeStart);
         }
 
@@ -815,7 +830,8 @@ internal sealed unsafe class FrameRenderer(
     private void DrawShadowCascade(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, uint currentFrame,
         TerrainMeshData? terrainMesh, PathMeshData? pathMesh, TrackMeshData? trackMesh,
         RideSupportMeshData? rideSupportMesh, RideEntranceExitMeshData? rideEntranceExitMesh,
-        ParkRenderRegion[] parkRegions, ShadowRenderTargets targets, ShadowGraphicsResources shadowResources, int cascade, bool renderGeometry, bool hasVisibleRegions)
+        ParkRenderRegion[] parkRegions, ShadowRenderTargets targets, ShadowGraphicsResources shadowResources, int cascade, bool renderGeometry,
+        bool hasVisibleRegions, Action<CommandBuffer, DescriptorSet, int> drawPeepShadows)
     {
         var clearValue = new ClearValue {
             DepthStencil = new ClearDepthStencilValue { Depth = 1.0f, Stencil = 0 }
@@ -959,6 +975,7 @@ internal sealed unsafe class FrameRenderer(
             }
         }
 
+        if (ui.ShowPeeps) drawPeepShadows(commandBuffer, uniformDescriptorSet, cascade);
         Vk.CmdEndRenderPass(commandBuffer);
     }
 

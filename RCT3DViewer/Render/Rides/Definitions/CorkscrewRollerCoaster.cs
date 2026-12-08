@@ -16,7 +16,9 @@ internal class CorkscrewRollerCoaster : RideDefinition
         SupportStyle = RideSupportStyle.MetalTubes;
         SupportTrackOffset = -0.24f;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 1.0f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

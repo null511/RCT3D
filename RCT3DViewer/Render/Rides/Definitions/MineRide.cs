@@ -18,7 +18,9 @@ internal sealed class MineRide : RideDefinition
 
         SupportStyle = RideSupportStyle.MetalFork;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 0.5f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

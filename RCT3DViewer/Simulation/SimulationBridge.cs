@@ -10,6 +10,7 @@ public sealed class SimulationBridge : IDisposable
     private readonly BlockingCollection<Action<LibOpenRCT2>> requests = new();
     private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock sync = new();
+    private readonly Lock peepRenderSync = new();
     private readonly Thread worker;
 
     private bool isDisposed;
@@ -21,15 +22,35 @@ public sealed class SimulationBridge : IDisposable
     private ParkStatusSnapshot? parkStatus;
     private VehicleSnapshotPair? vehicleSnapshots;
     private AudioSnapshot? audioSnapshot;
+    private PeepRenderSnapshot? peepRenderSnapshot;
+    private PeepPalette? peepPalette;
+    private PeepSpriteCatalog? peepCatalog;
     private long parkGeneration;
     private RctVehiclePathSample[] vehiclePathSamples = [];
     private PeepSnapshot? peepSnapshot;
     private int activePeepEntityId = -1;
     private float rideCameraLookAheadDistanceNative;
+    private bool peepRenderingEnabled = true;
+    private long peepRenderRevision;
+
+    public bool PeepRenderingEnabled {
+        get => Volatile.Read(ref peepRenderingEnabled);
+        set {
+            lock (peepRenderSync) {
+                if (peepRenderingEnabled == value) return;
+                Volatile.Write(ref peepRenderingEnabled, value);
+                peepRenderRevision++;
+                if (!value) Volatile.Write(ref peepRenderSnapshot, null);
+            }
+        }
+    }
 
     public VehicleSnapshotPair? VehicleSnapshots => Volatile.Read(ref vehicleSnapshots);
     public AudioSnapshot? Audio => Volatile.Read(ref audioSnapshot);
+    public PeepRenderSnapshot? PeepRender => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref peepRenderSnapshot) : null;
+    public PeepPalette? PeepPalette => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref peepPalette) : null;
     public ReadOnlyMemory<RctVehiclePathSample> VehiclePathSamples => Volatile.Read(ref vehiclePathSamples);
+    public ushort? ActivePeepEntityId { get { var id = Volatile.Read(ref activePeepEntityId); return id < 0 ? null : (ushort)id; } }
     public PeepSnapshot? Peep => Volatile.Read(ref peepSnapshot);
     public float? GameTimeOfDayHours => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref gameTimeOfDayHours) : null;
     public bool? IsPaused => Volatile.Read(ref parkLoaded) ? Volatile.Read(ref isPaused) : null;
@@ -74,6 +95,9 @@ public sealed class SimulationBridge : IDisposable
                     Volatile.Write(ref parkStatus, null);
                     Volatile.Write(ref vehicleSnapshots, null);
                     Volatile.Write(ref audioSnapshot, null);
+                    Volatile.Write(ref peepRenderSnapshot, null);
+                    Volatile.Write(ref peepPalette, null);
+                    peepCatalog = null;
                     Volatile.Write(ref vehiclePathSamples, []);
                     Volatile.Write(ref peepSnapshot, null);
                     Volatile.Write(ref activePeepEntityId, -1);
@@ -137,6 +161,7 @@ public sealed class SimulationBridge : IDisposable
                     Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                     Volatile.Write(ref vehicleSnapshots, new VehicleSnapshotPair(null, ReadVehicleSnapshot(openRCT2)));
                     parkGeneration++;
+                    if (PeepRenderingEnabled) PublishPeepRenderSnapshot(openRCT2);
                     PublishAudioSnapshot(openRCT2);
                     reportProgress("Reading native vehicle paths...");
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
@@ -350,6 +375,7 @@ public sealed class SimulationBridge : IDisposable
                         Volatile.Write(ref parkStatus, new ParkStatusSnapshot(status, dateText));
                         PublishVehicleSnapshot(openRCT2);
                         PublishAudioSnapshot(openRCT2);
+                        if (PeepRenderingEnabled) PublishPeepRenderSnapshot(openRCT2);
                         PublishPeepSnapshot(openRCT2);
                         nextUpdate += updateInterval;
 
@@ -360,6 +386,9 @@ public sealed class SimulationBridge : IDisposable
                         Volatile.Write(ref simulationFailure, ex);
                         Volatile.Write(ref vehicleSnapshots, null);
                         Volatile.Write(ref audioSnapshot, null);
+                        Volatile.Write(ref peepRenderSnapshot, null);
+                        Volatile.Write(ref peepPalette, null);
+                        peepCatalog = null;
                         Volatile.Write(ref parkLoaded, false);
                         nextUpdate = 0;
                     }
@@ -388,6 +417,67 @@ public sealed class SimulationBridge : IDisposable
 
     private void PublishAudioSnapshot(LibOpenRCT2 openRCT2) =>
         Volatile.Write(ref audioSnapshot, new AudioSnapshot(parkGeneration, openRCT2.ReadVehicleAudio(), openRCT2.ReadRideAudio()));
+
+    private void PublishPeepRenderSnapshot(LibOpenRCT2 openRCT2)
+    {
+        long revision;
+        lock (peepRenderSync) {
+            if (!peepRenderingEnabled) return;
+            revision = peepRenderRevision;
+        }
+        if (Volatile.Read(ref peepPalette) is null) {
+            var (colours, count, remaps, secondaryBaseRemap) = openRCT2.ReadPeepRenderPalette();
+            Volatile.Write(ref peepPalette, new PeepPalette(parkGeneration, colours, count, remaps, secondaryBaseRemap));
+        }
+        var version = openRCT2.GetPeepRenderCatalogVersion();
+        var snapshot = new PeepRenderSnapshot(parkGeneration, version, Stopwatch.GetTimestamp(), openRCT2.ReadPeepRenderData());
+        lock (peepRenderSync) {
+            if (peepRenderingEnabled && revision == peepRenderRevision)
+                Volatile.Write(ref peepRenderSnapshot, snapshot);
+        }
+    }
+
+    public Task<PeepSpriteCatalog> ReadPeepCatalogAsync(long generation)
+    {
+        var completion = new TaskCompletionSource<PeepSpriteCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        lock (sync) {
+            ObjectDisposedException.ThrowIf(isDisposed, this);
+
+            requests.Add(openRCT2 => {
+                try {
+                    if (!Volatile.Read(ref parkLoaded) || parkGeneration != generation)
+                        throw new InvalidOperationException("The park changed before its peep catalog was read.");
+                    if (!PeepRenderingEnabled)
+                        throw new OperationCanceledException("Peep rendering was disabled before the catalog was read.");
+
+                    var (version, ids) = openRCT2.ReadPeepRenderCatalog();
+
+                    if (Volatile.Read(ref peepRenderSnapshot)?.CatalogVersion != version)
+                        PublishPeepRenderSnapshot(openRCT2);
+
+                    if (peepCatalog is null || peepCatalog.ParkGeneration != generation || peepCatalog.CatalogVersion != version) {
+                        var sprites = new PeepSprite[ids.Length];
+                        for (var n = 0; n < ids.Length; n++) {
+                            if (!PeepRenderingEnabled)
+                                throw new OperationCanceledException("Peep rendering was disabled during catalog extraction.");
+                            var (info, indices, coverage) = openRCT2.ReadPeepRenderSprite(ids[n]);
+                            sprites[n] = new PeepSprite(ids[n], info.Width, info.Height, info.OffsetX, info.OffsetY, info.IsAccessory != 0, indices, coverage);
+                        }
+
+                        peepCatalog = new PeepSpriteCatalog(generation, version, sprites);
+                    }
+
+                    completion.TrySetResult(peepCatalog);
+                }
+                catch (Exception ex) {
+                    completion.TrySetException(ex);
+                }
+            });
+        }
+
+        return completion.Task;
+    }
 
     public Task<SoundAsset> ReadSoundAssetAsync(long generation, byte soundId) => RequestAudioAsset(generation, openRCT2 => {
         var (data, kind, index, modifier) = openRCT2.ReadSoundAsset(soundId);

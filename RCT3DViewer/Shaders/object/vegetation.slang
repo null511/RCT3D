@@ -72,14 +72,16 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 
 	if (albedo.a < AlphaThreshold) discard;
 
-	float3 geoNormal = normalize(input.normal);
-	float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
-	float3 tangent, bitangent;
-	getTangent(input.texCoord, input.worldPosition, geoNormal, tangent, bitangent);
-	float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
+    float3 geoNormal = normalize(input.normal);
+    const float3 texNormal = float3(0, 1, 0);
+
+    //float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
+	//float3 tangent, bitangent;
+	//getTangent(input.texCoord, input.worldPosition, geoNormal, tangent, bitangent);
+	//float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
 
 	GBufferOutput output;
-	output.albedo = float4(albedo.rgb, normalMap.b);
+	output.albedo = float4(albedo.rgb, 0.0);
 	output.normals.xy = octohedral::encode(geoNormal);
 	output.normals.zw = octohedral::encode(texNormal);
 	output.specular = specularMap;

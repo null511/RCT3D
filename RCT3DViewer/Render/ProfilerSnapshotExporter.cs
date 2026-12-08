@@ -9,7 +9,7 @@ internal readonly record struct ProfilerCaptureContext(
     string? ParkName, uint Width, uint Height, string PresentMode, Vector3 CameraPosition,
     string CameraMode, CameraViewState CameraView, float FieldOfViewDegrees, bool? SimulationPaused, bool TaaEnabled, bool WireframeEnabled,
     bool ShadowsEnabled, uint ShadowResolution, float ShadowRadius,
-    float RidesDistance, float SupportsDistance, float SceneryDistance);
+    float RidesDistance, float SupportsDistance, float SceneryDistance, float PeepsDistance, bool ShowPeeps);
 
 internal static class ProfilerSnapshotExporter
 {
@@ -33,6 +33,8 @@ internal static class ProfilerSnapshotExporter
             rendererTimings.Add(timingNames[i], renderer.GetTimingStatistics(i));
         rendererTimings.Add("mainScenery", renderer.GetTimingStatistics(RendererFrameProfile.MainSceneryTiming));
         rendererTimings.Add("shadowScenery", renderer.GetTimingStatistics(RendererFrameProfile.ShadowSceneryTiming));
+        rendererTimings.Add("peepUpdates", renderer.GetTimingStatistics(RendererFrameProfile.PeepUpdateTiming));
+        rendererTimings.Add("peepDrawRecording", renderer.GetTimingStatistics(RendererFrameProfile.PeepDrawTiming));
         var cascadeTimings = new TimingStatistics[RendererFrameSnapshot.CascadeCount];
         var cascadeSceneryTimings = new TimingStatistics[RendererFrameSnapshot.CascadeCount];
         for (var i = 0; i < cascadeTimings.Length; i++) {
@@ -125,12 +127,14 @@ internal static class ProfilerSnapshotExporter
                 context.ShadowsEnabled,
                 context.ShadowResolution,
                 context.ShadowRadius,
-                RenderDistanceWorldUnits = new { Rides = context.RidesDistance, Supports = context.SupportsDistance, Scenery = context.SceneryDistance }
+                context.ShowPeeps,
+                RenderDistanceWorldUnits = new { Rides = context.RidesDistance, Supports = context.SupportsDistance, Scenery = context.SceneryDistance, Peeps = context.PeepsDistance }
             },
             Notes = new[] {
                 "Timings are milliseconds, averaged over up to 240 samples; p95 requires 20 samples.",
                 "CPU active excludes fence, acquire and present waits and excludes before-render work.",
                 "Renderer timing breakdowns are nested in command recording; presentation draw recording is separate.",
+                "Peep updates measure render-thread instance preparation and upload, not simulation-thread snapshot or asset preparation; peep draw recording is nested within main geometry and is not GPU time.",
                 "Scenery timings include profiling counters and are nested within main geometry or shadow cascade timings; shadow scenery is the sum of cascade scenery timings per frame.",
                 "Scenery type timings include profiling overhead, exclude surrounding traversal and may not sum to aggregate scenery timing. Vegetation combines shared indirect and direct fallback trees. Shadow type totals are summed per frame; empty cascades contribute zero and disabled shadows have no timing samples.",
                 "Scenery binding groups each issue a pipeline, vertex-buffer and index-buffer bind; model groups push a material, while shared vegetation selects materials per instance. Direct shadow model groups may have no visible draws. Model count is bound resource count, not vegetation type count; material slots are texture-heap indices, not necessarily unique material contents.",
