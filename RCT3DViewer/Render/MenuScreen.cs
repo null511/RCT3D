@@ -42,12 +42,13 @@ internal sealed class MenuScreen(
         ui.BuildMenuUi(OpenConfiguration, ApplyShadowSettings, ApplyFieldOfView);
         if (!showConfiguration) return;
 
+        UiMessages.ConstrainWindowToViewport();
         if (ImGui.Begin("Configuration", ref showConfiguration, ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextWrapped("The OpenRCT2 data path applies to the next park load. Set RCT1/RCT2 locations in your normal OpenRCT2 configuration; viewer-specific values are no longer used.");
+            UiMessages.TextWrapped("The OpenRCT2 data path applies to the next park load. Set RCT1/RCT2 locations in your normal OpenRCT2 configuration; viewer-specific values are no longer used.");
             ImGui.BeginDisabled(ui.IsParkLoading);
             DrawPath("OPENRCT2_DATA", ref openRCT2Path);
             if (configurationError is not null)
-                ImGui.TextWrapped(configurationError);
+                UiMessages.TextWrapped(configurationError);
             ImGui.Separator();
             if (ImGui.Button("Apply"))
                 SavePaths();

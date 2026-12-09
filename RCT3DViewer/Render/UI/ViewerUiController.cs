@@ -273,14 +273,7 @@ internal sealed class ViewerUiController(
         if (profiler.ProfilingEnabled)
             profiler.Draw(LoadedParkName);
 
-        if (_showUiSpriteError) {
-            if (ImGui.Begin("UI sprite assets", ref _showUiSpriteError, ImGuiWindowFlags.AlwaysAutoResize)) {
-                ImGui.TextWrapped(_uiSpriteError ?? string.Empty);
-                if (ImGui.Button("OK"))
-                    _showUiSpriteError = false;
-            }
-            ImGui.End();
-        }
+        UiMessages.DrawError("UI sprite assets", ref _showUiSpriteError, _uiSpriteError ?? string.Empty);
 
         if (_showDebug)
             DrawDebugOverlay(cameraTileX, cameraTileY, visibleSections, totalSections, cameraVisibility, shadowVisibility,
@@ -317,15 +310,7 @@ internal sealed class ViewerUiController(
 
     private void DrawCommonWindows(Action<uint, float> applyShadowSettings, Action<float> applyFieldOfView)
     {
-        if (_showParkLoadError) {
-            var errorWindowVisible = ImGui.Begin("Viewer error", ref _showParkLoadError, ImGuiWindowFlags.AlwaysAutoResize);
-            if (errorWindowVisible) {
-                ImGui.TextWrapped(_parkLoadError ?? "The park could not be loaded.");
-                if (ImGui.Button("OK"))
-                    _showParkLoadError = false;
-            }
-            ImGui.End();
-        }
+        UiMessages.DrawError("Viewer error", ref _showParkLoadError, _parkLoadError ?? "The park could not be loaded.");
 
         settings.DrawWindows(applyShadowSettings, applyFieldOfView);
 
@@ -370,7 +355,7 @@ internal sealed class ViewerUiController(
             | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.AlwaysAutoResize;
         if (ImGui.Begin("Peep Mode status", flags)) {
             if (status is not null)
-                ImGui.TextWrapped(status);
+                UiMessages.TextWrapped(status);
             else if (enabled) {
                 ImGui.TextUnformatted("Peep Mode | WASD walk | Shift run | E ride | P exit");
             }
@@ -419,7 +404,7 @@ internal sealed class ViewerUiController(
         if (ImGui.Begin("Loading park", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoInputs)) {
             ImGui.TextUnformatted("Loading park");
             ImGui.Separator();
-            ImGui.TextWrapped(_parkLoadStatus);
+            UiMessages.TextWrapped(_parkLoadStatus);
             if (_loadingParkPath is not null)
                 ImGui.TextDisabled(Path.GetFileName(_loadingParkPath));
         }

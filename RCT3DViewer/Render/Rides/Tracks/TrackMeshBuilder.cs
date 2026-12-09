@@ -278,8 +278,12 @@ internal sealed class TrackMeshBuilder
                 }
 
                 if (hasSupportPlacements && configuration.SupportMeshBuilder is { } supportMeshBuilder) {
-                    if (centerlines.Length == 0)
-                        throw new InvalidDataException($"Track piece {track.Part} did not expose a centerline for support placement.");
+                    if (centerlines.Length == 0) {
+                        Log.Warning(
+                            "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}) did not expose a centerline for support placement; skipping support placement",
+                            track.Part, key.RideId, key.OriginTileX, key.OriginTileY);
+                        continue;
+                    }
 
                     var placements = new List<TrackSupportPlacement>();
 
@@ -287,6 +291,14 @@ internal sealed class TrackMeshBuilder
                         if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
                             placements.Clear();
                             var centerline = GetCenterlineForSequence(supportTrack.Sequence, centerlines);
+                            if (GetCenterlineLength(centerline.Points) <= float.Epsilon) {
+                                Log.Warning(
+                                    "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}), sequence {Sequence}, has a zero-length centerline for support placement; skipping support placement",
+                                    supportTrack.Part, supportTrack.RideId, supportTrack.TileX, supportTrack.TileY,
+                                    supportTrack.Sequence);
+                                continue;
+                            }
+
                             foreach (var progress in TrackBasedSupportProgressMap.GetProgresses(supportTrack)) {
                                 var lateralOffset = supportMeshBuilder.GetTrackLateralOffset(
                                     supportTrack, centerline.Points, progress);
@@ -394,6 +406,15 @@ internal sealed class TrackMeshBuilder
         throw new InvalidDataException($"No rendered track centerline was captured for sequence {sequence}.");
     }
 
+    private static float GetCenterlineLength(ReadOnlySpan<Vector3> points)
+    {
+        var totalLength = 0.0f;
+        for (var i = 0; i < points.Length - 1; i++)
+            totalLength += Vector3.Distance(points[i], points[i + 1]);
+
+        return totalLength;
+    }
+
     private static (Vector3 Position, Vector3 Tangent) FindCenterlinePointAtProgress(
         ReadOnlySpan<Vector3> points,
         float progress)
@@ -401,10 +422,7 @@ internal sealed class TrackMeshBuilder
         if (points.Length < 2 || !float.IsFinite(progress) || progress < 0.0f || progress > 1.0f)
             throw new InvalidDataException("A track-based support placement has invalid centerline progress.");
 
-        var totalLength = 0.0f;
-        for (var i = 0; i < points.Length - 1; i++)
-            totalLength += Vector3.Distance(points[i], points[i + 1]);
-
+        var totalLength = GetCenterlineLength(points);
         if (totalLength <= float.Epsilon)
             throw new InvalidDataException("The rendered track centerline has no length for support placement.");
 

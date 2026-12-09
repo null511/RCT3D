@@ -141,6 +141,7 @@ internal sealed class ViewerSettingsUiController
             if (!editingGraphicsOptions)
                 BeginGraphicsOptionsEdit();
             var graphicsOptionsWereOpen = showGraphicsOptions;
+            UiMessages.ConstrainWindowToViewport();
             var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref showGraphicsOptions, ImGuiWindowFlags.AlwaysAutoResize);
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref taaEnabled);
@@ -169,7 +170,7 @@ internal sealed class ViewerSettingsUiController
                     selectedShadowResolution = (uint)(512 << shadowResolutionIndex);
                 ImGui.SliderFloat("Radius", ref shadowRadius, 16.0f, 512.0f, "%.0f");
                 if (graphicsOptionsSaveError is not null)
-                    ImGui.TextWrapped($"Settings are active but could not be saved: {graphicsOptionsSaveError}");
+                    UiMessages.TextWrapped($"Settings are active but could not be saved: {graphicsOptionsSaveError}");
                 ImGui.Separator();
                 ImGui.BeginDisabled(!HasPendingGraphicsOptions);
                 if (ImGui.Button("Apply"))
@@ -186,14 +187,7 @@ internal sealed class ViewerSettingsUiController
                 CancelGraphicsOptionsEdit(applyFieldOfView);
         }
 
-        if (showAudioError) {
-            if (ImGui.Begin("Audio error", ref showAudioError, ImGuiWindowFlags.AlwaysAutoResize)) {
-                ImGui.TextWrapped(audioError ?? string.Empty);
-                if (ImGui.Button("OK"))
-                    showAudioError = false;
-            }
-            ImGui.End();
-        }
+        UiMessages.DrawError("Audio error", ref showAudioError, audioError ?? string.Empty);
 
         if (showAudioOptions) {
             var wasOpen = showAudioOptions;
