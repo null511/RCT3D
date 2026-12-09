@@ -19,7 +19,9 @@ internal sealed class MineTrainCoaster : RideDefinition
 
         // TODO: supports
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 0.5f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

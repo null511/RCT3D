@@ -7,10 +7,12 @@ namespace RCT3D.Render;
 
 internal sealed unsafe class ModelTextureHeap : IDisposable
 {
-    private const uint TexturesPerMaterial = 3;
-    private const uint FallbackTextureCount = 3;
+    private const uint TexturesPerMaterial = 4;
+    private const uint FallbackTextureCount = 4;
+
     private readonly VulkanDeviceContext _context;
     private readonly List<TextureResource> _textures = new();
+
     private CommandPool _commandPool;
     private uint _nextTextureIndex;
     private uint _parkTextureStartIndex = FallbackTextureCount;
@@ -24,6 +26,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
     public DescriptorSet DescriptorSet { get; private set; }
     public DescriptorSet SamplerDescriptorSet { get; private set; }
     public Sampler Sampler { get; private set; }
+
 
     public ModelTextureHeap(VulkanDeviceContext context, CommandPool commandPool)
     {
@@ -58,7 +61,8 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         var fallbackViews = new[] {
             CreateFallback(255, 255, 255, 255),
             CreateFallback(128, 128, 255, 255),
-            CreateFallback(255, 0, 0, 0)
+            CreateFallback(255, 0, 0, 0),
+            CreateFallback(0, 0, 0, 255)
         };
 
         var imageInfos = new DescriptorImageInfo[VulkanDeviceContext.ModelTextureDescriptorCapacity];
@@ -96,7 +100,8 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         var sources = new[] {
             (material.BaseColorPixels, Format.R8G8B8A8Srgb),
             (material.NormalPixels, Format.R8G8B8A8Unorm),
-            (material.SpecularPixels, Format.R8G8B8A8Unorm)
+            (material.SpecularPixels, Format.R8G8B8A8Unorm),
+            (material.RecolourMaskPixels, Format.R8G8B8A8Unorm)
         };
 
         var descriptors = new DescriptorImageInfo[TexturesPerMaterial];
@@ -362,6 +367,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
                 Format = format,
                 SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, mipLevels, 0, 1)
             };
+
             Check(vk.CreateImageView(device, in viewInfo, null, out view), "model texture image view");
             return (image, memory, view);
         }
@@ -381,6 +387,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
     {
         var vk = _context.Api;
         var device = _context.LogicalDevice;
+
         var allocationInfo = new CommandBufferAllocateInfo {
             SType = StructureType.CommandBufferAllocateInfo,
             CommandPool = _commandPool,
@@ -389,6 +396,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         };
 
         Check(vk.AllocateCommandBuffers(device, in allocationInfo, out var commandBuffer), "model texture upload command buffer");
+        
         try {
             var beginInfo = new CommandBufferBeginInfo {
                 SType = StructureType.CommandBufferBeginInfo,
@@ -482,13 +490,21 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
     {
         var vk = _context.Api;
         var device = _context.LogicalDevice;
-        var bufferInfo = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = size, Usage = BufferUsageFlags.TransferSrcBit, SharingMode = SharingMode.Exclusive };
+
+        var bufferInfo = new BufferCreateInfo {
+            SType = StructureType.BufferCreateInfo,
+            Size = size,
+            Usage = BufferUsageFlags.TransferSrcBit,
+            SharingMode = SharingMode.Exclusive,
+        };
+
         Check(vk.CreateBuffer(device, in bufferInfo, null, out buffer), "model texture staging buffer");
         vk.GetBufferMemoryRequirements(device, buffer, out var requirements);
+
         var allocationInfo = new MemoryAllocateInfo {
             SType = StructureType.MemoryAllocateInfo,
             AllocationSize = requirements.Size,
-            MemoryTypeIndex = _context.FindMemoryType(requirements.MemoryTypeBits, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit)
+            MemoryTypeIndex = _context.FindMemoryType(requirements.MemoryTypeBits, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit),
         };
 
         Check(vk.AllocateMemory(device, in allocationInfo, null, out memory), "model texture staging memory");

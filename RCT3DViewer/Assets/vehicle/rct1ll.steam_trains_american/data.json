@@ -1,5 +1,8 @@
 {
-  "matches": [ "rct1ll.ride.steam_trains_american", "rct2.ride.aml1" ],
+  "matches": [
+    "rct1ll.ride.steam_trains_american",
+    "rct2.ride.aml1"
+  ],
   "cars": [
     {
       "size": [ 1.2, 1.2, 2.8 ],
@@ -10,9 +13,15 @@
       "localOffset": 0.45
     },
     {
-      "size": [ 1.2, 1.2, 2.6 ],
-      "localOffset": 0.65,
-      "seats": [ { "position": [ 0, 0.95, 0 ] } ]
+      "model": "passenger.glb",
+      "seats": [
+        { "position": [ -0.25, 1.1, -1.0 ] },
+        { "position": [ 0.25, 1.1, -1.0 ] },
+        { "position": [ -0.25, 1.1, -0.2 ] },
+        { "position": [ 0.25, 1.1, -0.2 ] },
+        { "position": [ -0.25, 1.1, 0.5 ] },
+        { "position": [ 0.25, 1.1, 0.5 ] }
+      ]
     }
   ]
 }

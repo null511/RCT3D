@@ -10,6 +10,7 @@ internal sealed class VehicleRenderer
     private readonly Dictionary<RenderRegionCoordinate, AxisAlignedBounds> regions = new();
     private readonly Dictionary<ushort, VehicleTransformHistory> previousTransforms = new();
     private readonly Dictionary<ushort, VehicleTransformHistory> submittedTransforms = new();
+
     private bool motionHistoryTaaEnabled;
 
     public IReadOnlyDictionary<RenderRegionCoordinate, AxisAlignedBounds> Regions => regions;
@@ -179,11 +180,11 @@ internal sealed class VehicleRenderer
                     instances[firstInstance++] = new ModelInstance(transform) {
                         PreviousTransform = previousTransform,
                         MotionHistoryValid = hasPreviousTransform ? 1.0f : 0.0f,
-                        ColorBody = new Vector4(bodyColor.Red / 255.0f, bodyColor.Green / 255.0f, bodyColor.Blue / 255.0f, 1.0f),
-                        ColorTrim = new Vector4(trimColor.Red / 255.0f, trimColor.Green / 255.0f, trimColor.Blue / 255.0f, 1.0f)
+                        ColorBody = ModelInstance.PackUnorm4x8(new Vector4(bodyColor.Red / 255.0f, bodyColor.Green / 255.0f, bodyColor.Blue / 255.0f, 1.0f)),
+                        ColorTrim = ModelInstance.PackUnorm4x8(new Vector4(trimColor.Red / 255.0f, trimColor.Green / 255.0f, trimColor.Blue / 255.0f, 1.0f))
                     };
 
-                    if (owner.motionHistoryTaaEnabled && renderRegion.CameraVisible && renderRegion.RidesInRange)
+                    if (owner.motionHistoryTaaEnabled && renderRegion is { CameraVisible: true, RidesInRange: true })
                         owner.StageSubmittedTransform(pose, transform);
                 }
             }

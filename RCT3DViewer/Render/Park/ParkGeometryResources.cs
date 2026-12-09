@@ -27,6 +27,7 @@ internal sealed class ParkGeometryResources : IDisposable
     public PathMaterialLibrary PathMaterials { get; }
     public PathAccessoryAssetLibrary PathAccessoryAssets { get; }
     public VegetationBuilder TreeSceneryAssets { get; }
+    public WallSceneryAssetLibrary WallSceneryAssets { get; }
     public IndexedIndirectBuffer? TerrainIndirectBuffer { get; private set; }
     public IndexedIndirectBuffer? SceneryIndirectBuffer { get; private set; }
     public RideViewpointBuffer? RideViewpointBuffer { get; private set; }
@@ -50,13 +51,15 @@ internal sealed class ParkGeometryResources : IDisposable
         TerrainMaterialLibrary terrainMaterials,
         PathMaterialLibrary pathMaterials,
         PathAccessoryAssetLibrary pathAccessoryAssets,
-        VegetationBuilder treeSceneryAssets)
+        VegetationBuilder treeSceneryAssets,
+        WallSceneryAssetLibrary wallSceneryAssets)
     {
         this.shared = shared;
         TerrainMaterials = terrainMaterials;
         PathMaterials = pathMaterials;
         PathAccessoryAssets = pathAccessoryAssets;
         TreeSceneryAssets = treeSceneryAssets;
+        WallSceneryAssets = wallSceneryAssets;
 
         try {
             var device = shared.DeviceContext!;

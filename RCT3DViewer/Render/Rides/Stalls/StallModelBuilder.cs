@@ -2,6 +2,7 @@ using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Terrain;
+using RCT3D.Simulation;
 using Serilog;
 using System.Numerics;
 
@@ -9,7 +10,7 @@ namespace RCT3D.Render.Rides.Stalls;
 
 internal sealed class StallModelBuilder
 {
-    public StallModelBuildResult Build(ReadOnlySpan<RctTrackElementData> tracks, int mapWidth, int mapHeight)
+    public StallModelBuildResult Build(ReadOnlySpan<RctTrackElementData> tracks, int mapWidth, int mapHeight, ObjectIdentityCatalog identities)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "ride");
         var pathsByHash = new Dictionary<uint, string>();
@@ -38,15 +39,18 @@ internal sealed class StallModelBuilder
 
             if (track.ObjectIdHash == 0 || !pathsByHash.TryGetValue(track.ObjectIdHash, out var path)) {
                 placeholders.Add(track);
-                if (missingHashes.Add(track.ObjectIdHash))
-                    Log.Warning("Missing stall model for object ID hash {ObjectIdHash:X8}; retaining blue placeholder", track.ObjectIdHash);
+                if (missingHashes.Add(track.ObjectIdHash)) {
+                    var name = identities.GetAssetName("ride", track.ObjectIdHash, "ride");
+                    Log.Warning("Missing stall model for {Object}; expected Assets\\ride\\{AssetFile}; retaining blue placeholder",
+                        identities.Describe("ride", track.ObjectIdHash), name is null ? "<edition>.<object-name>.glb" : $"{name}.glb");
+                }
                 continue;
             }
 
             if (track.SequenceCount != 1 || track.Sequence != 0) {
                 placeholders.Add(track);
                 if (unsupportedHashes.Add(track.ObjectIdHash))
-                    Log.Warning("Stall object ID hash {ObjectIdHash:X8} has a multi-tile track; retaining blue placeholders", track.ObjectIdHash);
+                    Log.Warning("Stall {Object} has a multi-tile track; retaining blue placeholders", identities.Describe("ride", track.ObjectIdHash));
                 continue;
             }
 

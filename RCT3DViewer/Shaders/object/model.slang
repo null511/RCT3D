@@ -17,6 +17,8 @@ struct VertexInput {
 	[[vk::location(5)]] float4 transformRow2;
 	[[vk::location(6)]] float4 transformRow3;
 	[[vk::location(7)]] float4 colorBody;
+	[[vk::location(8)]] float4 colorTrim;
+	[[vk::location(14)]] float4 colorTertiary;
 };
 
 struct VertexStageOutput {
@@ -25,6 +27,8 @@ struct VertexStageOutput {
 	float3 normal : NORMAL;
 	float2 texCoord : TEXCOORD0;
 	nointerpolation float3 colorBody : COLOR0;
+	nointerpolation float3 colorTrim : COLOR1;
+	nointerpolation float3 colorTertiary : COLOR2;
 };
 
 struct GBufferOutput {
@@ -39,7 +43,7 @@ struct GBufferOutput {
 
 struct ModelMaterialPushConstants
 {
-    uint baseTextureIndex;
+    uint encodedTextureIndex;
 };
 
 [[vk::push_constant]]
@@ -63,6 +67,8 @@ VertexStageOutput vertexMain(VertexInput input)
 	output.normal = normalize(worldNormal);
 	output.texCoord = input.texCoord;
 	output.colorBody = srgbToLinear(input.colorBody.rgb);
+	output.colorTrim = srgbToLinear(input.colorTrim.rgb);
+	output.colorTertiary = srgbToLinear(input.colorTertiary.rgb);
 
 	output.position.xy += (sceneUniforms.taa_jitter / sceneUniforms.renderDimensions) * (2.0 * output.position.w);
 
@@ -72,12 +78,25 @@ VertexStageOutput vertexMain(VertexInput input)
 [shader("fragment")]
 GBufferOutput fragmentMain(VertexStageOutput input)
 {
-    uint baseTextureIndex = materialPushConstants.baseTextureIndex;
+    bool usesRecolourMask = (materialPushConstants.encodedTextureIndex & 0x80000000u) != 0;
+    uint baseTextureIndex = materialPushConstants.encodedTextureIndex & 0x7FFFFFFFu;
+
     float4 albedo = modelTextures[baseTextureIndex].Sample(modelSampler, input.texCoord);
     float4 normalMap = modelTextures[baseTextureIndex + 1].Sample(modelSampler, input.texCoord);
     float4 specularMap = modelTextures[baseTextureIndex + 2].Sample(modelSampler, input.texCoord);
+    float3 recolourMask = modelTextures[baseTextureIndex + 3].Sample(modelSampler, input.texCoord).rgb;
 
     if (albedo.a < AlphaThreshold) discard;
+
+    float3 outputAlbedo = albedo.rgb * input.colorBody;
+    if (usesRecolourMask) {
+        float3 tintWeights = saturate(recolourMask);
+        float totalTintWeight = tintWeights.r + tintWeights.g + tintWeights.b;
+        float3 tintColor = (input.colorBody * tintWeights.r
+            + input.colorTrim * tintWeights.g
+            + input.colorTertiary * tintWeights.b) / max(totalTintWeight, 0.0001);
+        outputAlbedo = lerp(albedo.rgb, albedo.rgb * tintColor, min(totalTintWeight, 1.0));
+    }
 
     float3 geoNormal = normalize(input.normal);
     float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
@@ -87,7 +106,7 @@ GBufferOutput fragmentMain(VertexStageOutput input)
     float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
 
     GBufferOutput output;
-    output.albedo = float4(albedo.rgb * input.colorBody, normalMap.b);
+    output.albedo = float4(outputAlbedo, normalMap.b);
     output.normals.xy = octohedral::encode(geoNormal);
     output.normals.zw = octohedral::encode(texNormal);
     output.specular = specularMap;

@@ -1,5 +1,6 @@
 using RCT3D.Render.Paths.Builders;
 using RCT3D.Render.Terrain;
+using RCT3D.Simulation;
 using Serilog;
 using System.Collections.Concurrent;
 using System.Text.Json;
@@ -9,8 +10,9 @@ namespace RCT3D.Render.Paths.Meshing;
 public sealed class PathMaterialLibrary : IMaterialLibrary
 {
     private readonly IReadOnlyDictionary<uint, uint> _layers;
-    private readonly IReadOnlyDictionary<uint, uint> _overrides;
+    private readonly IReadOnlyDictionary<uint, (uint Hash, string Identifier)> _overrides;
     private readonly ConcurrentDictionary<uint, byte> _missingMaterials = new();
+    private ObjectIdentityCatalog? _identities;
 
     public int Width { get; }
     public int Height { get; }
@@ -22,7 +24,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
     public int LayerCount => ColorPixels.Length / (Width * Height * 4);
 
 
-    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> layers, IReadOnlyDictionary<uint, uint> overrides, uint fallbackLayer)
+    private PathMaterialLibrary(int width, int height, byte[] colorPixels, byte[] normalPixels, byte[] specularPixels, IReadOnlyDictionary<uint, uint> layers, IReadOnlyDictionary<uint, (uint Hash, string Identifier)> overrides, uint fallbackLayer)
     {
         Width = width;
         Height = height;
@@ -34,14 +36,26 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
         _overrides = overrides;
     }
 
+    internal PathMaterialLibrary ForPark(ObjectIdentityCatalog identities) =>
+        new(Width, Height, ColorPixels, NormalPixels, SpecularPixels, _layers, _overrides, FallbackLayer) { _identities = identities };
+
     internal uint ResolveRailingId(uint railingIdHash) =>
-        _overrides.TryGetValue(railingIdHash, out var target) ? target : railingIdHash;
+        _overrides.TryGetValue(railingIdHash, out var target) ? target.Hash : railingIdHash;
 
     public uint GetLayer(uint railingIdHash)
     {
-        if (_layers.TryGetValue(ResolveRailingId(railingIdHash), out var layer)) return layer;
-        if (railingIdHash != 0 && !invisibleIdHashes.Contains(railingIdHash) && _missingMaterials.TryAdd(railingIdHash, 0))
-            Log.Warning("Missing path structure material for railing {RailingIdHash:X8}; using fallback", railingIdHash);
+        var target = ResolveRailingId(railingIdHash);
+        if (_layers.TryGetValue(target, out var layer)) return layer;
+        if (railingIdHash != 0 && !invisibleIdHashes.Contains(railingIdHash) && _missingMaterials.TryAdd(railingIdHash, 0)) {
+            var source = _identities?.Describe("railing", railingIdHash) ?? $"unknown object (hash {railingIdHash:X8})";
+            if (_overrides.TryGetValue(railingIdHash, out var configuredTarget))
+                Log.Warning("Missing path structure material for railing {Railing}, override target {Target} (hash {TargetHash:X8}); using fallback", source, configuredTarget.Identifier, target);
+            else {
+                var name = _identities?.GetAssetName("railing", railingIdHash, "footpath_railings");
+                Log.Warning("Missing path structure material for railing {Railing}; expected Assets\\footpath_railings\\{AssetFile}; using fallback",
+                    source, name is null ? "<edition>.<object-name>.png" : $"{name}.png");
+            }
+        }
         return FallbackLayer;
     }
 
@@ -101,10 +115,10 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
             builder.AddSolidColor(BlackBambooPathGeometryBuilder.ObjectId, 38, 32, 25, railingLayers);
     }
 
-    private static Dictionary<uint, uint> LoadOverrides(string assetRoot, IReadOnlyDictionary<uint, uint> layers, ref uint fallbackLayer)
+    private static Dictionary<uint, (uint Hash, string Identifier)> LoadOverrides(string assetRoot, IReadOnlyDictionary<uint, uint> layers, ref uint fallbackLayer)
     {
         var configPath = Path.Combine(assetRoot, "footpath_railings", "config.json");
-        var overrides = new Dictionary<uint, uint>();
+        var overrides = new Dictionary<uint, (uint Hash, string Identifier)>();
         if (!File.Exists(configPath)) return overrides;
 
         JsonDocument document;
@@ -150,7 +164,7 @@ public sealed class PathMaterialLibrary : IMaterialLibrary
                     throw new InvalidDataException($"Invisible path railing '{sourceId}' cannot be remapped in '{configPath}'.");
                 if (!sourceIds.Add(sourceHash))
                     throw new InvalidDataException($"Duplicate or colliding path railing mapping '{sourceId}' in '{configPath}'.");
-                overrides.Add(sourceHash, targetHash);
+                overrides.Add(sourceHash, (targetHash, targetId));
             }
         }
 

@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Simulation;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -7,7 +8,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 59;
+    private const uint ExpectedAbiVersion = 61;
     private const int DateTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 40;
     private const int ExpectedPeepDataSize = 26;
@@ -34,10 +35,19 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int CopyPathDataDelegate(IntPtr context, RctTilePathData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyObjectIdentitiesDelegate(IntPtr context, byte* output, ulong capacity, out ulong requiredCapacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetTreeCountDelegate(IntPtr context, out ulong count);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CopyTreeDataDelegate(IntPtr context, RctTreeSceneryData* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GetWallSceneryCountDelegate(IntPtr context, out ulong count);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopyWallSceneryDataDelegate(IntPtr context, RctWallSceneryData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetObstacleCountDelegate(IntPtr context, out ulong count);
@@ -147,8 +157,11 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly CopySurfaceDataDelegate _copySurfaceData;
     private readonly GetPathCountDelegate _getPathCount;
     private readonly CopyPathDataDelegate _copyPathData;
+    private readonly CopyObjectIdentitiesDelegate _copyObjectIdentities;
     private readonly GetTreeCountDelegate _getTreeCount;
     private readonly CopyTreeDataDelegate _copyTreeData;
+    private readonly GetWallSceneryCountDelegate _getWallSceneryCount;
+    private readonly CopyWallSceneryDataDelegate _copyWallSceneryData;
     private readonly GetObstacleCountDelegate _getObstacleCount;
     private readonly CopyObstacleDataDelegate _copyObstacleData;
     private readonly GetTrackCountDelegate _getTrackCount;
@@ -227,6 +240,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
             if (Marshal.SizeOf<RctTreeSceneryData>() != 20)
                 throw new InvalidOperationException("RCTTreeSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RctWallSceneryData>() != 20)
+                throw new InvalidOperationException("RCTWallSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
 
             if (Marshal.SizeOf<RctTileObstacleData>() != 10)
                 throw new InvalidOperationException("RCTTileObstacleData must be 10 bytes to match the OpenRCT2 adapter ABI.");
@@ -265,8 +280,11 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _copySurfaceData = Bind<CopySurfaceDataDelegate>("rct3d_openrct2_copy_surface_data");
             _getPathCount = Bind<GetPathCountDelegate>("rct3d_openrct2_get_path_count");
             _copyPathData = Bind<CopyPathDataDelegate>("rct3d_openrct2_copy_path_data");
+            _copyObjectIdentities = Bind<CopyObjectIdentitiesDelegate>("rct3d_openrct2_copy_object_identities");
             _getTreeCount = Bind<GetTreeCountDelegate>("rct3d_openrct2_get_tree_count");
             _copyTreeData = Bind<CopyTreeDataDelegate>("rct3d_openrct2_copy_tree_data");
+            _getWallSceneryCount = Bind<GetWallSceneryCountDelegate>("rct3d_openrct2_get_wall_scenery_count");
+            _copyWallSceneryData = Bind<CopyWallSceneryDataDelegate>("rct3d_openrct2_copy_wall_scenery_data");
             _getObstacleCount = Bind<GetObstacleCountDelegate>("rct3d_openrct2_get_obstacle_count");
             _copyObstacleData = Bind<CopyObstacleDataDelegate>("rct3d_openrct2_copy_obstacle_data");
             _getTrackCount = Bind<GetTrackCountDelegate>("rct3d_openrct2_get_track_count");
@@ -354,6 +372,20 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             ThrowIfFailed(_copyPathData(_context, pointer, (ulong)output.Length));
     }
 
+    public ObjectIdentityCatalog ReadObjectIdentities()
+    {
+        ThrowIfFailed(_copyObjectIdentities(_context, null, 0, out var required));
+        if (required == 0 || required > int.MaxValue)
+            throw new InvalidDataException($"OpenRCT2 returned invalid object identity catalog size {required}.");
+        var buffer = new byte[(int)required];
+        ulong copied;
+        fixed (byte* pointer = buffer)
+            ThrowIfFailed(_copyObjectIdentities(_context, pointer, required, out copied));
+        if (copied != required || buffer[^1] != 0)
+            throw new InvalidDataException("OpenRCT2 object identity catalog size or terminator changed during copying.");
+        return ObjectIdentityCatalog.Parse(buffer.AsSpan(0, buffer.Length - 1));
+    }
+
     public ulong GetTreeCount()
     {
         ThrowIfFailed(_getTreeCount(_context, out var count));
@@ -364,6 +396,18 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RctTreeSceneryData* pointer = output)
             ThrowIfFailed(_copyTreeData(_context, pointer, (ulong)output.Length));
+    }
+
+    public ulong GetWallSceneryCount()
+    {
+        ThrowIfFailed(_getWallSceneryCount(_context, out var count));
+        return count;
+    }
+
+    public void CopyWallSceneryData(Span<RctWallSceneryData> output)
+    {
+        fixed (RctWallSceneryData* pointer = output)
+            ThrowIfFailed(_copyWallSceneryData(_context, pointer, (ulong)output.Length));
     }
 
     public ulong GetObstacleCount()

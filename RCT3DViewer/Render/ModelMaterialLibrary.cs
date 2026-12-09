@@ -7,14 +7,17 @@ internal sealed class ModelMaterialLibrary
     public byte[] BaseColorPixels { get; }
     public byte[] NormalPixels { get; }
     public byte[] SpecularPixels { get; }
+    public byte[] RecolourMaskPixels { get; }
 
-    private ModelMaterialLibrary(int width, int height, byte[] baseColorPixels, byte[] normalPixels, byte[] specularPixels)
+
+    private ModelMaterialLibrary(int width, int height, byte[] baseColorPixels, byte[] normalPixels, byte[] specularPixels, byte[] recolourMaskPixels)
     {
         Width = width;
         Height = height;
         BaseColorPixels = baseColorPixels;
         NormalPixels = normalPixels;
         SpecularPixels = specularPixels;
+        RecolourMaskPixels = recolourMaskPixels;
     }
 
     public static ModelMaterialLibrary FromImportedMaterial(ImportedModelMaterial material)
@@ -25,7 +28,8 @@ internal sealed class ModelMaterialLibrary
             material.OcclusionTexture,
             material.MetallicRoughnessTexture,
             material.EmissiveTexture,
-            material.DisplacementTexture
+            material.DisplacementTexture,
+            material.RecolourMaskTexture
         };
 
         var width = sourceTextures.Where(texture => texture is not null).Select(texture => texture!.Width).DefaultIfEmpty(1).Max();
@@ -36,6 +40,7 @@ internal sealed class ModelMaterialLibrary
         var metallicRoughness = Resample(material.MetallicRoughnessTexture, width, height, [255, 255, 255, 255]);
         var emissive = Resample(material.EmissiveTexture, width, height, [0, 0, 0, 255]);
         var displacement = Resample(material.DisplacementTexture, width, height, [0, 0, 0, 255]);
+        var recolourMask = Resample(material.RecolourMaskTexture, width, height, [0, 0, 0, 255]);
         var packedNormal = new byte[checked(width * height * 4)];
         var packedSpecular = new byte[packedNormal.Length];
 
@@ -44,11 +49,11 @@ internal sealed class ModelMaterialLibrary
                 packedNormal[offset] = normal[offset];
                 packedNormal[offset + 1] = normal[offset + 1];
                 packedNormal[offset + 2] = normal[offset + 2];
-                packedNormal[offset + 3] = 0;
+                packedNormal[offset + 3] = material.PreservePackedPbrAlpha ? normal[offset + 3] : (byte)0;
                 packedSpecular[offset] = metallicRoughness[offset];
                 packedSpecular[offset + 1] = metallicRoughness[offset + 1];
                 packedSpecular[offset + 2] = metallicRoughness[offset + 2];
-                packedSpecular[offset + 3] = 0;
+                packedSpecular[offset + 3] = material.PreservePackedPbrAlpha ? metallicRoughness[offset + 3] : (byte)0;
                 continue;
             }
 
@@ -71,7 +76,7 @@ internal sealed class ModelMaterialLibrary
                     + emissive[offset + 2] * material.EmissiveFactor.Z * 0.0722f)), 0, 254);
         }
 
-        return new ModelMaterialLibrary(width, height, baseColor, packedNormal, packedSpecular);
+        return new ModelMaterialLibrary(width, height, baseColor, packedNormal, packedSpecular, recolourMask);
     }
 
     private static byte ScaleChannel(byte channel, float factor) =>

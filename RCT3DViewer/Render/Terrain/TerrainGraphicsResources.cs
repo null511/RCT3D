@@ -26,7 +26,8 @@ internal sealed unsafe class TerrainGraphicsResources(
     PrimitiveTopology topology = PrimitiveTopology.TriangleList,
     int instanceBufferCount = 1,
     bool useVehicleMotion = false,
-    bool usePathStructureVertex = false) : IDisposable
+    bool usePathStructureVertex = false,
+    bool useVegetationInstanceData = false) : IDisposable
 {
     private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
     private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
@@ -155,8 +156,12 @@ internal sealed unsafe class TerrainGraphicsResources(
             };
 
         if (useInstances) {
-            var instanceStride = (uint)Marshal.SizeOf<ModelInstance>();
-            var matrixOffset = checked((uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.Transform)).ToInt64());
+            var instanceStride = useVegetationInstanceData
+                ? (uint)Marshal.SizeOf<VegetationInstance>()
+                : (uint)Marshal.SizeOf<ModelInstance>();
+            var matrixOffset = useVegetationInstanceData
+                ? checked((uint)Marshal.OffsetOf<VegetationInstance>(nameof(VegetationInstance.Transform)).ToInt64())
+                : checked((uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.Transform)).ToInt64());
 
             bindingDescriptions.Add(new VertexInputBindingDescription {
                 Binding = 1,
@@ -173,18 +178,40 @@ internal sealed unsafe class TerrainGraphicsResources(
                 });
             }
 
-            attributeDescriptions.Add(new VertexInputAttributeDescription {
-                Binding = 1,
-                Location = 7,
-                Format = Format.R32G32B32A32Sfloat,
-                Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorBody))
-            });
-            attributeDescriptions.Add(new VertexInputAttributeDescription {
-                Binding = 1,
-                Location = 8,
-                Format = Format.R32G32B32A32Sfloat,
-                Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTrim))
-            });
+            if (useVegetationInstanceData) {
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 7,
+                    Format = Format.R32G32B32A32Sfloat,
+                    Offset = (uint)Marshal.OffsetOf<VegetationInstance>(nameof(VegetationInstance.Dimensions))
+                });
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 8,
+                    Format = Format.R32G32B32A32Sfloat,
+                    Offset = (uint)Marshal.OffsetOf<VegetationInstance>(nameof(VegetationInstance.Texture))
+                });
+            }
+            else {
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 7,
+                    Format = Format.R8G8B8A8Unorm,
+                    Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorBody))
+                });
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 8,
+                    Format = Format.R8G8B8A8Unorm,
+                    Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTrim))
+                });
+                attributeDescriptions.Add(new VertexInputAttributeDescription {
+                    Binding = 1,
+                    Location = 14,
+                    Format = Format.R8G8B8A8Unorm,
+                    Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTertiary))
+                });
+            }
 
             if (useVehicleMotion) {
                 var previousMatrixOffset = checked((uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.PreviousTransform)).ToInt64());
@@ -623,7 +650,7 @@ internal sealed unsafe class TerrainGraphicsResources(
         UploadMesh(mesh.Vertices, mesh.Indices);
     }
 
-    public void UploadInstances(ReadOnlySpan<ModelInstance> instances, uint currentFrame = 0)
+    public void UploadInstances<T>(ReadOnlySpan<T> instances, uint currentFrame = 0) where T : unmanaged
     {
         if (!useInstances)
             throw new InvalidOperationException("Instance data can only be uploaded to an instanced model pipeline.");
@@ -635,7 +662,8 @@ internal sealed unsafe class TerrainGraphicsResources(
             return;
 
         var device = context.LogicalDevice;
-        var size = checked((ulong)Marshal.SizeOf<ModelInstance>() * (ulong)instances.Length);
+        var instanceBytes = MemoryMarshal.AsBytes(instances);
+        var size = checked((ulong)instanceBytes.Length);
         if (size > buffer.Capacity) {
             var capacity = Math.Max(size, buffer.Capacity * 2);
             ClearInstanceBuffer();
@@ -650,7 +678,7 @@ internal sealed unsafe class TerrainGraphicsResources(
             if (context.Api.MapMemory(device, buffer.Memory, 0, size, 0, &instanceData) != Result.Success)
                 throw new InvalidOperationException("Failed to map model instance buffer memory.");
 
-            instances.CopyTo(new Span<ModelInstance>(instanceData, instances.Length));
+            instanceBytes.CopyTo(new Span<byte>(instanceData, instanceBytes.Length));
             context.Api.UnmapMemory(device, buffer.Memory);
         }
         catch {

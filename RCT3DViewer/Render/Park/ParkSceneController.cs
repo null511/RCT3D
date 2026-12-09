@@ -33,7 +33,8 @@ internal sealed class ParkSceneController(
     private readonly TerrainMeshBuilder terrainMeshBuilder = new(geometry.TerrainMaterials);
     private readonly PathAccessoryMeshBuilder pathAccessoryMeshBuilder = new(geometry.PathAccessoryAssets);
     private readonly TreeSceneryMeshBuilder treeSceneryMeshBuilder = new(geometry.TreeSceneryAssets);
-    private readonly BoundaryFenceMeshBuilder boundaryFenceMeshBuilder = new();
+    private readonly WallSceneryMeshBuilder wallSceneryMeshBuilder = new(geometry.WallSceneryAssets);
+    private readonly BoundaryFenceMeshBuilder boundaryFenceMeshBuilder = new(geometry.WallSceneryAssets);
     private readonly TrackMeshBuilder trackMeshBuilder = new();
     private readonly TunnelLayoutBuilder tunnelLayoutBuilder = new();
     private readonly RideEntranceModelBuilder rideEntranceModelBuilder = new();
@@ -122,7 +123,7 @@ internal sealed class ParkSceneController(
         try {
             var snapshot = await simulation.LoadParkAsync(parkPath, progress => Volatile.Write(ref parkLoadProgress, progress));
             var vehicles = simulation.VehicleSnapshots?.Current.Vehicles ?? ReadOnlyMemory<RctVehicleData>.Empty;
-            Volatile.Write(ref parkLoadProgress, "Generating terrain, tunnel, water, path, accessory, tree, boundary fence, track, support, and station meshes...");
+            Volatile.Write(ref parkLoadProgress, "Generating terrain, tunnel, water, path, accessories, scenery, walls, track, support, and station meshes...");
 
             var meshData = await Task.Run(() => {
                 var occupancy = new MapOccupancyMap(snapshot.SurfaceData, snapshot.Width, snapshot.Height);
@@ -138,10 +139,11 @@ internal sealed class ParkSceneController(
                 var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, snapshot.PaletteData, tunnelLayout);
 
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
-                var stalls = stallModelBuilder.Build(snapshot.TrackData, snapshot.Width, snapshot.Height);
-                var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(geometry.PathMaterials, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
-                var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets"), visiblePathSurfaces);
-                var pathMeshBuilder = new PathMeshBuilder(geometry.PathMaterials, pathSurfaceMaterials);
+                var stalls = stallModelBuilder.Build(snapshot.TrackData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities);
+                var pathMaterials = geometry.PathMaterials.ForPark(snapshot.ObjectIdentities);
+                var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(pathMaterials, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
+                var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets"), visiblePathSurfaces, snapshot.ObjectIdentities);
+                var pathMeshBuilder = new PathMeshBuilder(pathMaterials, pathSurfaceMaterials);
 
                 return (
                     Terrain: terrain,
@@ -152,9 +154,10 @@ internal sealed class ParkSceneController(
                     Paths: pathMeshBuilder.Build(snapshot.PathData, snapshot.TrackData, snapshot.RideEntranceData,
                         snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height),
                     Navigation: new PathNavigation(snapshot.PathData),
-                    PathAccessories: pathAccessoryMeshBuilder.Build(snapshot.PathData, snapshot.Width, snapshot.Height),
+                    PathAccessories: pathAccessoryMeshBuilder.Build(snapshot.PathData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities),
                     Trees: treeSceneryMeshBuilder.Build(snapshot.TreeData, snapshot.Width, snapshot.Height),
-                    BoundaryFences: boundaryFenceMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height),
+                    Walls: wallSceneryMeshBuilder.Build(snapshot.WallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities)
+                        .Concat(boundaryFenceMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height)).ToArray(),
                     Tracks: tracks,
                     Vehicles: vehicles.ToArray()
                         .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
@@ -168,7 +171,7 @@ internal sealed class ParkSceneController(
             return new ParkLoadResult(
                 parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
                 meshData.Terrain.Terrain, meshData.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
-                meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.BoundaryFences, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
+                meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
                 meshData.Tracks.Centerlines, snapshot.PaletteData, meshData.Vehicles);
         }
         catch (Exception ex) {
@@ -185,7 +188,7 @@ internal sealed class ParkSceneController(
 
             try {
                 pendingParkLoadResult = completedTask.GetAwaiter().GetResult();
-                ui.SetParkLoadStatus("Uploading terrain, tunnel, water, path, accessory, tree, boundary fence, track, support, and station meshes...");
+                ui.SetParkLoadStatus("Uploading terrain, tunnel, water, path, accessories, scenery, walls, track, support, and station meshes...");
                 loadCompletedThisFrame = true;
             }
             catch (Exception ex) {
@@ -205,7 +208,7 @@ internal sealed class ParkSceneController(
                 geometry.VehiclePathGraphicsResources!.UploadMesh(vehiclePathMesh);
                 models.ClearParkModels(vehicleRenderer);
                 models.UploadParkModels(result.Vehicles, vehicleRenderer, result.PathAccessories, result.RideEntranceModels,
-                    result.Trees, result.BoundaryFences);
+                    result.Trees, result.Walls);
 
                 TerrainMesh = result.Terrain;
                 PathMesh = result.Paths;
@@ -463,11 +466,11 @@ internal sealed class ParkSceneController(
             }
         }
 
-        foreach (var modelResources in models.BoundaryFenceGraphicsResources) {
+        foreach (var modelResources in models.WallGraphicsResources) {
             foreach (var batch in modelResources.RegionBatches) {
                 if (batch.InstanceCount == 0) continue;
                 var region = GetOrCreateRenderRegion(batch.Region);
-                region.BoundaryFences.Add(new RenderRegionModelBatch(modelResources, batch));
+                region.Walls.Add(new RenderRegionModelBatch(modelResources, batch));
                 region.IncludeStaticBounds(batch.Bounds);
             }
         }
@@ -641,7 +644,7 @@ internal sealed class ParkSceneController(
     private sealed record ParkLoadResult(
         string ParkPath, int Width, int Height, float CenterHeight, TerrainMeshData Terrain, WaterMeshData Water, PathMeshData Paths,
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
-        RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, BoundaryFenceBatch[] BoundaryFences,
+        RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, WallModelBatch[] Walls,
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,
         TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, VehicleModel[] Vehicles);
 }

@@ -5,6 +5,7 @@ using RCT3D.Interop;
 using RCT3D.Render;
 using RCT3D.Render.Park;
 using RCT3D.Render.Rides.Vehicle;
+using RCT3D.Render.Scenery;
 using RCT3D.Render.UI;
 using Serilog;
 using Silk.NET.Maths;
@@ -18,7 +19,9 @@ Log.Logger = new LoggerConfiguration()
     .CreateLogger();
 
 try {
-    RideVehicleDefinitions.Initialize(Path.Combine(AppContext.BaseDirectory, "Assets"));
+    var assetRoot = Path.Combine(AppContext.BaseDirectory, "Assets");
+    RideVehicleDefinitions.Initialize(assetRoot);
+    var wallSceneryAssets = WallSceneryAssetLibrary.Load(assetRoot);
 
     var configBuilder = new ConfigurationBuilder()
         .AddEnvironmentVariables("RCT3D_");
@@ -29,6 +32,7 @@ try {
     services.AddLogging(options => options.AddSerilog());
 
     services.AddSingleton<IConfiguration>(config);
+    services.AddSingleton(wallSceneryAssets);
     services.AddSingleton<GraphicsOptionsStore>();
     services.AddSingleton<AudioOptionsStore>();
     services.AddSingleton<GamePathSettingsStore>();

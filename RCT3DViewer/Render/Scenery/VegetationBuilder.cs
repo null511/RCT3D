@@ -1,5 +1,4 @@
 using RCT3D.Render.Terrain;
-using StbImageSharp;
 using System.Numerics;
 using System.Text.Json;
 
@@ -60,9 +59,7 @@ internal sealed class VegetationBuilder
 
     private VegetationTexture LoadTexture(string path)
     {
-        using var stream = File.OpenRead(path);
-        var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
-        var baseTexture = new ImportedModelTexture(image.Width, image.Height, image.Data);
+        var image = ExternalMaterialTextures.Load(path);
         var metadataPath = Path.ChangeExtension(path, ".json");
         if (!File.Exists(metadataPath))
             throw new InvalidDataException($"Vegetation atlas '{path}' is missing anchor metadata. Re-export vegetation with AssetExtractor.");
@@ -76,9 +73,8 @@ internal sealed class VegetationBuilder
             || height != image.Height || anchorY < 0 || anchorY > height)
             throw new InvalidDataException($"Invalid or mismatched vegetation anchor metadata '{metadataPath}'. Re-export vegetation with AssetExtractor.");
 
-        return new VegetationTexture(baseTexture,
-            LoadCompanion(path, image.Width, image.Height, "_n", [128, 128, 255, 255]),
-            LoadCompanion(path, image.Width, image.Height, "_s", [255, 0, 0, 0]), anchorY);
+        var packed = ExternalMaterialTextures.LoadPacked(path, image.Width, image.Height);
+        return new VegetationTexture(image, packed.Normal, packed.Specular, anchorY);
     }
 
     private ImportedModelMesh CreateMesh(string name, VegetationTexture textures)
@@ -149,30 +145,6 @@ internal sealed class VegetationBuilder
             firstVertex, firstVertex + 1, firstVertex + 2, firstVertex, firstVertex + 2, firstVertex + 3,
             firstVertex + 6, firstVertex + 5, firstVertex + 4, firstVertex + 7, firstVertex + 6, firstVertex + 4,
         ]);
-    }
-
-    private ImportedModelTexture LoadCompanion(string basePath, int width, int height, string suffix, byte[] fallback)
-    {
-        var companionPath = Path.Combine(Path.GetDirectoryName(basePath)!, Path.GetFileNameWithoutExtension(basePath) + $"{suffix}.png");
-        if (!File.Exists(companionPath))
-            return CreateSolidTexture(width, height, fallback);
-
-        using var companionStream = File.OpenRead(companionPath);
-        var companion = ImageResult.FromStream(companionStream, ColorComponents.RedGreenBlueAlpha);
-        if (companion.Width != width || companion.Height != height)
-            throw new InvalidDataException($"Vegetation {suffix} texture '{Path.GetFileName(companionPath)}' has dimensions {companion.Width}x{companion.Height}, expected {width}x{height}.");
-        
-        return new ImportedModelTexture(companion.Width, companion.Height, companion.Data);
-    }
-
-    private static ImportedModelTexture CreateSolidTexture(int width, int height, byte[] color)
-    {
-        var pixels = new byte[checked(width * height * 4)];
-
-        for (var offset = 0; offset < pixels.Length; offset += 4)
-            color.CopyTo(pixels, offset);
-
-        return new ImportedModelTexture(width, height, pixels);
     }
 
     private sealed record VegetationTexture(

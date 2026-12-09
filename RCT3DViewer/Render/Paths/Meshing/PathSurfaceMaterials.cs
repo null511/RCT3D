@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Simulation;
 using Serilog;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -31,7 +32,7 @@ internal sealed class PathSurfaceMaterials
         return default;
     }
 
-    public static PathSurfaceMaterials Load(string assetRoot, ReadOnlySpan<RctTilePathData> paths)
+    public static PathSurfaceMaterials Load(string assetRoot, ReadOnlySpan<RctTilePathData> paths, ObjectIdentityCatalog identities)
     {
         var catalog = PathSurfaceCatalog.Load(assetRoot);
         var requested = new HashSet<(uint SurfaceIdHash, int SpriteIndex)>();
@@ -45,7 +46,7 @@ internal sealed class PathSurfaceMaterials
         }
 
         foreach (var value in invalid)
-            Log.Warning("Unsupported path connectivity for surface {SurfaceIdHash:X8}: edges {Edges:X2}, corners {Corners:X2}, queue {IsQueue}; using missing texture", value.SurfaceIdHash, value.Edges, value.Corners, value.IsQueue);
+            Log.Warning("Unsupported path connectivity for surface {Surface}: edges {Edges:X2}, corners {Corners:X2}, queue {IsQueue}; using missing texture", identities.Describe("surface", value.SurfaceIdHash), value.Edges, value.Corners, value.IsQueue);
 
         var arrays = new List<PathSurfaceTextureArray>();
         var materials = new Dictionary<(uint, int), PathSurfaceMaterial>();
@@ -60,7 +61,9 @@ internal sealed class PathSurfaceMaterials
 
             foreach (var key in surface) {
                 if (!catalog.TryGetVariant(key.SurfaceIdHash, key.SpriteIndex, out var texturePath)) {
-                    Log.Warning("Missing path texture for surface {SurfaceIdHash:X8}, sprite {SpriteIndex:D2}; using missing texture", key.SurfaceIdHash, key.SpriteIndex);
+                    var name = identities.GetAssetName("surface", key.SurfaceIdHash, "footpath_surface");
+                    Log.Warning("Missing path texture for surface {Surface}, sprite {SpriteIndex:D2}; expected under Assets\\footpath_surface\\{AssetDirectory}; using missing texture",
+                        identities.Describe("surface", key.SurfaceIdHash), key.SpriteIndex, name ?? "<edition>.<object-name>");
                     continue;
                 }
 

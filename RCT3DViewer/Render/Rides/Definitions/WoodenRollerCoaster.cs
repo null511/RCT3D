@@ -14,7 +14,9 @@ internal sealed class WoodenRollerCoaster : RideDefinition
 
         SupportStyle = RideSupportStyle.WoodenTruss;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 1.0f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

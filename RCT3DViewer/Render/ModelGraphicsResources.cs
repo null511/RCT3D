@@ -11,6 +11,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     private readonly TerrainGraphicsResources _graphicsResources;
     private readonly ModelTextureHeap _textureHeap;
     private readonly uint _baseTextureIndex;
+    private readonly bool _usesRecolourMask;
 
     private ModelRegionRange[] regionBatches = [];
     private int regionBatchCount;
@@ -19,6 +20,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     public Pipeline WireframePipeline => _graphicsResources.WireframePipeline;
     public PipelineLayout PipelineLayout => _graphicsResources.PipelineLayout;
     public uint BaseTextureIndex => _baseTextureIndex;
+    public uint MaterialPushConstant => _baseTextureIndex | (_usesRecolourMask ? 0x80000000u : 0u);
     public Buffer VertexBuffer => _graphicsResources.VertexBuffer;
     public Buffer IndexBuffer => _graphicsResources.IndexBuffer;
     public Buffer InstanceBuffer => _graphicsResources.InstanceBuffer;
@@ -32,6 +34,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     {
         _context = context;
         _textureHeap = textureHeap;
+        _usesRecolourMask = material.RecolourMaskTexture is not null;
 
         var packedMaterial = ModelMaterialLibrary.FromImportedMaterial(material);
         _baseTextureIndex = textureHeap.AddMaterial(packedMaterial);
@@ -125,8 +128,8 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
             descriptorsBound = true;
         }
 
-        var baseTextureIndex = _baseTextureIndex;
-        vk.CmdPushConstants(commandBuffer, PipelineLayout, ShaderStageFlags.FragmentBit, 0, sizeof(uint), &baseTextureIndex);
+        var materialPushConstant = MaterialPushConstant;
+        vk.CmdPushConstants(commandBuffer, PipelineLayout, ShaderStageFlags.FragmentBit, 0, sizeof(uint), &materialPushConstant);
 
         var vertexBuffers = stackalloc Buffer[2];
         vertexBuffers[0] = VertexBuffer;

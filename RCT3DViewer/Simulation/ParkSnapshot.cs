@@ -8,7 +8,9 @@ public sealed record ParkSnapshot(
     RctTileSurfaceData[] SurfaceData,
     RctTilePathData[] PathData,
     RctTreeSceneryData[] TreeData,
+    RctWallSceneryData[] WallSceneryData,
     RctTrackElementData[] TrackData,
     RctRideEntranceData[] RideEntranceData,
     RctPaletteEntry[] PaletteData,
-    RctTileObstacleData[] ObstacleData);
+    RctTileObstacleData[] ObstacleData,
+    ObjectIdentityCatalog ObjectIdentities);

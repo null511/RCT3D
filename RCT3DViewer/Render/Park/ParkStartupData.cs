@@ -13,6 +13,7 @@ internal sealed record ParkStartupData(
     PathMaterialLibrary PathMaterials,
     PathAccessoryAssetLibrary PathAccessoryAssets,
     VegetationBuilder TreeSceneryAssets,
+    WallSceneryAssetLibrary WallSceneryAssets,
     GraphicsOptionsSettings GraphicsOptions) : IDisposable
 {
     public void Dispose() => Simulation.Dispose();

@@ -21,7 +21,7 @@ internal enum SceneryProfileType
 {
     Accessories,
     Vegetation,
-    BoundaryFences,
+    Walls,
     Count
 }
 
@@ -38,8 +38,6 @@ internal readonly record struct RendererSubmittedWork(ulong DrawCalls, ulong Ins
 /// </summary>
 internal sealed class RendererFrameProfile
 {
-    private RendererFrameSnapshot completed = new();
-    private RendererFrameSnapshot recording = new();
     private const int SampleCapacity = 240;
     internal const int MainSceneryTiming = 7 + RendererFrameSnapshot.CascadeCount;
     internal const int ShadowSceneryTiming = MainSceneryTiming + 1;
@@ -51,9 +49,13 @@ internal sealed class RendererFrameProfile
     private const int TimingCount = PeepDrawTiming + 1;
     private const string WaitingSummary = "Waiting for completed submissions";
     private static readonly string[] CategoryLabels = ["Terrain", "Paths", "Tracks", "Supports", "Scenery", "Vehicles", "Peeps", "Other"];
+    
     private readonly double[,] samples = new double[TimingCount, SampleCapacity];
     private readonly double[] scratch = new double[SampleCapacity];
     private readonly StringBuilder summaryBuilder = new(8192);
+
+    private RendererFrameSnapshot completed = new();
+    private RendererFrameSnapshot recording = new();
     private bool pending;
     private int cascade = -1;
     private SceneryProfileType? sceneryType;

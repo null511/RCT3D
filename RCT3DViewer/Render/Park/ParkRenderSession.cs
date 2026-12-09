@@ -18,7 +18,7 @@ internal sealed class ParkRenderSession : IDisposable
         try {
             Targets = new ParkRenderTargetResources(shared, startup.GraphicsOptions);
             Geometry = new ParkGeometryResources(shared, startup.TerrainMaterials, startup.PathMaterials,
-                startup.PathAccessoryAssets, startup.TreeSceneryAssets);
+                startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets);
             Targets.InitializeFrameResources();
             Geometry.InitializeGraphics(Targets);
             Models = new ParkModelResources(shared, Targets);

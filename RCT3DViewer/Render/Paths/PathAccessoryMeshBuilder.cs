@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Simulation;
 using Serilog;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -13,12 +14,12 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     private const byte EdgeNorthWest = 3;
 
     private readonly Dictionary<(PathAccessoryModel Model, int MeshIndex), BatchBuilder> _batches = new();
-    private readonly HashSet<uint> _missingModelsLogged = new();
 
 
-    public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight)
+    public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight, ObjectIdentityCatalog identities)
     {
         _batches.Clear();
+        var missingModelsLogged = new HashSet<uint>();
         var loadedModels = new Dictionary<PathAccessoryModelDefinition, PathAccessoryModel>();
 
         foreach (var path in paths) {
@@ -28,8 +29,11 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
                 throw new InvalidDataException($"OpenRCT2 returned a path accessory outside the {mapWidth}x{mapHeight} map.");
 
             if (!assets.TryGetModel(path.AdditionIdHash, out var modelDefinition)) {
-                if (_missingModelsLogged.Add(path.AdditionIdHash))
-                    Log.Warning("Missing path accessory model for object ID hash {ObjectIdHash:X8}; add Assets\\footpath_item\\<edition>.<object-name>.glb to render it", path.AdditionIdHash);
+                if (missingModelsLogged.Add(path.AdditionIdHash)) {
+                    var name = identities.GetAssetName("accessory", path.AdditionIdHash, "footpath_item");
+                    Log.Warning("Missing path accessory model for {Object}; expected Assets\\footpath_item\\{AssetFile}",
+                        identities.Describe("accessory", path.AdditionIdHash), name is null ? "<edition>.<object-name>.glb" : $"{name}.glb");
+                }
                 continue;
             }
 
@@ -142,14 +146,18 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
         public Dictionary<RenderRegionCoordinate, RegionBuilder> Regions { get; } = new();
 
 
-        public void AddInstance(RenderRegionCoordinate region, Matrix4x4 transform)
+        public void AddInstance(RenderRegionCoordinate region, Matrix4x4 transform, Vector4? colorBody = null, Vector4? colorTrim = null, Vector4? colorTertiary = null)
         {
             if (!Regions.TryGetValue(region, out var regionBuilder)) {
                 regionBuilder = new RegionBuilder();
                 Regions.Add(region, regionBuilder);
             }
 
-            regionBuilder.Add(new ModelInstance(transform), TransformBounds(meshBounds, transform));
+            regionBuilder.Add(new ModelInstance(transform) {
+                ColorBody = ModelInstance.PackUnorm4x8(colorBody ?? Vector4.One),
+                ColorTrim = ModelInstance.PackUnorm4x8(colorTrim ?? Vector4.One),
+                ColorTertiary = ModelInstance.PackUnorm4x8(colorTertiary ?? Vector4.One)
+            }, TransformBounds(meshBounds, transform));
         }
     }
 
@@ -191,6 +199,25 @@ internal struct ModelInstance(Matrix4x4 transform)
     public Matrix4x4 Transform = transform;
     public Matrix4x4 PreviousTransform = transform;
     public float MotionHistoryValid;
-    public Vector4 ColorBody = Vector4.One;
-    public Vector4 ColorTrim = Vector4.One;
+    public uint ColorBody = uint.MaxValue;
+    public uint ColorTrim = uint.MaxValue;
+    public uint ColorTertiary = uint.MaxValue;
+
+    public static uint PackUnorm4x8(Vector4 color)
+    {
+        static uint PackChannel(float value) => (uint)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0.0f, 1.0f) * 255.0f), 0, 255);
+
+        return PackChannel(color.X)
+            | (PackChannel(color.Y) << 8)
+            | (PackChannel(color.Z) << 16)
+            | (PackChannel(color.W) << 24);
+    }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct VegetationInstance(Matrix4x4 transform, Vector4 dimensions, Vector4 texture)
+{
+    public Matrix4x4 Transform = transform;
+    public Vector4 Dimensions = dimensions;
+    public Vector4 Texture = texture;
 }

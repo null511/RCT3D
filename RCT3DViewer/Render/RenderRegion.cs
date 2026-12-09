@@ -1,14 +1,14 @@
-using System.Numerics;
-using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Terrain;
+using System.Numerics;
 
 namespace RCT3D.Render;
 
 internal static class RenderRegionLayout
 {
     public const int RegionSizeInTiles = 8;
+
 
     public static int GetRegionCount(int tileCount)
     {
@@ -86,7 +86,7 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
     public List<RenderRegionModelBatch> RideEntranceModels { get; } = new();
     public List<RenderRegionModelBatch> PathAccessories { get; } = new();
     public List<RenderRegionModelBatch> Trees { get; } = new();
-    public List<RenderRegionModelBatch> BoundaryFences { get; } = new();
+    public List<RenderRegionModelBatch> Walls { get; } = new();
     public List<RenderRegionModelBatch> Vehicles { get; } = new();
 
     public void IncludeStaticBounds(AxisAlignedBounds bounds)
@@ -118,7 +118,9 @@ internal readonly record struct AxisAlignedBounds
 {
     public Vector3 Min { get; }
     public Vector3 Max { get; }
+
     public Vector3 Center => Min + (Max - Min) * 0.5f;
+
 
     public AxisAlignedBounds(Vector3 min, Vector3 max)
     {
@@ -155,6 +157,7 @@ internal static class RenderRegionMeshRanges
     {
         if (firstVertex < 0 || firstVertex >= vertices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstVertex));
+
         if (firstIndex < 0 || firstIndex >= indices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstIndex));
 
@@ -178,6 +181,7 @@ internal static class RenderRegionMeshRanges
     {
         if (firstVertex < 0 || firstVertex >= vertices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstVertex));
+
         if (firstIndex < 0 || firstIndex >= indices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstIndex));
 
@@ -201,6 +205,7 @@ internal static class RenderRegionMeshRanges
     {
         if (firstVertex < 0 || firstVertex >= vertices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstVertex));
+
         if (firstIndex < 0 || firstIndex >= indices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstIndex));
 
@@ -224,6 +229,7 @@ internal static class RenderRegionMeshRanges
     {
         if (firstVertex < 0 || firstVertex >= vertices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstVertex));
+
         if (firstIndex < 0 || firstIndex >= indices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstIndex));
 
@@ -247,6 +253,7 @@ internal static class RenderRegionMeshRanges
     {
         if (firstVertex < 0 || firstVertex >= vertices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstVertex));
+
         if (firstIndex < 0 || firstIndex >= indices.Count)
             throw new ArgumentOutOfRangeException(nameof(firstIndex));
 

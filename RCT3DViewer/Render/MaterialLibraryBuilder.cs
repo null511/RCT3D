@@ -1,5 +1,4 @@
-﻿using StbImageSharp;
-using System.Text;
+﻿using System.Text;
 
 namespace RCT3D.Render;
 
@@ -31,8 +30,8 @@ internal class MaterialLibraryBuilder
         if (!texturePath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase) || !File.Exists(texturePath))
             throw new InvalidDataException($"Terrain texture path is invalid or missing: {texture}");
 
-        using var stream = File.OpenRead(texturePath);
-        var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+        var image = ExternalMaterialTextures.Load(texturePath);
+        var packed = ExternalMaterialTextures.LoadPacked(texturePath, image.Width, image.Height);
         var height = repeatVertically ? checked(image.Height * 2) : image.Height;
         if (Width.HasValue && (image.Width != Width.Value || height != Height!.Value))
             throw new InvalidDataException($"Terrain texture '{texture}' has dimensions {image.Width}x{height}, expected {Width}x{Height}.");
@@ -41,9 +40,9 @@ internal class MaterialLibraryBuilder
         Height ??= height;
 
         images.Add(new ImageData {
-            Pixels = RepeatIfNeeded(image.Data),
-            NormalPixels = RepeatIfNeeded(LoadCompanion("n", 128, 128, 255, 255)),
-            SpecularPixels = RepeatIfNeeded(LoadCompanion("s", 255, 0, 0, 0)),
+            Pixels = RepeatIfNeeded(image.Pixels),
+            NormalPixels = RepeatIfNeeded(packed.Normal.Pixels),
+            SpecularPixels = RepeatIfNeeded(packed.Specular.Pixels),
         });
         return;
 
@@ -53,22 +52,6 @@ internal class MaterialLibraryBuilder
             pixels.CopyTo(repeated, 0);
             pixels.CopyTo(repeated, pixels.Length);
             return repeated;
-        }
-
-        byte[] LoadCompanion(string suffix, byte red, byte green, byte blue, byte alpha) {
-            var companionPath = Path.Combine(
-                Path.GetDirectoryName(texturePath)!,
-                $"{Path.GetFileNameWithoutExtension(texturePath)}_{suffix}{Path.GetExtension(texturePath)}");
-
-            if (!File.Exists(companionPath))
-                return CreateSolidPixels(image.Width, image.Height, red, green, blue, alpha);
-
-            using var companionStream = File.OpenRead(companionPath);
-            var companion = ImageResult.FromStream(companionStream, ColorComponents.RedGreenBlueAlpha);
-            if (companion.Width != image.Width || companion.Height != image.Height)
-                throw new InvalidDataException($"Terrain {suffix} texture '{Path.GetFileName(companionPath)}' has dimensions {companion.Width}x{companion.Height}, expected {image.Width}x{image.Height}.");
-
-            return companion.Data;
         }
     }
 

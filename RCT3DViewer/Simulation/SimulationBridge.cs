@@ -119,6 +119,7 @@ public sealed class SimulationBridge : IDisposable
 
                     var pathData = new RctTilePathData[(int)pathCount];
                     openRCT2.CopyPathData(pathData);
+                    var objectIdentities = openRCT2.ReadObjectIdentities();
 
                     reportProgress("Reading tree scenery data...");
                     var treeCount = openRCT2.GetTreeCount();
@@ -127,6 +128,14 @@ public sealed class SimulationBridge : IDisposable
 
                     var treeData = new RctTreeSceneryData[(int)treeCount];
                     openRCT2.CopyTreeData(treeData);
+
+                    reportProgress("Reading wall scenery data...");
+                    var wallSceneryCount = openRCT2.GetWallSceneryCount();
+                    if (wallSceneryCount > int.MaxValue)
+                        throw new InvalidOperationException($"OpenRCT2 returned too many wall scenery elements: {wallSceneryCount}.");
+
+                    var wallSceneryData = new RctWallSceneryData[(int)wallSceneryCount];
+                    openRCT2.CopyWallSceneryData(wallSceneryData);
 
                     reportProgress("Reading scenery and entrance clearance data...");
                     var obstacleCount = openRCT2.GetObstacleCount();
@@ -166,7 +175,7 @@ public sealed class SimulationBridge : IDisposable
                     reportProgress("Reading native vehicle paths...");
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
                     Volatile.Write(ref parkLoaded, true);
-                    completion.TrySetResult(new ParkSnapshot(width, height, surfaceData, pathData, treeData, trackData, rideEntranceData, paletteData, obstacleData));
+                    completion.TrySetResult(new ParkSnapshot(width, height, surfaceData, pathData, treeData, wallSceneryData, trackData, rideEntranceData, paletteData, obstacleData, objectIdentities));
                 }
                 catch (Exception ex) {
                     completion.TrySetException(ex);

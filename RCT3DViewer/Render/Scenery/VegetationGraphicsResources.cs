@@ -29,7 +29,8 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
         graphics = new TerrainGraphicsResources(context, renderPass, uniforms, MaterialTextureArrayData.FromModel(firstMaterial),
             useInstances: true, shaderNameOverride: Path.Combine("object", "vegetation"), createWireframePipeline: true,
             sharedModelMaterialDescriptorSetLayout: textureHeap.DescriptorSetLayout,
-            sharedModelSamplerDescriptorSetLayout: textureHeap.SamplerDescriptorSetLayout);
+            sharedModelSamplerDescriptorSetLayout: textureHeap.SamplerDescriptorSetLayout,
+            useVegetationInstanceData: true);
 
         try {
             graphics.CreatePipeline();
@@ -65,14 +66,14 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
                     else builder.Bounds = builder.Bounds.Encapsulate(region.Bounds);
                     builder.MaterialSlots.Add(materialIndex);
                     foreach (var source in region.Instances) {
-                        var instance = source;
-                        instance.ColorBody = dimensions;
-                        instance.ColorTrim = new Vector4(materialIndex, batch.Mesh.Vertices[0].Position.Y, 0, 0);
-                        builder.Instances.Add(instance);
+                        builder.Instances.Add(new VegetationInstance(
+                            source.Transform,
+                            dimensions,
+                            new Vector4(materialIndex, batch.Mesh.Vertices[0].Position.Y, 0, 0)));
                     }
                 }
             }
-            var instances = new List<ModelInstance>();
+            var instances = new List<VegetationInstance>();
             var ranges = new List<ModelRegionRange>();
             MaterialSlotsByRegion = new Dictionary<RenderRegionCoordinate, uint[]>();
             foreach (var (coordinate, region) in regions) {
@@ -133,7 +134,7 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
     private sealed class RegionBuilder(AxisAlignedBounds bounds)
     {
         public AxisAlignedBounds Bounds = bounds;
-        public List<ModelInstance> Instances { get; } = [];
+        public List<VegetationInstance> Instances { get; } = [];
         public HashSet<uint> MaterialSlots { get; } = [];
     }
 }

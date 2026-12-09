@@ -170,23 +170,27 @@ class Walls:
             for y in range(source.height):
                 target_y = y - shift + max_shift
                 pixel = rgba.getpixel((x, y))
-                straight.putpixel((x, target_y), pixel)
                 if pixel[3]:
                     index = source.getpixel((x, y))
-                    mask.putpixel((x, target_y), (
-                        255 if enabled[0] and 243 <= index <= 254 else 0,
-                        255 if enabled[1] and 202 <= index <= 213 else 0,
-                        255 if enabled[2] and 46 <= index <= 57 else 0))
+                    channels = tuple(
+                        active and first <= index < first + 12
+                        for active, first in zip(enabled, (243, 202, 46)))
+                    mask.putpixel((x, target_y), tuple(255 if channel else 0 for channel in channels))
+                    for channel, first in zip(channels, (243, 202, 46)):
+                        if channel:
+                            shade = round((index - first + 1) * 255 / 12)
+                            pixel = (shade, shade, shade, pixel[3])
+                            break
+                straight.putpixel((x, target_y), pixel)
         bounds = straight.getchannel("A").getbbox()
         if bounds is None:
             raise ValueError("Wall sprite is fully transparent")
         straight = straight.crop(bounds)
         mask = mask.crop(bounds)
-        scale = min(32 / straight.width, 32 / straight.height)
-        size = (max(1, round(straight.width * scale)), max(1, round(straight.height * scale)))
-        position = ((32 - size[0]) // 2, (32 - size[1]) // 2)
-        colour_output = Image.new("RGBA", (32, 32))
-        mask_output = Image.new("RGB", (32, 32))
-        colour_output.paste(straight.resize(size, Image.Resampling.NEAREST), position)
-        mask_output.paste(mask.resize(size, Image.Resampling.NEAREST), position)
+        side = max(straight.width, straight.height)
+        position = ((side - straight.width) // 2, (side - straight.height) // 2)
+        colour_output = Image.new("RGBA", (side, side))
+        mask_output = Image.new("RGB", (side, side))
+        colour_output.paste(straight, position)
+        mask_output.paste(mask, position)
         return colour_output, mask_output

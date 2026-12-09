@@ -151,7 +151,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         var bindings = useInstances
             ? new[] {
                 new VertexInputBindingDescription { Binding = 0, Stride = vertexStride, InputRate = VertexInputRate.Vertex },
-                new VertexInputBindingDescription { Binding = 1, Stride = (uint)Marshal.SizeOf<ModelInstance>(), InputRate = VertexInputRate.Instance }
+                new VertexInputBindingDescription { Binding = 1, Stride = vegetation ? (uint)Marshal.SizeOf<VegetationInstance>() : (uint)Marshal.SizeOf<ModelInstance>(), InputRate = VertexInputRate.Instance }
             }
             : new[] {
                 new VertexInputBindingDescription { Binding = 0, Stride = vertexStride, InputRate = VertexInputRate.Vertex }
@@ -178,8 +178,8 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
 
         if (vegetation) {
             attributes = attributes.Concat(new[] {
-                new VertexInputAttributeDescription { Location = 7, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorBody)) },
-                new VertexInputAttributeDescription { Location = 8, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<ModelInstance>(nameof(ModelInstance.ColorTrim)) }
+                new VertexInputAttributeDescription { Location = 7, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<VegetationInstance>(nameof(VegetationInstance.Dimensions)) },
+                new VertexInputAttributeDescription { Location = 8, Binding = 1, Format = Format.R32G32B32A32Sfloat, Offset = (uint)Marshal.OffsetOf<VegetationInstance>(nameof(VegetationInstance.Texture)) }
             }).ToArray();
         }
 
