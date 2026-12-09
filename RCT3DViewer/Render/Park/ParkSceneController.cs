@@ -1,3 +1,4 @@
+using RCT3D.Loading;
 using RCT3D.Camera;
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
@@ -53,8 +54,10 @@ internal sealed class ParkSceneController(
 
     private Task<ParkLoadResult>? parkLoadTask;
     private ParkLoadResult? pendingParkLoadResult;
+    private ParkLoadWork? uploadWork;
+    private ParkLoadTaskProgress? finalizationProgress;
     private Task<VehicleModel[]>? vehicleModelLoadTask;
-    private string parkLoadProgress = string.Empty;
+    private ParkLoadProgress loadProgress = null!;
     private int loadedMapWidth;
     private int loadedMapHeight;
     private Dictionary<(int TileX, int TileY), RctTrackElementData[]> trackElementsByTile = new();
@@ -102,7 +105,7 @@ internal sealed class ParkSceneController(
         TrackCenterlinePoseResolver.TryInterpolate(previous, current, amount, rideCenterlines, out position, out frame);
 
 
-    public void LoadPark(string parkPath, float terrainSkirtFloor)
+    public void LoadPark(string parkPath, float terrainSkirtFloor, ParkLoadProgress progress)
     {
         if (parkLoadTask is not null || pendingParkLoadResult is not null)
             throw new InvalidOperationException("A park load is already in progress.");
@@ -113,59 +116,103 @@ internal sealed class ParkSceneController(
         ResetVehicleState();
         vehiclePalette = [];
         treeSceneryMeshBuilder.ClearCaches();
-        ui.BeginParkLoad(parkPath);
-        Volatile.Write(ref parkLoadProgress, "Loading park file...");
+        loadProgress = progress;
         parkLoadTask = BuildParkMeshesAsync(parkPath, terrainSkirtFloor);
     }
 
     private async Task<ParkLoadResult> BuildParkMeshesAsync(string parkPath, float terrainSkirtFloor)
     {
+        var progress = loadProgress;
         try {
-            var snapshot = await simulation.LoadParkAsync(parkPath, progress => Volatile.Write(ref parkLoadProgress, progress));
+            var snapshot = await simulation.LoadParkAsync(parkPath, progress);
             var vehicles = simulation.VehicleSnapshots?.Current.Vehicles ?? ReadOnlyMemory<RctVehicleData>.Empty;
-            Volatile.Write(ref parkLoadProgress, "Generating terrain, tunnel, water, path, accessories, scenery, walls, track, support, and station meshes...");
 
             var meshData = await Task.Run(() => {
+                const int taskCount = 15;
+                var task = progress.BeginTask(ParkLoadPhase.Scene, 0, taskCount, "Preparing map occupancy...");
                 var occupancy = new MapOccupancyMap(snapshot.SurfaceData, snapshot.Width, snapshot.Height);
-
                 foreach (var obstacle in snapshot.ObstacleData)
                     occupancy.AddObstacle(obstacle);
+                task.Complete();
 
+                task = progress.BeginTask(ParkLoadPhase.Scene, 1, taskCount, "Generating ride tracks and supports...");
                 var tracks = trackMeshBuilder.Build(snapshot.TrackData, snapshot.PathData, snapshot.RideEntranceData,
-                    snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height, snapshot.PaletteData);
+                    snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height, snapshot.PaletteData, task.Report);
+                task.Complete();
 
+                task = progress.BeginTask(ParkLoadPhase.Scene, 2, taskCount, "Preparing tunnels...");
                 var tunnelLayout = tunnelLayoutBuilder.Build(occupancy, terrainSkirtFloor);
+                task.Complete();
 
-                var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, snapshot.PaletteData, tunnelLayout);
+                task = progress.BeginTask(ParkLoadPhase.Scene, 3, taskCount, "Generating terrain and water...");
+                var terrain = terrainMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, terrainSkirtFloor, snapshot.PaletteData, tunnelLayout, task.Report);
+                task.Complete();
 
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
-                var stalls = stallModelBuilder.Build(snapshot.TrackData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities);
+                task = progress.BeginTask(ParkLoadPhase.Scene, 4, taskCount, "Preparing stalls...");
+                var stalls = stallModelBuilder.Build(tracks.VisibleTrackElements, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 5, taskCount, "Loading path materials...");
                 var pathMaterials = geometry.PathMaterials.ForPark(snapshot.ObjectIdentities);
                 var visiblePathSurfaces = PathMeshBuilder.GetVisibleSurfaces(pathMaterials, snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height);
                 var pathSurfaceMaterials = PathSurfaceMaterials.Load(Path.Combine(AppContext.BaseDirectory, "Assets"), visiblePathSurfaces, snapshot.ObjectIdentities);
                 var pathMeshBuilder = new PathMeshBuilder(pathMaterials, pathSurfaceMaterials);
+                task.Complete();
 
-                return (
-                    Terrain: terrain,
-                    CenterHeight: occupancy.GetTerrainHeight(snapshot.Width / 2, snapshot.Height / 2,
-                        (snapshot.Width % 2) * 0.5f, (snapshot.Height % 2) * 0.5f),
-                    Water: WaterMeshData.Combine(terrain.Water, tracks.Water),
-                    PathSurfaceMaterials: pathSurfaceMaterials,
-                    Paths: pathMeshBuilder.Build(snapshot.PathData, snapshot.TrackData, snapshot.RideEntranceData,
-                        snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height),
-                    Navigation: new PathNavigation(snapshot.PathData),
-                    PathAccessories: pathAccessoryMeshBuilder.Build(snapshot.PathData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities),
-                    Trees: treeSceneryMeshBuilder.Build(snapshot.TreeData, snapshot.Width, snapshot.Height),
-                    Walls: wallSceneryMeshBuilder.Build(snapshot.WallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities)
-                        .Concat(boundaryFenceMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height)).ToArray(),
-                    Tracks: tracks,
-                    Vehicles: vehicles.ToArray()
-                        .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
-                        .Select(vehicle => RideVehicleDefinitions.Resolve(vehicle)).Distinct()
-                        .Select(VehicleModel.Load).ToArray(),
-                    RideEntrances: rideEntranceExitMeshBuilder.Build(stalls.Placeholders),
-                    RideEntranceModels: rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height)
-                        .Concat(stalls.Models).ToArray());
+                task = progress.BeginTask(ParkLoadPhase.Scene, 6, taskCount, "Preparing terrain height and water...");
+                var centerHeight = occupancy.GetTerrainHeight(snapshot.Width / 2, snapshot.Height / 2,
+                    (snapshot.Width % 2) * 0.5f, (snapshot.Height % 2) * 0.5f);
+                var water = WaterMeshData.Combine(terrain.Water, tracks.Water);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 7, taskCount, "Generating paths...");
+                var paths = pathMeshBuilder.Build(snapshot.PathData, tracks.VisibleTrackElements, snapshot.RideEntranceData,
+                    snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height, task.Report);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 8, taskCount, "Preparing path navigation...");
+                var navigation = new PathNavigation(snapshot.PathData);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 9, taskCount, "Generating path accessories...");
+                var pathAccessories = pathAccessoryMeshBuilder.Build(snapshot.PathData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities, task.Report);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 10, taskCount, "Generating trees...");
+                var trees = treeSceneryMeshBuilder.Build(snapshot.TreeData, snapshot.Width, snapshot.Height, task.Report);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 11, taskCount, "Generating walls...");
+                var sceneryWalls = wallSceneryMeshBuilder.Build(snapshot.WallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities, task.Report);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 12, taskCount, "Generating boundary fences...");
+                var walls = sceneryWalls.Concat(boundaryFenceMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, task.Report)).ToArray();
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 13, taskCount, "Loading vehicle models...");
+                var vehicleDefinitions = vehicles.ToArray()
+                    .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
+                    .Select(vehicle => RideVehicleDefinitions.Resolve(vehicle)).Distinct().ToArray();
+                var vehicleModels = new VehicleModel[vehicleDefinitions.Length];
+                task.Report(0, vehicleModels.Length);
+                for (var i = 0; i < vehicleModels.Length; i++) {
+                    vehicleModels[i] = VehicleModel.Load(vehicleDefinitions[i]);
+                    task.Report(i + 1, vehicleModels.Length);
+                }
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 14, taskCount, "Generating ride entrances...");
+                var rideEntrances = rideEntranceExitMeshBuilder.Build(stalls.Placeholders);
+                var rideEntranceModels = rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height)
+                    .Concat(stalls.Models).ToArray();
+                task.Complete();
+
+                return (Terrain: terrain, CenterHeight: centerHeight, Water: water,
+                    PathSurfaceMaterials: pathSurfaceMaterials, Paths: paths, Navigation: navigation,
+                    PathAccessories: pathAccessories, Trees: trees, Walls: walls, Tracks: tracks,
+                    Vehicles: vehicleModels, RideEntrances: rideEntrances, RideEntranceModels: rideEntranceModels);
             });
 
             return new ParkLoadResult(
@@ -179,36 +226,51 @@ internal sealed class ParkSceneController(
         }
     }
 
+    private ParkLoadWork CreateUploadWork(ParkLoadResult result)
+    {
+        var steps = new List<ParkLoadStep> {
+            new("Preparing GPU uploads...", () => {
+                if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
+                    throw new InvalidOperationException("Could not wait for the Vulkan device before replacing terrain buffers.");
+            })
+        };
+        steps.AddRange(geometry.GetUploadSteps(result.Terrain, result.Paths, result.Water, result.Tracks,
+            result.RideSupports, result.RideEntrances, result.PathSurfaceMaterials, targets));
+        steps.Add(new("Uploading native vehicle debug paths...", () => {
+            vehiclePathMesh = VehiclePathDebugRenderer.Build(simulation.VehiclePathSamples.Span);
+            geometry.CreateVehiclePathGraphicsResources(targets);
+            geometry.VehiclePathGraphicsResources!.UploadMesh(vehiclePathMesh);
+        }));
+        steps.Add(new("Preparing park model uploads...", () => models.ClearParkModels(vehicleRenderer)));
+        steps.AddRange(models.GetUploadSteps(result.Vehicles, vehicleRenderer, result.PathAccessories,
+            result.RideEntranceModels, result.Trees, result.Walls));
+        return new ParkLoadWork(loadProgress, ParkLoadPhase.Upload, steps);
+    }
+
     public void Update()
     {
-        var loadCompletedThisFrame = false;
-
         if (parkLoadTask is { IsCompleted: true } completedTask) {
             parkLoadTask = null;
 
             try {
                 pendingParkLoadResult = completedTask.GetAwaiter().GetResult();
-                ui.SetParkLoadStatus("Uploading terrain, tunnel, water, path, accessories, scenery, walls, track, support, and station meshes...");
-                loadCompletedThisFrame = true;
+                uploadWork = CreateUploadWork(pendingParkLoadResult);
+                uploadWork.Advance();
             }
             catch (Exception ex) {
                 ClearParkState(ex.Message);
             }
+            return;
         }
 
-        if (!loadCompletedThisFrame && pendingParkLoadResult is { } result) {
+        if (pendingParkLoadResult is { } result) {
             try {
-                if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
-                    throw new InvalidOperationException("Could not wait for the Vulkan device before replacing terrain buffers.");
-
-                geometry.UploadParkMeshes(result.Terrain, result.Paths, result.Water, result.Tracks, result.RideSupports,
-                    result.RideEntrances, result.PathSurfaceMaterials, targets);
-                vehiclePathMesh = VehiclePathDebugRenderer.Build(simulation.VehiclePathSamples.Span);
-                geometry.CreateVehiclePathGraphicsResources(targets);
-                geometry.VehiclePathGraphicsResources!.UploadMesh(vehiclePathMesh);
-                models.ClearParkModels(vehicleRenderer);
-                models.UploadParkModels(result.Vehicles, vehicleRenderer, result.PathAccessories, result.RideEntranceModels,
-                    result.Trees, result.Walls);
+                if (uploadWork is { } work) {
+                    if (!work.Advance()) return;
+                    uploadWork = null;
+                    finalizationProgress = loadProgress.BeginTask(ParkLoadPhase.Activation, 0, 2, "Finalizing park scene...");
+                    return;
+                }
 
                 TerrainMesh = result.Terrain;
                 PathMesh = result.Paths;
@@ -242,8 +304,8 @@ internal sealed class ParkSceneController(
                     result.Height * WorldUnits.TileSize * 0.5f), Math.Max(result.Width, result.Height) * WorldUnits.TileSize);
                 frameRenderer.InvalidateHistory();
                 pendingParkLoadResult = null;
-
-                ui.CompleteParkLoad(result.ParkPath);
+                finalizationProgress!.Complete();
+                finalizationProgress = null;
                 IsReady = true;
             }
             catch (Exception ex) {
@@ -251,9 +313,7 @@ internal sealed class ParkSceneController(
             }
         }
 
-        if (parkLoadTask is not null)
-            ui.SetParkLoadStatus(Volatile.Read(ref parkLoadProgress));
-
+        if (ui.IsParkLoading) return;
         PrepareVehiclePoses();
         if (IsReady && ui.ShowPeeps) {
             try {
@@ -321,6 +381,8 @@ internal sealed class ParkSceneController(
         frameRenderer.InvalidateHistory();
         pendingParkLoadResult = null;
         parkLoadTask = null;
+        uploadWork = null;
+        finalizationProgress = null;
 
         try {
             CompleteVehicleModelLoad(upload: false);
@@ -633,6 +695,8 @@ internal sealed class ParkSceneController(
 
         parkLoadTask = null;
         pendingParkLoadResult = null;
+        uploadWork = null;
+        finalizationProgress = null;
         ResetVehicleState();
         vehicleRenderer.Clear();
 

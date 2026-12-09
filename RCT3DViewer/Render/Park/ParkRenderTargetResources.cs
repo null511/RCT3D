@@ -217,12 +217,12 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             .Run(currentTargets.Dispose));
     }
 
-    public void RecreateSwapchain(ParkModelResources models)
+    public void RecreateSwapchain(ParkModelResources? models)
     {
         if (Vk.DeviceWaitIdle(LogicalDevice) != Result.Success)
             throw new InvalidOperationException("Failed to wait for the Vulkan device before resizing park resources.");
 
-        models.ModelTextureHeap?.SetCommandPool(CommandPool);
+        models?.ModelTextureHeap?.SetCommandPool(CommandPool);
         var previousPasses = DeferredPassResources;
         DeferredPassResources = null;
         previousPasses?.Dispose();

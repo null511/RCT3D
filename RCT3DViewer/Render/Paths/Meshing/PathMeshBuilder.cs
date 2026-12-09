@@ -37,7 +37,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 
     public PathMeshData Build(ReadOnlySpan<RctTilePathData> paths, ReadOnlySpan<RctTrackElementData> tracks,
         ReadOnlySpan<RctRideEntranceData> entrances, ReadOnlySpan<RctTileSurfaceData> surfaces,
-        MapOccupancyMap occupancy, int mapWidth, int mapHeight)
+        MapOccupancyMap occupancy, int mapWidth, int mapHeight, Action<int, int>? reportProgress = null)
     {
         if (surfaces.Length < checked(mapWidth * mapHeight))
             throw new InvalidDataException("OpenRCT2 returned fewer terrain surfaces than the map dimensions require.");
@@ -53,6 +53,8 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 
             if (path is { IsSloped: true, SlopeDirection: > 3 })
                 throw new InvalidDataException($"OpenRCT2 returned an invalid slope direction for the path at ({path.TileX}, {path.TileY}).");
+
+            if (path.IsInvisible) continue;
 
             var region = new RenderRegionCoordinate(
                 path.TileX / RenderRegionLayout.RegionSizeInTiles,
@@ -118,12 +120,18 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         var supportGeometry = new PathRailingMeshGeometry(96f);
         var supportStations = new PathSupportStationRegistry();
 
+        var regionCount = RenderRegionLayout.GetRegionCount(mapWidth) * RenderRegionLayout.GetRegionCount(mapHeight);
+        var completedRegions = 0;
+        reportProgress?.Invoke(0, regionCount);
         foreach (var region in RenderRegionLayout.Enumerate(mapWidth, mapHeight)) {
             if (!pathsByRegion.TryGetValue(region, out var regionPaths))
                 regionPaths = [];
             if (!buildingPlatformsByRegion.TryGetValue(region, out var buildingPlatforms))
                 buildingPlatforms = [];
-            if (regionPaths.Count == 0 && buildingPlatforms.Count == 0) continue;
+            if (regionPaths.Count == 0 && buildingPlatforms.Count == 0) {
+                reportProgress?.Invoke(++completedRegions, regionCount);
+                continue;
+            }
 
             geometry.BeginRegion(region);
             surfaceGeometry.BeginRegion(region);
@@ -155,6 +163,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
                 woodenBuilder.AddPathSupports(
                     platform, surfaces[platform.TileY * mapWidth + platform.TileX], occupancy, supportGeometry, supportStations);
             supportGeometry.EndRegion();
+            reportProgress?.Invoke(++completedRegions, regionCount);
         }
 
         return geometry.Build() with { Surfaces = surfaceGeometry.Build(), Railings = railingGeometry.Build(), Supports = supportGeometry.Build() };

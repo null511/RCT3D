@@ -20,15 +20,6 @@ internal sealed class TrackMeshBuilder
             .ToDictionary(configuration => configuration.RideType);
     }
 
-    private readonly record struct TrackPieceKey(
-        ushort RideId,
-        RctRideType RideType,
-        RctTrackElementType TrackType,
-        int OriginTileX,
-        int OriginTileY,
-        byte Direction,
-        int OriginBaseHeight);
-
     private static bool TryValidateTrackElement(
         in RctTrackElementData track,
         int mapWidth,
@@ -74,7 +65,8 @@ internal sealed class TrackMeshBuilder
         MapOccupancyMap occupancy,
         int mapWidth,
         int mapHeight,
-        ReadOnlySpan<RctPaletteEntry> palette)
+        ReadOnlySpan<RctPaletteEntry> palette,
+        Action<int, int>? reportProgress = null)
     {
         if (mapWidth < 0 || mapHeight < 0)
             throw new ArgumentOutOfRangeException(nameof(mapWidth));
@@ -100,6 +92,7 @@ internal sealed class TrackMeshBuilder
         }
 
         var filteredTrackElements = CollectionsMarshal.AsSpan(validTrackElements);
+        var visibility = new TrackPieceVisibility(filteredTrackElements);
 
         foreach (ref readonly var path in pathElements) {
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
@@ -121,16 +114,7 @@ internal sealed class TrackMeshBuilder
                 ? !directBuilder.Supports(track.Part)
                 : !pieceBuilders.TryResolve(track.Part, out _)) continue;
 
-            var offset = RotateSequenceOffset(track.SequenceOffsetX, track.SequenceOffsetY, track.Direction);
-
-            var key = new TrackPieceKey(
-                track.RideId,
-                track.RideType,
-                track.Part,
-                track.TileX - offset.X,
-                track.TileY - offset.Y,
-                track.Direction,
-                track.BaseHeight - track.SequenceOffsetZ);
+            var key = TrackPieceKey.FromTrack(track);
 
             if (!pieces.TryGetValue(key, out var pieceElements)) {
                 pieceElements = new List<RctTrackElementData>(track.SequenceCount);
@@ -152,17 +136,21 @@ internal sealed class TrackMeshBuilder
         var supportGeometry = new RideSupportMeshGeometry();
         var rideCenterlines = new List<TrackCenterlinePiece>();
         var piecesByRegion = new Dictionary<RenderRegionCoordinate, List<(TrackPieceKey Key, TrackRideConfiguration Configuration, List<RctTrackElementData> Elements)>>();
-        
+        var incompletePieceCount = 0;
+        var incompletePieceSamples = new List<string>(3);
+        var skippedSupportCount = 0;
+
         foreach (var (key, pieceElements) in pieces) {
             pieceElements.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
             var configuration = rideConfigurations[key.RideType];
             var requiresCompletePiece = configuration.DirectMeshBuilder is not null
                 || pieceBuilders.TryResolve(key.TrackType, out var pieceBuilder) && pieceBuilder.RequiresCompletePiece;
 
-            if (requiresCompletePiece && !HasCompletePieceSequences(pieceElements))
-                Log.Warning(
-                    "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}) has incomplete sequence data; processing {RetainedSequenceCount} retained elements",
-                    key.TrackType, key.RideId, key.OriginTileX, key.OriginTileY, pieceElements.Count);
+            if (requiresCompletePiece && !HasCompletePieceSequences(pieceElements)) {
+                incompletePieceCount++;
+                if (incompletePieceSamples.Count < 3)
+                    incompletePieceSamples.Add($"{key.TrackType} for ride {key.RideId} at ({key.OriginTileX}, {key.OriginTileY}), {pieceElements.Count}/{pieceElements[0].SequenceCount} elements");
+            }
 
             var region = new RenderRegionCoordinate(
                 Math.Clamp(key.OriginTileX / RenderRegionLayout.RegionSizeInTiles, 0, Math.Max(0, RenderRegionLayout.GetRegionCount(mapWidth) - 1)),
@@ -177,14 +165,20 @@ internal sealed class TrackMeshBuilder
         }
 
         var platformTilesByRegion = ridePlatformBuilder.BuildTilesByRegion(
-            filteredTrackElements, entrances, rideConfigurations, mapWidth, mapHeight);
+            filteredTrackElements, entrances, rideConfigurations, visibility, mapWidth, mapHeight);
 
+        var regionCount = RenderRegionLayout.GetRegionCount(mapWidth) * RenderRegionLayout.GetRegionCount(mapHeight);
+        var completedRegions = 0;
+        reportProgress?.Invoke(0, regionCount);
         foreach (var region in RenderRegionLayout.Enumerate(mapWidth, mapHeight)) {
             if (!piecesByRegion.TryGetValue(region, out var regionPieces))
                 regionPieces = [];
             if (!platformTilesByRegion.TryGetValue(region, out var platformTiles))
                 platformTiles = [];
-            if (regionPieces.Count == 0 && platformTiles.Count == 0) continue;
+            if (regionPieces.Count == 0 && platformTiles.Count == 0) {
+                reportProgress?.Invoke(++completedRegions, regionCount);
+                continue;
+            }
 
             geometry.BeginRegion(region);
             waterGeometry.BeginRegion(region);
@@ -204,28 +198,31 @@ internal sealed class TrackMeshBuilder
             foreach (var (key, configuration, piece) in regionPieces) {
                 var track = piece[0];
                 var pieceSpan = CollectionsMarshal.AsSpan(piece);
+                var isVisible = visibility.IsVisible(track);
                 if (configuration.DirectMeshBuilder is { } directBuilder) {
-                    directBuilder.AddPiece(pieceSpan, pieceLocations, geometry, palette);
+                    if (isVisible)
+                        directBuilder.AddPiece(pieceSpan, pieceLocations, geometry, palette);
                     continue;
                 }
 
                 pieceBuilders.TryResolve(track.Part, out var pieceBuilder);
                 var hasSupportPlacements = configuration.HasSupportPlacements;
-                geometry.SetVerticalOffset(configuration.CenterlineHeightOffset);
-                geometry.CenterlineVerticalOffset = configuration.CenterlineVerticalOffset;
-                geometry.SetTrackBankAngleDegrees(configuration.TrackBankAngleDegrees);
-                geometry.BeginCenterlineCapture();
+                var pieceGeometry = isVisible ? geometry : new TrackMeshGeometry();
+                pieceGeometry.SetVerticalOffset(configuration.CenterlineHeightOffset);
+                pieceGeometry.CenterlineVerticalOffset = configuration.CenterlineVerticalOffset;
+                pieceGeometry.SetTrackBankAngleDegrees(configuration.TrackBankAngleDegrees);
+                pieceGeometry.BeginCenterlineCapture();
 
                 try {
-                    pieceBuilder.AddPiece(pieceSpan, geometry, configuration.PartGenerators, palette);
+                    pieceBuilder.AddPiece(pieceSpan, pieceGeometry, configuration.PartGenerators, palette);
                 }
                 finally {
-                    geometry.SetVerticalOffset(0.0f);
-                    geometry.CenterlineVerticalOffset = 0.0f;
+                    pieceGeometry.SetVerticalOffset(0.0f);
+                    pieceGeometry.CenterlineVerticalOffset = 0.0f;
                 }
 
                 foreach (ref readonly var stationTrack in pieceSpan) {
-                    if (!stationTrack.Part.IsStationPlatform()) continue;
+                    if (!isVisible || !stationTrack.Part.IsStationPlatform()) continue;
 
                     configuration.StationBuilder?.AddStationTile(
                         stationTrack.Part,
@@ -242,12 +239,12 @@ internal sealed class TrackMeshBuilder
                             stationTrack.BaseHeight)));
                 }
 
-                var centerlines = geometry.EndCenterlineCapture();
+                var centerlines = pieceGeometry.EndCenterlineCapture();
                 var occupancyPaths = centerlines.Select(centerline => centerline.Points).ToArray();
                 foreach (ref readonly var sequenceTrack in pieceSpan)
                     occupancy.AddTrackCenterlines(sequenceTrack, occupancyPaths);
 
-                if (configuration.GetWaterPlane?.Invoke(track) is { } waterPlane) {
+                if (isVisible && configuration.GetWaterPlane?.Invoke(track) is { } waterPlane) {
                     foreach (var centerline in centerlines)
                         waterGeometry.AddSweptPolyline(waterPlane, centerline);
                 }
@@ -277,11 +274,9 @@ internal sealed class TrackMeshBuilder
                         sequences));
                 }
 
-                if (hasSupportPlacements && configuration.SupportMeshBuilder is { } supportMeshBuilder) {
+                if (isVisible && hasSupportPlacements && configuration.SupportMeshBuilder is { } supportMeshBuilder) {
                     if (centerlines.Length == 0) {
-                        Log.Warning(
-                            "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}) did not expose a centerline for support placement; skipping support placement",
-                            track.Part, key.RideId, key.OriginTileX, key.OriginTileY);
+                        skippedSupportCount += pieceSpan.Length;
                         continue;
                     }
 
@@ -290,12 +285,10 @@ internal sealed class TrackMeshBuilder
                     foreach (ref readonly var supportTrack in pieceSpan) {
                         if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
                             placements.Clear();
-                            var centerline = GetCenterlineForSequence(supportTrack.Sequence, centerlines);
-                            if (GetCenterlineLength(centerline.Points) <= float.Epsilon) {
-                                Log.Warning(
-                                    "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}), sequence {Sequence}, has a zero-length centerline for support placement; skipping support placement",
-                                    supportTrack.Part, supportTrack.RideId, supportTrack.TileX, supportTrack.TileY,
-                                    supportTrack.Sequence);
+                            var centerlineLength = TryGetCenterlineForSequence(supportTrack.Sequence, centerlines, out var centerline)
+                                ? GetCenterlineLength(centerline.Points) : 0f;
+                            if (!float.IsFinite(centerlineLength) || centerlineLength <= float.Epsilon) {
+                                skippedSupportCount++;
                                 continue;
                             }
 
@@ -313,9 +306,12 @@ internal sealed class TrackMeshBuilder
 
                         var supportColor = GetPaletteColor(supportTrack.SupportPaletteIndex, palette);
                         foreach (var placement in placements) {
-                            var anchor = ResolveSupportAnchor(
+                            if (!TryResolveSupportAnchor(
                                 supportTrack, placement, supportMeshBuilder.PlacementMode, centerlines,
-                                mapWidth, mapHeight);
+                                mapWidth, mapHeight, out var anchor)) {
+                                skippedSupportCount++;
+                                continue;
+                            }
 
                             var surfaceIndex = checked(anchor.SurfaceTileY * mapWidth + anchor.SurfaceTileX);
                             var surface = surfaces[surfaceIndex];
@@ -345,26 +341,36 @@ internal sealed class TrackMeshBuilder
             geometry.EndRegion();
             waterGeometry.EndRegion();
             supportGeometry.EndRegion();
+            reportProgress?.Invoke(++completedRegions, regionCount);
         }
 
+        if (incompletePieceCount > 0 || skippedSupportCount > 0)
+            Log.Warning(
+                "Track generation retained {IncompletePieceCount} incomplete pieces; skipped {SkippedSupportCount} unresolved support sequences or placements. Incomplete piece samples: {Samples}",
+                incompletePieceCount, skippedSupportCount, string.Join("; ", incompletePieceSamples));
+
         return new TrackMeshBuildData(
-            geometry.Build(), supportGeometry.Build(), waterGeometry.Build(), rideCenterlines.ToArray(), validTrackElements.ToArray());
+            geometry.Build(), supportGeometry.Build(), waterGeometry.Build(), rideCenterlines.ToArray(),
+            validTrackElements.ToArray(), validTrackElements.Where(track => visibility.IsVisible(track)).ToArray());
     }
 
-    private static TrackSupportAnchor ResolveSupportAnchor(
+    private static bool TryResolveSupportAnchor(
         in RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportPlacementMode placementMode,
         ReadOnlySpan<TrackCenterlinePath> centerlines,
         int mapWidth,
-        int mapHeight)
+        int mapHeight,
+        out TrackSupportAnchor anchor)
     {
+        anchor = default;
         Vector3 position;
         Vector3 tangent;
 
         if (placementMode == TrackSupportPlacementMode.TrackBased) {
-            var centerline = GetCenterlineForSequence(track.Sequence, centerlines);
-            (position, tangent) = FindCenterlinePointAtProgress(centerline.Points, placement.TrackProgress);
+            if (!TryGetCenterlineForSequence(track.Sequence, centerlines, out var centerline)
+                || !TryFindCenterlinePointAtProgress(centerline.Points, placement.TrackProgress, out position, out tangent))
+                return false;
         }
         else {
             position = new Vector3(
@@ -382,7 +388,8 @@ internal sealed class TrackMeshBuilder
 
         var surfaceTileX = Math.Clamp((int)MathF.Floor(supportPosition.X / WorldUnits.TileSize), 0, mapWidth - 1);
         var surfaceTileY = Math.Clamp((int)MathF.Floor(supportPosition.Z / WorldUnits.TileSize), 0, mapHeight - 1);
-        return new TrackSupportAnchor(position, tangent, surfaceTileX, surfaceTileY);
+        anchor = new TrackSupportAnchor(position, tangent, surfaceTileX, surfaceTileY);
+        return true;
     }
 
     private static float GetLowestSurfaceCornerHeight(RctTileSurfaceData surface)
@@ -393,17 +400,22 @@ internal sealed class TrackMeshBuilder
         return surface.BaseZ * WorldUnits.HeightPerBaseUnit + lowestCornerHeight * 1.5f;
     }
 
-    private static TrackCenterlinePath GetCenterlineForSequence(byte sequence, ReadOnlySpan<TrackCenterlinePath> centerlines)
+    private static bool TryGetCenterlineForSequence(byte sequence, ReadOnlySpan<TrackCenterlinePath> centerlines,
+        out TrackCenterlinePath result)
     {
-        if (centerlines.Length == 1)
-            return centerlines[0];
-
-        foreach (ref readonly var centerline in centerlines) {
-            if (centerline.Sequence == sequence)
-                return centerline;
+        if (centerlines.Length == 1) {
+            result = centerlines[0];
+            return true;
         }
 
-        throw new InvalidDataException($"No rendered track centerline was captured for sequence {sequence}.");
+        foreach (ref readonly var centerline in centerlines) {
+            if (centerline.Sequence != sequence) continue;
+            result = centerline;
+            return true;
+        }
+
+        result = default;
+        return false;
     }
 
     private static float GetCenterlineLength(ReadOnlySpan<Vector3> points)
@@ -415,16 +427,20 @@ internal sealed class TrackMeshBuilder
         return totalLength;
     }
 
-    private static (Vector3 Position, Vector3 Tangent) FindCenterlinePointAtProgress(
+    private static bool TryFindCenterlinePointAtProgress(
         ReadOnlySpan<Vector3> points,
-        float progress)
+        float progress,
+        out Vector3 position,
+        out Vector3 tangent)
     {
-        if (points.Length < 2 || !float.IsFinite(progress) || progress < 0.0f || progress > 1.0f)
+        position = default;
+        tangent = default;
+        if (!float.IsFinite(progress) || progress < 0.0f || progress > 1.0f)
             throw new InvalidDataException("A track-based support placement has invalid centerline progress.");
 
         var totalLength = GetCenterlineLength(points);
-        if (totalLength <= float.Epsilon)
-            throw new InvalidDataException("The rendered track centerline has no length for support placement.");
+        if (points.Length < 2 || !float.IsFinite(totalLength) || totalLength <= float.Epsilon)
+            return false;
 
         var targetDistance = totalLength * progress;
         var traversedDistance = 0.0f;
@@ -435,13 +451,15 @@ internal sealed class TrackMeshBuilder
 
             if (targetDistance <= traversedDistance + segmentLength || i == points.Length - 2) {
                 var segmentProgress = Math.Clamp((targetDistance - traversedDistance) / segmentLength, 0.0f, 1.0f);
-                return (Vector3.Lerp(points[i], points[i + 1], segmentProgress), segment / segmentLength);
+                position = Vector3.Lerp(points[i], points[i + 1], segmentProgress);
+                tangent = segment / segmentLength;
+                return true;
             }
 
             traversedDistance += segmentLength;
         }
 
-        throw new InvalidDataException("Could not resolve a point on the rendered track centerline.");
+        return false;
     }
 
     private static bool IsSurfaceLevelWithTrackBase(RctTileSurfaceData surface, float trackBaseHeight)
@@ -452,14 +470,6 @@ internal sealed class TrackMeshBuilder
             && baseHeight + surface.SouthCornerHeight * 1.5f == trackBaseHeight
             && baseHeight + surface.WestCornerHeight * 1.5f == trackBaseHeight;
     }
-
-    private static (int X, int Y) RotateSequenceOffset(int x, int y, byte direction) => direction switch {
-        0 => (x, y),
-        1 => (y, -x),
-        2 => (-x, -y),
-        3 => (-y, x),
-        _ => throw new InvalidDataException($"OpenRCT2 returned invalid track direction {direction}.")
-    };
 
     private static TrackRgba8 GetPaletteColor(byte paletteIndex, ReadOnlySpan<RctPaletteEntry> palette)
     {

@@ -1,42 +1,57 @@
+using RCT3D.Loading;
+
 namespace RCT3D.Render.Park;
 
 internal sealed class ParkRenderSession : IDisposable
 {
     private readonly VulkanRenderResources shared;
-
+    private readonly ParkLoadWork initialization;
+    private bool resizePending;
     private bool isDisposed;
+    private ParkRenderTargetResources? targets;
+    private ParkGeometryResources? geometry;
+    private ParkModelResources? models;
 
-    public ParkRenderTargetResources Targets { get; private set; }
-    public ParkGeometryResources Geometry { get; private set; }
-    public ParkModelResources Models { get; private set; }
+    public ParkRenderTargetResources Targets => targets ?? throw new InvalidOperationException("Park targets are not initialized.");
+    public ParkGeometryResources Geometry => geometry ?? throw new InvalidOperationException("Park geometry is not initialized.");
+    public ParkModelResources Models => models ?? throw new InvalidOperationException("Park models are not initialized.");
 
-
-    public ParkRenderSession(VulkanRenderResources shared, ParkStartupData startup)
+    public ParkRenderSession(VulkanRenderResources shared, ParkStartupData startup, ParkLoadProgress progress)
     {
         this.shared = shared;
+        initialization = new ParkLoadWork(progress, ParkLoadPhase.Renderer, [
+            new("Creating park render targets...", () => targets = new ParkRenderTargetResources(shared, startup.GraphicsOptions)),
+            new("Creating park geometry buffers...", () => geometry = new ParkGeometryResources(shared,
+                startup.TerrainMaterials, startup.PathMaterials, startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets)),
+            new("Creating frame resources...", () => Targets.InitializeFrameResources()),
+            new("Creating terrain pipelines...", () => Geometry.InitializeTerrainGraphics(Targets)),
+            new("Creating path pipelines...", () => Geometry.InitializePathGraphics(Targets)),
+            new("Creating railing pipelines...", () => Geometry.InitializePathRailingGraphics(Targets)),
+            new("Creating path support pipelines...", () => Geometry.InitializePathSupportGraphics(Targets)),
+            new("Creating water pipelines...", () => Geometry.InitializeWaterGraphics(Targets)),
+            new("Creating model texture resources...", () => models = new ParkModelResources(shared, Targets)),
+            new("Creating shadow pipelines...", () => Targets.InitializeShadowResources(Models, Geometry)),
+            new("Initializing sky textures...", () => Targets.InitializeSkyTextures()),
+            new("Uploading terrain textures...", () => Geometry.TerrainGraphicsResources!.CreateTextureResources(shared.CommandPool)),
+            new("Uploading path textures...", () => Geometry.PathGraphicsResources!.CreateTextureResources(shared.CommandPool)),
+            new("Finalizing park renderer...", () => Models.SetParkTextureStartIndex())
+        ]);
+    }
 
-        try {
-            Targets = new ParkRenderTargetResources(shared, startup.GraphicsOptions);
-            Geometry = new ParkGeometryResources(shared, startup.TerrainMaterials, startup.PathMaterials,
-                startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets);
-            Targets.InitializeFrameResources();
-            Geometry.InitializeGraphics(Targets);
-            Models = new ParkModelResources(shared, Targets);
-            Targets.InitializeShadowResources(Models, Geometry);
-            Targets.InitializeSkyTextures();
-            Geometry.InitializeTextures();
-            Models.SetParkTextureStartIndex();
+    public bool AdvanceInitialization()
+    {
+        if (resizePending && targets?.UniformBufferResources is not null) {
+            targets.RecreateSwapchain(models);
+            resizePending = false;
+            return false;
         }
-        catch (Exception initializationFailure) {
-            try {
-                Dispose();
-            }
-            catch (Exception cleanupFailure) {
-                throw new AggregateException("Park render session initialization and cleanup failed.", initializationFailure, cleanupFailure);
-            }
+        return initialization.Advance();
+    }
 
-            throw;
-        }
+    public void DeferResize()
+    {
+        resizePending = true;
+        models?.ModelTextureHeap?.SetCommandPool(shared.CommandPool);
     }
 
     public void Dispose()
@@ -50,11 +65,11 @@ internal sealed class ParkRenderSession : IDisposable
             vk.DeviceWaitIdle(device);
 
         Cleanup.Aggregate(o => o
-            .Run(() => Models.DisposeParkModels())
-            .Run(() => Geometry.DisposeBeforeShadowGraphics())
-            .Run(() => Targets.DisposeShadowGraphics())
-            .Run(() => Geometry.DisposeAfterShadowGraphics())
-            .Run(() => Models.DisposeTextureHeap())
-            .Run(() => Targets.Dispose()));
+            .Run(() => models?.DisposeParkModels())
+            .Run(() => geometry?.DisposeBeforeShadowGraphics())
+            .Run(() => targets?.DisposeShadowGraphics())
+            .Run(() => geometry?.DisposeAfterShadowGraphics())
+            .Run(() => models?.DisposeTextureHeap())
+            .Run(() => targets?.Dispose()));
     }
 }

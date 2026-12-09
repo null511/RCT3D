@@ -1,3 +1,4 @@
+using RCT3D.Loading;
 using RCT3D.Render.Buffers;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
@@ -84,67 +85,79 @@ internal sealed class ParkGeometryResources : IDisposable
         }
     }
 
-    public void InitializeGraphics(ParkRenderTargetResources targets)
+    public void InitializeTerrainGraphics(ParkRenderTargetResources targets)
     {
-        var device = shared.DeviceContext!;
-        var gbuffer = targets.DeferredTargets!.GBufferRenderPass;
-        var uniformLayout = targets.UniformBufferResources!.DescriptorSetLayout;
-
-        TerrainGraphicsResources = new TerrainGraphicsResources(device, gbuffer, uniformLayout,
+        TerrainGraphicsResources = new TerrainGraphicsResources(shared.DeviceContext!, targets.DeferredTargets!.GBufferRenderPass,
+            targets.UniformBufferResources!.DescriptorSetLayout,
             MaterialTextureArrayData.From(TerrainMaterials), shaderNameOverride: Path.Combine("object", "terrain"),
             createWireframePipeline: true, colorAttachmentCount: 4);
-
         TerrainGraphicsResources.CreatePipeline();
+    }
 
-        PathGraphicsResources = new TerrainGraphicsResources(device, gbuffer, uniformLayout,
-            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "pathStructure"),
-            createWireframePipeline: true, colorAttachmentCount: 4, usePathStructureVertex: true);
-
+    public void InitializePathGraphics(ParkRenderTargetResources targets)
+    {
+        PathGraphicsResources = CreatePathGraphics(targets);
         PathGraphicsResources.CreatePipeline();
+    }
 
-        PathRailingGraphicsResources = new TerrainGraphicsResources(device, gbuffer, uniformLayout,
-            MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "pathStructure"),
-            createWireframePipeline: true, colorAttachmentCount: 4, usePathStructureVertex: true);
-
+    public void InitializePathRailingGraphics(ParkRenderTargetResources targets)
+    {
+        PathRailingGraphicsResources = CreatePathGraphics(targets);
         PathRailingGraphicsResources.CreatePipeline();
+    }
 
-        PathSupportGraphicsResources = new TerrainGraphicsResources(device, gbuffer, uniformLayout,
+    public void InitializePathSupportGraphics(ParkRenderTargetResources targets)
+    {
+        PathSupportGraphicsResources = CreatePathGraphics(targets);
+        PathSupportGraphicsResources.CreatePipeline();
+    }
+
+    private TerrainGraphicsResources CreatePathGraphics(ParkRenderTargetResources targets) =>
+        new(shared.DeviceContext!, targets.DeferredTargets!.GBufferRenderPass, targets.UniformBufferResources!.DescriptorSetLayout,
             MaterialTextureArrayData.From(PathMaterials), shaderNameOverride: Path.Combine("object", "pathStructure"),
             createWireframePipeline: true, colorAttachmentCount: 4, usePathStructureVertex: true);
 
-        PathSupportGraphicsResources.CreatePipeline();
-
+    public void InitializeWaterGraphics(ParkRenderTargetResources targets) =>
         WaterGraphicsResources = CreateWaterGraphicsResources(targets);
-    }
 
-    public void InitializeTextures()
-    {
-        TerrainGraphicsResources!.CreateTextureResources(shared.CommandPool);
-        PathGraphicsResources!.CreateTextureResources(shared.CommandPool);
-    }
-
-    public void UploadParkMeshes(TerrainMeshData terrain, PathMeshData paths, WaterMeshData water, TrackMeshData tracks,
-        RideSupportMeshData rideSupports, RideEntranceExitMeshData rideEntrances, PathSurfaceMaterials pathSurfaceMaterials,
-        ParkRenderTargetResources targets)
-    {
-        TerrainGraphicsResources!.ClearMesh();
-        TerrainGraphicsResources.UploadMesh(terrain);
-        PathGraphicsResources!.ClearMesh();
-        PathGraphicsResources.UploadMesh(paths);
-        CreatePathSurfaceGraphicsResources(pathSurfaceMaterials, paths.Surfaces, targets);
-        PathRailingGraphicsResources!.ClearMesh();
-        PathRailingGraphicsResources.UploadMesh(paths.Railings);
-        PathSupportGraphicsResources!.ClearMesh();
-        PathSupportGraphicsResources.UploadMesh(paths.Supports);
-        waterMesh = water;
-        WaterGraphicsResources!.UploadMesh(water);
-        CreateTrackGraphicsResources(targets);
-        TrackGraphicsResources!.UploadMesh(tracks);
-        CreateRideSupportGraphicsResources(targets);
-        RideSupportGraphicsResources!.UploadMesh(rideSupports);
-        CreateRideEntranceGraphicsResources(targets);
-        RideEntranceGraphicsResources!.UploadMesh(rideEntrances);
-    }
+    public IReadOnlyList<ParkLoadStep> GetUploadSteps(TerrainMeshData terrain, PathMeshData paths, WaterMeshData water, TrackMeshData tracks,
+        RideSupportMeshData rideSupports, RideEntranceExitMeshData rideEntrances, PathSurfaceMaterials materials,
+        ParkRenderTargetResources targets) =>
+    [
+        new("Uploading terrain and tunnels...", () => {
+            TerrainGraphicsResources!.ClearMesh();
+            TerrainGraphicsResources.UploadMesh(terrain);
+        }),
+        new("Uploading path structures...", () => {
+            PathGraphicsResources!.ClearMesh();
+            PathGraphicsResources.UploadMesh(paths);
+        }),
+        new("Uploading path surfaces...", () => CreatePathSurfaceGraphicsResources(materials, paths.Surfaces, targets)),
+        new("Uploading path railings...", () => {
+            PathRailingGraphicsResources!.ClearMesh();
+            PathRailingGraphicsResources.UploadMesh(paths.Railings);
+        }),
+        new("Uploading path supports...", () => {
+            PathSupportGraphicsResources!.ClearMesh();
+            PathSupportGraphicsResources.UploadMesh(paths.Supports);
+        }),
+        new("Uploading water...", () => {
+            waterMesh = water;
+            WaterGraphicsResources!.UploadMesh(water);
+        }),
+        new("Uploading ride tracks...", () => {
+            CreateTrackGraphicsResources(targets);
+            TrackGraphicsResources!.UploadMesh(tracks);
+        }),
+        new("Uploading ride supports...", () => {
+            CreateRideSupportGraphicsResources(targets);
+            RideSupportGraphicsResources!.UploadMesh(rideSupports);
+        }),
+        new("Uploading ride entrances...", () => {
+            CreateRideEntranceGraphicsResources(targets);
+            RideEntranceGraphicsResources!.UploadMesh(rideEntrances);
+        })
+    ];
 
     public void ClearParkMeshes()
     {

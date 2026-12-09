@@ -16,13 +16,21 @@ internal sealed class TreeSceneryMeshBuilder(VegetationBuilder assets)
         assets.ClearCache();
     }
 
-    public TreeSceneryBatch[] Build(ReadOnlySpan<RctTreeSceneryData> trees, int mapWidth, int mapHeight)
+    public TreeSceneryBatch[] Build(ReadOnlySpan<RctTreeSceneryData> trees, int mapWidth, int mapHeight, Action<int, int>? reportProgress = null)
     {
-        if (trees.IsEmpty) return [];
+        if (trees.IsEmpty) {
+            reportProgress?.Invoke(0, 0);
+            return [];
+        }
 
         batchesByMesh.Clear();
 
+        var completedItems = 0;
+        reportProgress?.Invoke(0, trees.Length);
         foreach (var tree in trees) {
+            if (completedItems > 0 && completedItems % 64 == 0)
+                reportProgress?.Invoke(completedItems, trees.Length);
+            completedItems++;
             var tileX = tree.X / 32;
             var tileY = tree.Y / 32;
             if ((uint)tileX >= (uint)mapWidth || (uint)tileY >= (uint)mapHeight)
@@ -48,6 +56,8 @@ internal sealed class TreeSceneryMeshBuilder(VegetationBuilder assets)
                 batch.AddInstance(region, transform);
             }
         }
+
+        reportProgress?.Invoke(completedItems, trees.Length);
 
         return batchesByMesh.Values
             .Where(batch => batch.Mesh.Vertices.Length > 0 && batch.Mesh.Indices.Length > 0)

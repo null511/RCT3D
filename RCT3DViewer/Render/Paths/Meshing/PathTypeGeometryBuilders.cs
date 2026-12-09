@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -19,6 +20,8 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     public const byte DirectionEast = 2;
     public const byte DirectionSouth = 3;
 
+    private static readonly uint invisibleSurfaceIdHash = TerrainMaterialLibrary.HashObjectId("openrct2.footpath_surface.invisible");
+    private static readonly uint invisibleQueueSurfaceIdHash = TerrainMaterialLibrary.HashObjectId("openrct2.footpath_surface.queue_invisible");
     private static readonly byte[] expectedSurfaceSlopeByPathDirection = [12, 9, 3, 6];
 
     protected PathMaterialLibrary Materials {get;} = materials;
@@ -33,7 +36,8 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         GetPathHeight(path, (path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
     public bool ShouldDrawSurface(RctTilePathData path, RctTileSurfaceData surface) =>
-        DrawSurfaceOverPlatform(path) || !ShouldDrawSupports(path, surface);
+        !path.IsInvisible && path.SurfaceIdHash != invisibleSurfaceIdHash && path.SurfaceIdHash != invisibleQueueSurfaceIdHash
+        && (DrawSurfaceOverPlatform(path) || !ShouldDrawSupports(path, surface));
 
     public void AddPath(RctTilePathData path, RctTileSurfaceData surface, PathMeshGeometry geometry, PathSurfaceMeshGeometry surfaceGeometry, PathSurfaceMaterials surfaceMaterials)
     {

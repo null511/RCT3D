@@ -10,16 +10,24 @@ internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
 {
     private readonly Dictionary<ImportedModelMesh, PathAccessoryMeshBuilder.BatchBuilder> batchesByMesh = new(ReferenceEqualityComparer.Instance);
 
-    public WallModelBatch[] Build(ReadOnlySpan<RctWallSceneryData> walls, ReadOnlySpan<RctPaletteEntry> palette, int mapWidth, int mapHeight, ObjectIdentityCatalog identities)
+    public WallModelBatch[] Build(ReadOnlySpan<RctWallSceneryData> walls, ReadOnlySpan<RctPaletteEntry> palette, int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
         batchesByMesh.Clear();
         var missingVariantsLogged = new HashSet<(uint ObjectIdHash, bool Sloped)>();
-        if (walls.IsEmpty) return [];
+        if (walls.IsEmpty) {
+            reportProgress?.Invoke(0, 0);
+            return [];
+        }
 
         if (palette.Length != 256)
             throw new InvalidDataException($"Wall scenery recolouring requires 256 palette entries; received {palette.Length}.");
 
+        var completedItems = 0;
+        reportProgress?.Invoke(0, walls.Length);
         foreach (var wall in walls) {
+            if (completedItems > 0 && completedItems % 64 == 0)
+                reportProgress?.Invoke(completedItems, walls.Length);
+            completedItems++;
             if ((uint)wall.TileX >= (uint)mapWidth || (uint)wall.TileY >= (uint)mapHeight)
                 throw new InvalidDataException($"OpenRCT2 returned wall scenery outside the {mapWidth}x{mapHeight} map.");
             
@@ -71,6 +79,8 @@ internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
                 batch.AddInstance(region, transform, colors.Item1, colors.Item2, colors.Item3);
             }
         }
+
+        reportProgress?.Invoke(completedItems, walls.Length);
 
         return batchesByMesh.Values
             .Where(batch => batch.Mesh.Vertices.Length > 0 && batch.Mesh.Indices.Length > 0)

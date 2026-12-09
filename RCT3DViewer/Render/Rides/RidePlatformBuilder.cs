@@ -53,23 +53,15 @@ internal sealed class RidePlatformBuilder
     private readonly WoodenTrussSupportMeshBuilder woodenTrussSupportBuilder = new();
 
 
-    private readonly record struct PlatformPieceKey(
-        ushort RideId,
-        RctRideType RideType,
-        RctTrackElementType TrackType,
-        int OriginTileX,
-        int OriginTileY,
-        byte Direction,
-        int OriginBaseHeight);
-
     public Dictionary<RenderRegionCoordinate, List<PlatformTile>> BuildTilesByRegion(
         ReadOnlySpan<RctTrackElementData> trackElements,
         ReadOnlySpan<RctRideEntranceData> entrances,
         IReadOnlyDictionary<RctRideType, TrackRideConfiguration> rideConfigurations,
+        TrackPieceVisibility visibility,
         int mapWidth,
         int mapHeight)
     {
-        var pieces = new Dictionary<PlatformPieceKey, List<RctTrackElementData>>();
+        var pieces = new Dictionary<TrackPieceKey, List<RctTrackElementData>>();
         var entranceOpenings = BuildEntranceEdgeOpenings(trackElements, entrances);
 
         foreach (ref readonly var track in trackElements) {
@@ -87,16 +79,7 @@ internal sealed class RidePlatformBuilder
             if (track.SequenceCount == 0 || track.Sequence >= track.SequenceCount)
                 throw new InvalidDataException($"OpenRCT2 returned an invalid ride platform sequence at ({track.TileX}, {track.TileY}).");
 
-            var offset = RotateSequenceOffset(track.SequenceOffsetX, track.SequenceOffsetY, track.Direction);
-
-            var key = new PlatformPieceKey(
-                track.RideId,
-                track.RideType,
-                track.Part,
-                track.TileX - offset.X,
-                track.TileY - offset.Y,
-                track.Direction,
-                track.BaseHeight - track.SequenceOffsetZ);
+            var key = TrackPieceKey.FromTrack(track);
 
             if (!pieces.TryGetValue(key, out var pieceElements)) {
                 pieceElements = new List<RctTrackElementData>(track.SequenceCount);
@@ -113,6 +96,8 @@ internal sealed class RidePlatformBuilder
                 Log.Warning(
                     "Ride platform piece {TrackType} for ride {RideId} at ({TileX}, {TileY}) has incomplete sequence data; processing {RetainedSequenceCount} retained tiles",
                     key.TrackType, key.RideId, key.OriginTileX, key.OriginTileY, pieceElements.Count);
+
+            if (!visibility.IsVisible(pieceElements[0])) continue;
 
             var platformCoordinates = pieceElements
                 .Select(track => (track.TileX, track.TileY))
@@ -424,14 +409,6 @@ internal sealed class RidePlatformBuilder
         geometry.AddIndexedTriangle(first, third, second);
         geometry.AddIndexedTriangle(first, fourth, third);
     }
-
-    private static (int X, int Y) RotateSequenceOffset(int x, int y, byte direction) => direction switch {
-        0 => (x, y),
-        1 => (y, -x),
-        2 => (-x, -y),
-        3 => (-y, x),
-        _ => throw new InvalidDataException($"OpenRCT2 returned invalid track direction {direction}.")
-    };
 
     private static bool HasCompletePieceSequences(List<RctTrackElementData> elements)
     {

@@ -33,4 +33,7 @@ public struct RctTrackElementData
     public byte ConnectionSideMask;
     public byte IsShopOrFacility;
     public uint ObjectIdHash;
+    public byte Invisible;
+
+    public bool IsInvisible => Invisible != 0;
 }

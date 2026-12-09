@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using RCT3D.Configuration;
+using RCT3D.Loading;
 using RCT3D.Render.Park;
 using RCT3D.Render.UI;
 using Silk.NET.Maths;
@@ -26,6 +27,11 @@ internal sealed class Renderer : IDisposable
     private IViewerScreen? activeScreen;
     private ParkScreen? pendingPark;
     private Task<ParkStartupData>? startupTask;
+    private ParkStartupData? pendingStartup;
+    private ParkRenderSession? pendingSession;
+    private ParkLoadProgress? loadProgress;
+    private ParkLoadTaskProgress? activationProgress;
+    private bool loadingFrameSubmitted;
     private string? loadingParkPath;
     private bool exitRequested;
     private bool initialFrameSubmitted;
@@ -195,9 +201,10 @@ internal sealed class Renderer : IDisposable
 
             menuScreen.CloseWindows();
             loadingParkPath = parkPath;
-            ui.BeginParkLoad(parkPath);
-            ui.SetParkLoadStatus("Initializing OpenRCT2 and park rendering assets...");
-            startupTask = parkFactory.StartAsync(paths.Saved, options.LibraryPath, ui.AppliedGraphicsOptions);
+            loadProgress = new ParkLoadProgress();
+            loadingFrameSubmitted = false;
+            ui.BeginParkLoad(parkPath, loadProgress);
+            startupTask = parkFactory.StartAsync(paths.Saved, options.LibraryPath, ui.AppliedGraphicsOptions, loadProgress);
         }
         catch (Exception ex) {
             FailParkLoad(ex);
@@ -206,27 +213,47 @@ internal sealed class Renderer : IDisposable
 
     private void ProcessLoading()
     {
+        if (loadProgress is not { } progress || !loadingFrameSubmitted) return;
+        loadingFrameSubmitted = false;
+
         try {
             if (startupTask is { IsCompleted: true } completed) {
                 startupTask = null;
-                var startup = completed.GetAwaiter().GetResult();
+                pendingStartup = completed.GetAwaiter().GetResult();
+                pendingSession = new ParkRenderSession(renderResources, pendingStartup, progress);
+            }
 
-                pendingPark = parkFactory.Create(startup);
-                pendingPark.Load(loadingParkPath!, options.TerrainSkirtFloor);
+            if (pendingSession is { } session) {
+                if (!session.AdvanceInitialization()) return;
+                var startup = pendingStartup!;
+                pendingStartup = null;
+                pendingSession = null;
+                pendingPark = parkFactory.Create(startup, session);
+                pendingPark.Load(loadingParkPath!, options.TerrainSkirtFloor, progress);
+                return;
             }
 
             if (pendingPark is not { } park) return;
 
-            park.BeforeRender();
+            park.AdvanceLoading();
             if (park.LoadError is { } error)
                 throw new InvalidOperationException(error);
 
             if (!park.IsReady) return;
-            park.Activate(inputController.Input, renderResources.ImGuiRenderer!);
+            if (activationProgress is null) {
+                activationProgress = progress.BeginTask(ParkLoadPhase.Activation, 1, 2, "Activating park...");
+                return;
+            }
 
+            park.Activate(inputController.Input, renderResources.ImGuiRenderer!);
             activeScreen = park;
             pendingPark = null;
+            activationProgress.Complete();
+            progress.Complete();
+            ui.CompleteParkLoad(loadingParkPath!);
             loadingParkPath = null;
+            activationProgress = null;
+            loadProgress = null;
             logger.LogInformation("Park screen is active");
         }
         catch (Exception ex) {
@@ -253,6 +280,9 @@ internal sealed class Renderer : IDisposable
     {
         var previous = activeScreen;
         activeScreen = menuScreen;
+        loadProgress = null;
+        activationProgress = null;
+        loadingFrameSubmitted = false;
 
         try {
             if (previous is not null && previous != menuScreen)
@@ -266,11 +296,19 @@ internal sealed class Renderer : IDisposable
                 pending?.Dispose();
             }
             finally {
+                var session = pendingSession;
+                var startup = pendingStartup;
+                pendingSession = null;
+                pendingStartup = null;
                 try {
-                    if (startupTask is { } task) {
-                        startupTask = null;
-                        task.GetAwaiter().GetResult().Dispose();
-                    }
+                    Cleanup.Aggregate(o => o
+                        .Run(() => session?.Dispose())
+                        .Run(() => startup?.Dispose())
+                        .Run(() => {
+                            if (startupTask is not { } task) return;
+                            startupTask = null;
+                            task.GetAwaiter().GetResult().Dispose();
+                        }));
                 }
                 finally {
                     loadingParkPath = null;
@@ -287,12 +325,14 @@ internal sealed class Renderer : IDisposable
     private void OnFrameSubmitted()
     {
         initialFrameSubmitted = true;
+        loadingFrameSubmitted = loadProgress is not null;
         activeScreen!.FrameSubmitted();
     }
 
     private void OnSwapchainRecreated(bool extentChanged)
     {
         activeScreen!.Resize(extentChanged);
+        pendingSession?.DeferResize();
         pendingPark?.Resize(extentChanged);
     }
 

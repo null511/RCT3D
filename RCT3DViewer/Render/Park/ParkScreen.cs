@@ -1,5 +1,6 @@
 using RCT3D.Audio;
 using RCT3D.Camera;
+using RCT3D.Loading;
 using RCT3D.Render.UI;
 using Silk.NET.Input;
 using Silk.NET.Vulkan;
@@ -47,7 +48,20 @@ internal sealed class ParkScreen : IViewerScreen
         audio = new ParkAudioController(startup.Simulation, ui);
     }
 
-    public void Load(string parkPath, float terrainSkirtFloor) => scene.LoadPark(parkPath, terrainSkirtFloor);
+    public void Load(string parkPath, float terrainSkirtFloor, ParkLoadProgress progress) =>
+        scene.LoadPark(parkPath, terrainSkirtFloor, progress);
+
+    public void AdvanceLoading()
+    {
+        scene.Update();
+        CheckSimulationFailure();
+    }
+
+    private void CheckSimulationFailure()
+    {
+        if (scene.Simulation.SimulationFailure is { } failure)
+            throw new InvalidOperationException("The OpenRCT2 simulation failed.", failure);
+    }
 
     public void Activate(IInputContext inputContext, ImGuiVulkanRenderer imgui)
     {
@@ -73,9 +87,7 @@ internal sealed class ParkScreen : IViewerScreen
         }
 
         scene.Update();
-
-        if (scene.Simulation.SimulationFailure is { } failure)
-            throw new InvalidOperationException("The OpenRCT2 simulation failed.", failure);
+        CheckSimulationFailure();
 
         if (IsReady)
             peepMode.UpdateRideCamera(ui.LookAheadDistance);

@@ -1,3 +1,4 @@
+using RCT3D.Loading;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Vehicle;
@@ -13,7 +14,8 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     private readonly List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> treeSceneryGraphicsResources = new();
     private readonly List<ModelGraphicsResources> wallGraphicsResources = new();
     private readonly List<ModelGraphicsResources> rideEntranceModelResources = new();
-    
+    private readonly List<ModelGraphicsResources> pendingVehicleMeshes = new();
+
     private bool isDisposed;
     private bool areParkModelsDisposed;
     private bool isTextureHeapDisposed;
@@ -38,14 +40,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
             for (var i = 0; i < meshes.Length; i++) {
                 var mesh = meshes[i];
 
-                var resources = new ModelGraphicsResources(shared.DeviceContext!, targets.DeferredTargets!.GBufferRenderPass,
-                    targets.UniformBufferResources!.DescriptorSetLayout, mesh.Material, ModelTextureHeap!, isVehicle: true,
-                    instanceBufferCount: VulkanRenderResources.MaxFramesInFlight);
-
-                modelResources[i] = resources;
-                resources.CreatePipeline();
-                resources.CreateTextureResources(shared.CommandPool);
-                resources.UploadMesh(mesh);
+                modelResources[i] = CreateVehicleMesh(mesh);
             }
 
             vehicleGraphicsResources.Add((batch, modelResources));
@@ -54,13 +49,35 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
             try {
                 Cleanup.Aggregate(o => {
                     foreach (var resources in modelResources)
-                        o.Run(() => resources.Dispose());
+                        o.Run(() => resources?.Dispose());
                 });
             }
             catch (Exception cleanupFailure) {
                 throw new AggregateException("Vehicle model initialization and cleanup failed.", initializationFailure, cleanupFailure);
             }
 
+            throw;
+        }
+    }
+
+    private ModelGraphicsResources CreateVehicleMesh(ImportedModelMesh mesh)
+    {
+        var resources = new ModelGraphicsResources(shared.DeviceContext!, targets.DeferredTargets!.GBufferRenderPass,
+            targets.UniformBufferResources!.DescriptorSetLayout, mesh.Material, ModelTextureHeap!, isVehicle: true,
+            instanceBufferCount: VulkanRenderResources.MaxFramesInFlight);
+        try {
+            resources.CreatePipeline();
+            resources.CreateTextureResources(shared.CommandPool);
+            resources.UploadMesh(mesh);
+            return resources;
+        }
+        catch (Exception initializationFailure) {
+            try {
+                resources.Dispose();
+            }
+            catch (Exception cleanupFailure) {
+                throw new AggregateException("Vehicle mesh initialization and cleanup failed.", initializationFailure, cleanupFailure);
+            }
             throw;
         }
     }
@@ -72,14 +89,17 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
                 foreach (var (_, meshes) in vehicleGraphicsResources)
                     foreach (var resources in meshes)
                         o.Run(resources.Dispose);
+                foreach (var resources in pendingVehicleMeshes)
+                    o.Run(resources.Dispose);
             });
         }
         finally {
             vehicleGraphicsResources.Clear();
+            pendingVehicleMeshes.Clear();
         }
     }
 
-    public void UploadParkModels(
+    public IEnumerable<ParkLoadStep> GetUploadSteps(
         VehicleModel[] vehicles,
         VehicleRenderer vehicleRenderer,
         PathAccessoryBatch[] accessories,
@@ -87,28 +107,40 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
         TreeSceneryBatch[] trees,
         WallModelBatch[] walls)
     {
-        foreach (var model in vehicles)
-            CreateVehicleResources(vehicleRenderer.AddModel(model));
+        foreach (var model in vehicles) {
+            pendingVehicleMeshes.EnsureCapacity(model.Data.Meshes.Length);
+            foreach (var mesh in model.Data.Meshes)
+                yield return new("Uploading vehicle models...", () => pendingVehicleMeshes.Add(CreateVehicleMesh(mesh)));
+            yield return new("Uploading vehicle models...", () => {
+                vehicleGraphicsResources.Add((vehicleRenderer.AddModel(model), pendingVehicleMeshes.ToArray()));
+                pendingVehicleMeshes.Clear();
+            });
+        }
 
         foreach (var batch in accessories)
-            AddModel(pathAccessoryGraphicsResources, batch, batch.Mesh, batch.Material, batch.Regions, createWireframePipeline: false);
+            yield return new("Uploading path accessories...", () =>
+                AddModel(pathAccessoryGraphicsResources, batch, batch.Mesh, batch.Material, batch.Regions, createWireframePipeline: false));
 
         foreach (var batch in entrances)
-            AddModel(rideEntranceModelResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true);
+            yield return new("Uploading station and stall models...", () =>
+                AddModel(rideEntranceModelResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true));
 
         if (trees.Length > 0 && shared.DeviceContext!.SupportsMultiDrawIndirect
             && shared.DeviceContext.SupportsIndirectFirstInstance && shared.DeviceContext.SupportsPathTextureNonUniformIndexing) {
-            VegetationGraphicsResources = new VegetationGraphicsResources(shared.DeviceContext,
-                targets.DeferredTargets!.GBufferRenderPass, targets.UniformBufferResources!.DescriptorSetLayout,
-                ModelTextureHeap!, trees);
+            yield return new("Uploading batched vegetation...", () =>
+                VegetationGraphicsResources = new VegetationGraphicsResources(shared.DeviceContext,
+                    targets.DeferredTargets!.GBufferRenderPass, targets.UniformBufferResources!.DescriptorSetLayout,
+                    ModelTextureHeap!, trees));
         }
         else {
             foreach (var batch in trees)
-                AddModel(treeSceneryGraphicsResources, batch, batch.Mesh, batch.Material, batch.Regions, createWireframePipeline: true);
+                yield return new("Uploading vegetation models...", () =>
+                    AddModel(treeSceneryGraphicsResources, batch, batch.Mesh, batch.Material, batch.Regions, createWireframePipeline: true));
         }
 
         foreach (var batch in walls)
-            AddModel(wallGraphicsResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true);
+            yield return new("Uploading walls and boundary fences...", () =>
+                AddModel(wallGraphicsResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true));
     }
 
     private void AddModel<T>(List<(T Batch, ModelGraphicsResources Resources)> collection, T batch,

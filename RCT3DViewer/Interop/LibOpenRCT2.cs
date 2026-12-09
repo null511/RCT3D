@@ -8,9 +8,9 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 61;
+    private const uint ExpectedAbiVersion = 62;
     private const int DateTextCapacity = 1024;
-    private const int ExpectedTrackElementDataSize = 40;
+    private const int ExpectedTrackElementDataSize = 41;
     private const int ExpectedPeepDataSize = 26;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -212,8 +212,10 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     public LibOpenRCT2(string libraryPath, string openRCT2Path)
     {
         var trackElementDataSize = Marshal.SizeOf<RctTrackElementData>();
-        if (trackElementDataSize != ExpectedTrackElementDataSize)
-            throw new InvalidOperationException($"Managed track element data has size {trackElementDataSize}; expected {ExpectedTrackElementDataSize} bytes for adapter ABI {ExpectedAbiVersion}.");
+        if (trackElementDataSize != ExpectedTrackElementDataSize
+            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.ObjectIdHash)).ToInt32() != 36
+            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.Invisible)).ToInt32() != 40)
+            throw new InvalidOperationException($"Managed track element data has an invalid layout for adapter ABI {ExpectedAbiVersion}; expected {ExpectedTrackElementDataSize} bytes, ObjectIdHash at offset 36, and Invisible at offset 40.");
 
         var peepDataSize = Marshal.SizeOf<RctPeepData>();
         if (peepDataSize != ExpectedPeepDataSize)

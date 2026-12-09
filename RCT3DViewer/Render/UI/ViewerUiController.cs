@@ -4,6 +4,7 @@ using NativeFileDialogSharp;
 using RCT3D.Camera;
 using RCT3D.Configuration;
 using RCT3D.Interop.Models;
+using RCT3D.Loading;
 using RCT3D.Simulation;
 using System.Numerics;
 
@@ -20,7 +21,7 @@ internal sealed class ViewerUiController(
     private string? _loadedParkPath;
     private string? _parkLoadError;
     private string? _loadingParkPath;
-    private string _parkLoadStatus = string.Empty;
+    private ParkLoadProgress? _parkLoadProgress;
     private bool _isParkLoading;
     private bool _showSkyModal;
     private bool _showDebugPanel;
@@ -120,26 +121,24 @@ internal sealed class ViewerUiController(
         _loadedParkPath = null;
         _loadingParkPath = null;
         _isParkLoading = false;
-        _parkLoadStatus = string.Empty;
+        _parkLoadProgress = null;
     }
 
-    public void BeginParkLoad(string parkPath)
+    public void BeginParkLoad(string parkPath, ParkLoadProgress progress)
     {
         _isParkLoading = true;
         _loadingParkPath = parkPath;
-        _parkLoadStatus = "Loading park file...";
+        _parkLoadProgress = progress;
         _parkLoadError = null;
         _showParkLoadError = false;
     }
-
-    public void SetParkLoadStatus(string status) => _parkLoadStatus = status;
 
     public void CompleteParkLoad(string parkPath)
     {
         _loadedParkPath = parkPath;
         _loadingParkPath = null;
         _isParkLoading = false;
-        _parkLoadStatus = string.Empty;
+        _parkLoadProgress = null;
     }
 
     public void ShowParkLoadError(string? message)
@@ -148,7 +147,7 @@ internal sealed class ViewerUiController(
 
         _isParkLoading = false;
         _loadingParkPath = null;
-        _parkLoadStatus = string.Empty;
+        _parkLoadProgress = null;
         _parkLoadError = message;
         _showParkLoadError = true;
     }
@@ -397,18 +396,52 @@ internal sealed class ViewerUiController(
 
     private void DrawParkLoadingPanel()
     {
+        if (_parkLoadProgress is not { } progress) return;
+        var snapshot = progress.Snapshot;
         var viewport = ImGui.GetMainViewport();
+        var width = Math.Max(1f, Math.Min(520f, viewport.WorkSize.X * 0.9f));
 
+        UiMessages.ConstrainWindowToViewport();
+        ImGui.SetNextWindowSize(new Vector2(width, 0f), ImGuiCond.Always);
         ImGui.SetNextWindowPos(viewport.GetCenter(), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         ImGui.SetNextWindowBgAlpha(0.94f);
         if (ImGui.Begin("Loading park", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoInputs)) {
             ImGui.TextUnformatted("Loading park");
+            if (_loadingParkPath is not null) {
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
+                UiMessages.TextWrapped(Path.GetFileName(_loadingParkPath));
+                ImGui.PopStyleColor();
+            }
             ImGui.Separator();
-            UiMessages.TextWrapped(_parkLoadStatus);
-            if (_loadingParkPath is not null)
-                ImGui.TextDisabled(Path.GetFileName(_loadingParkPath));
+            ImGui.TextUnformatted("Overall progress");
+            var overallPercent = (int)(snapshot.OverallFraction * 100f);
+            ImGui.ProgressBar(snapshot.OverallFraction, new Vector2(-1f, 0f), $"{overallPercent}%");
+            ImGui.TextUnformatted("Current task");
+            var labelPosition = ImGui.GetCursorPos();
+            UiMessages.TextWrapped(snapshot.TaskName);
+            var labelHeight = Math.Max(ImGui.GetCursorPosY() - labelPosition.Y, ImGui.GetTextLineHeightWithSpacing() * 2f);
+            ImGui.SetCursorPos(new Vector2(labelPosition.X, labelPosition.Y + labelHeight));
+            if (snapshot.TaskFraction is { } fraction)
+                ImGui.ProgressBar(fraction, new Vector2(-1f, 0f), $"{(int)(fraction * 100f)}%");
+            else
+                DrawIndeterminateProgressBar();
         }
         ImGui.End();
+    }
+
+    private static void DrawIndeterminateProgressBar()
+    {
+        var size = new Vector2(Math.Max(1f, ImGui.GetContentRegionAvail().X), ImGui.GetFrameHeight());
+        var start = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("##parkLoadTaskProgress", size);
+        var drawList = ImGui.GetWindowDrawList();
+        var rounding = ImGui.GetStyle().FrameRounding;
+        drawList.AddRectFilled(start, start + size, ImGui.GetColorU32(ImGuiCol.FrameBg), rounding);
+        var position = (float)(ImGui.GetTime() % 1.5 / 1.5);
+        var segmentStart = Math.Max(0f, position * 1.25f - 0.25f);
+        var segmentEnd = Math.Min(1f, position * 1.25f);
+        drawList.AddRectFilled(start + new Vector2(segmentStart * size.X, 0f),
+            start + new Vector2(segmentEnd * size.X, size.Y), ImGui.GetColorU32(ImGuiCol.PlotHistogram), rounding);
     }
 
     private void OpenParkPicker(Action<string> loadPark)

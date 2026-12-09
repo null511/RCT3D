@@ -16,14 +16,19 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     private readonly Dictionary<(PathAccessoryModel Model, int MeshIndex), BatchBuilder> _batches = new();
 
 
-    public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight, ObjectIdentityCatalog identities)
+    public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
         _batches.Clear();
         var missingModelsLogged = new HashSet<uint>();
         var loadedModels = new Dictionary<PathAccessoryModelDefinition, PathAccessoryModel>();
 
+        var completedItems = 0;
+        reportProgress?.Invoke(0, paths.Length);
         foreach (var path in paths) {
-            if (path is { IsLampAddition: false, IsBenchAddition: false, IsBinAddition: false }) continue;
+            if (completedItems > 0 && completedItems % 64 == 0)
+                reportProgress?.Invoke(completedItems, paths.Length);
+            completedItems++;
+            if (path.IsInvisible || path is { IsLampAddition: false, IsBenchAddition: false, IsBinAddition: false }) continue;
 
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
                 throw new InvalidDataException($"OpenRCT2 returned a path accessory outside the {mapWidth}x{mapHeight} map.");
@@ -71,6 +76,8 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
                 }
             }
         }
+
+        reportProgress?.Invoke(completedItems, paths.Length);
 
         return _batches.Select(pair => new PathAccessoryBatch(
             pair.Key.Model,

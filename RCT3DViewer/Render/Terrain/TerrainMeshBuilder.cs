@@ -91,7 +91,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
 
     public TerrainMeshBuildData Build(
         ReadOnlySpan<RctTileSurfaceData> surfaces, int width, int height, float skirtFloor,
-        ReadOnlySpan<RctPaletteEntry> palette, TunnelLayout? tunnels = null)
+        ReadOnlySpan<RctPaletteEntry> palette, TunnelLayout? tunnels = null, Action<int, int>? reportProgress = null)
     {
         _vertices.Clear();
         _indices.Clear();
@@ -104,6 +104,9 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
         _skirtTriangles = 0;
         _flatEdgesSkipped = 0;
 
+        var regionCount = RenderRegionLayout.GetRegionCount(width) * RenderRegionLayout.GetRegionCount(height);
+        var completedRegions = 0;
+        reportProgress?.Invoke(0, regionCount);
         foreach (var region in RenderRegionLayout.Enumerate(width, height)) {
             var tileBounds = RenderRegionLayout.GetTileBounds(region, width, height);
 
@@ -189,6 +192,7 @@ internal sealed class TerrainMeshBuilder(TerrainMaterialLibrary materials)
 
             if (waterIndices.Count > firstWaterIndex)
                 waterRegions.Add(RenderRegionMeshRanges.Create(region, waterVertices, waterIndices, firstWaterVertex, firstWaterIndex));
+            reportProgress?.Invoke(++completedRegions, regionCount);
         }
 
         return new TerrainMeshBuildData(

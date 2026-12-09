@@ -69,7 +69,11 @@ $env:RCT3D_PARK = 'D:\Parks\MyPark.park'
 
 Startup reads `RCT3D_` environment variables for viewer settings. The adapter reads RCT1/RCT2 paths from the user's normal OpenRCT2 `config.ini`; those settings are not duplicated by the viewer. Graphics Options are shared between Menu and Park and remain persisted separately in `graphics-options.json`.
 
-Park loading displays progress in Menu and switches to **Park** only after successful scene upload. The Park toolbar's **File > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
+Park loading displays a weighted overall progress bar and a current-task bar in Menu, and switches to **Park** only after successful scene upload and activation. Percentages describe completed work, not estimated time remaining. Tasks with measurable region or batch counts show a percentage; opaque operations such as native park-file loading show an animated bar without a percentage. GPU initialization and uploads yield between work units so the loading window can repaint; an individual native or graphics-driver call can still pause the display. The Park toolbar's **File > Return to Menu** fully unloads simulation and park GPU resources while keeping the window and device alive. A configured startup park is loaded only once, not every time you return to Menu. Loading another park serializes teardown and initialization; failures return to Menu for configuration or retry. Exit during loading waits for owned work to finish safely.
+
+Incomplete track pieces, including isolated sequence tiles used as decorations in cheat-built parks, are still passed to track generation. Missing or degenerate support centerlines skip only the affected supports, not the track. Incomplete-piece and unresolved-support diagnostics are combined into one summary per park load with at most three example pieces, rather than logging each occurrence. Fatal load errors and invalid configuration remain explicit errors.
+
+Track pieces whose available tiles are all marked invisible do not generate track visuals, supports, or associated platforms and shop models. Mixed-visibility pieces remain fully visible; partial piece rendering is not supported. Invisible tracks remain available for vehicle movement and occupancy.
 
 ## Performance profiling
 
@@ -191,6 +195,8 @@ Single-tile objects without matching models retain their blue placeholders and l
 ## Path surface textures
 
 The viewer loads path-surface directories from `RCT3DViewer\Assets\footpath_surface` using the `<edition>.<name>` convention; for example, `rct1.dirt` corresponds to `rct1.footpath_surface.dirt`. It selects the flat sprite index from the path's connections and corners, including on slopes, and loads only variants used by the park's visible path surfaces. Each base `NN.png` is RGBA albedo and opacity; optional 32x32 `NN_n.png` maps store normal X/Y in R/G and ambient occlusion in B, and `NN_s.png` maps store roughness, metalness and scalar subsurface scattering in R/G/B. Missing companion maps use solid defaults. Missing surface variants and unsupported queue junctions use `Assets\footpath_surface\missing.png` and are logged. Surface opacity is cut out in the visible and shadow passes.
+
+Invisible normal and queue surface objects produce no surface mesh or missing-texture warning; their railings, platforms, supports, and accessories remain independent. Path tile elements marked invisible produce no path visuals, but remain available for navigation and occupancy.
 
 ## Path structure textures
 

@@ -1,3 +1,4 @@
+using RCT3D.Loading;
 using RCT3D.Interop;
 using RCT3D.Interop.Models;
 using System.Collections.Concurrent;
@@ -81,7 +82,7 @@ public sealed class SimulationBridge : IDisposable
         }
     }
 
-    public Task<ParkSnapshot> LoadParkAsync(string savePath, Action<string> reportProgress)
+    internal Task<ParkSnapshot> LoadParkAsync(string savePath, ParkLoadProgress progress)
     {
         var completion = new TaskCompletionSource<ParkSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -90,7 +91,7 @@ public sealed class SimulationBridge : IDisposable
 
             requests.Add(openRCT2 => {
                 try {
-                    reportProgress("Loading park file...");
+                    var task = progress.BeginTask(ParkLoadPhase.Native, 0, 9, "Loading park file...");
                     Volatile.Write(ref parkLoaded, false);
                     Volatile.Write(ref parkStatus, null);
                     Volatile.Write(ref vehicleSnapshots, null);
@@ -104,7 +105,8 @@ public sealed class SimulationBridge : IDisposable
                     Volatile.Write(ref simulationFailure, null);
                     openRCT2.LoadPark(savePath);
 
-                    reportProgress("Reading park surface data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 1, 9, "Reading park surface data...");
                     var (width, height) = openRCT2.GetDimensions();
                     if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned invalid map dimensions {width}x{height}.");
@@ -112,7 +114,8 @@ public sealed class SimulationBridge : IDisposable
                     var surfaceData = new RctTileSurfaceData[checked(width * height)];
                     openRCT2.CopySurfaceData(surfaceData);
 
-                    reportProgress("Reading path data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 2, 9, "Reading path data...");
                     var pathCount = openRCT2.GetPathCount();
                     if (pathCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many path elements: {pathCount}.");
@@ -121,7 +124,8 @@ public sealed class SimulationBridge : IDisposable
                     openRCT2.CopyPathData(pathData);
                     var objectIdentities = openRCT2.ReadObjectIdentities();
 
-                    reportProgress("Reading tree scenery data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 3, 9, "Reading tree scenery data...");
                     var treeCount = openRCT2.GetTreeCount();
                     if (treeCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many tree scenery elements: {treeCount}.");
@@ -129,7 +133,8 @@ public sealed class SimulationBridge : IDisposable
                     var treeData = new RctTreeSceneryData[(int)treeCount];
                     openRCT2.CopyTreeData(treeData);
 
-                    reportProgress("Reading wall scenery data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 4, 9, "Reading wall scenery data...");
                     var wallSceneryCount = openRCT2.GetWallSceneryCount();
                     if (wallSceneryCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many wall scenery elements: {wallSceneryCount}.");
@@ -137,7 +142,8 @@ public sealed class SimulationBridge : IDisposable
                     var wallSceneryData = new RctWallSceneryData[(int)wallSceneryCount];
                     openRCT2.CopyWallSceneryData(wallSceneryData);
 
-                    reportProgress("Reading scenery and entrance clearance data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 5, 9, "Reading scenery and entrance clearance data...");
                     var obstacleCount = openRCT2.GetObstacleCount();
                     if (obstacleCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many obstacle elements: {obstacleCount}.");
@@ -145,7 +151,8 @@ public sealed class SimulationBridge : IDisposable
                     var obstacleData = new RctTileObstacleData[(int)obstacleCount];
                     openRCT2.CopyObstacleData(obstacleData);
 
-                    reportProgress("Reading ride track and palette data...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 6, 9, "Reading ride track and palette data...");
                     var trackCount = openRCT2.GetTrackCount();
                     if (trackCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many monorail track elements: {trackCount}.");
@@ -153,7 +160,8 @@ public sealed class SimulationBridge : IDisposable
                     var trackData = new RctTrackElementData[(int)trackCount];
                     openRCT2.CopyTrackData(trackData);
 
-                    reportProgress("Reading ride entrance and exit tiles...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 7, 9, "Reading ride entrance and exit tiles...");
                     var rideEntranceCount = openRCT2.GetRideEntranceCount();
                     if (rideEntranceCount > int.MaxValue)
                         throw new InvalidOperationException($"OpenRCT2 returned too many ride entrance and exit tiles: {rideEntranceCount}.");
@@ -172,9 +180,11 @@ public sealed class SimulationBridge : IDisposable
                     parkGeneration++;
                     if (PeepRenderingEnabled) PublishPeepRenderSnapshot(openRCT2);
                     PublishAudioSnapshot(openRCT2);
-                    reportProgress("Reading native vehicle paths...");
+                    task.Complete();
+                    task = progress.BeginTask(ParkLoadPhase.Native, 8, 9, "Reading native vehicle paths...");
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
                     Volatile.Write(ref parkLoaded, true);
+                    task.Complete();
                     completion.TrySetResult(new ParkSnapshot(width, height, surfaceData, pathData, treeData, wallSceneryData, trackData, rideEntranceData, paletteData, obstacleData, objectIdentities));
                 }
                 catch (Exception ex) {
