@@ -14,6 +14,7 @@ internal sealed class ParkScreenFactory(
     VulkanRenderResources resources,
     ViewerUiController ui,
     WallSceneryAssetLibrary wallSceneryAssets,
+    SmallSceneryAssetLibrary smallSceneryAssets,
     ILogger<ParkScreenFactory> logger)
 {
     public Task<ParkStartupData> StartAsync(GamePathSettings paths, string libraryPath, GraphicsOptionsSettings graphicsOptions,
@@ -51,7 +52,7 @@ internal sealed class ParkScreenFactory(
             logger.LogInformation("Starting the OpenRCT2 park session");
             var simulation = new SimulationBridge(libraryPath, openRCT2);
             task.Complete();
-            return new ParkStartupData(simulation, terrainMaterials, pathMaterials, accessories, trees, wallSceneryAssets, graphicsOptions);
+            return new ParkStartupData(simulation, terrainMaterials, pathMaterials, accessories, trees, wallSceneryAssets, smallSceneryAssets, graphicsOptions);
         });
     }
 

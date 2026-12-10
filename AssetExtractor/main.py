@@ -8,6 +8,8 @@ from exporters.Paths import Paths
 from exporters.RideStations import RideStations
 from exporters.Terrain import Terrain
 from exporters.Vegetation import Vegetation
+from exporters.BaseBlocks import BaseBlocks
+from exporters.Scenery import Scenery
 from exporters.Vehicles import Vehicles
 from exporters.WallSprites import WallSprites
 from exporters.Walls import Walls
@@ -83,6 +85,18 @@ def main():
     )
 
     exports.add_argument(
+        "--export-base-blocks",
+        action="store_true",
+        help="Export built-in base-block scenery sprites and metadata to RAW_DIR for inspection.",
+    )
+
+    exports.add_argument(
+        "--export-scenery",
+        action="store_true",
+        help="Extract non-vegetation small and large scenery and export first-sprite references.",
+    )
+
+    exports.add_argument(
         "--export-wall-sprites",
         action="store_true",
         help="Export all original RCT2 Brick Wall sprites for review.",
@@ -143,6 +157,12 @@ def main():
 
     if args.export_vegetation:
         return 0 if Vegetation.run() else 1
+
+    if args.export_base_blocks:
+        return 0 if BaseBlocks.export_raw() else 1
+
+    if args.export_scenery:
+        return 0 if Scenery.export_all() else 1
 
     if args.export_wall_sprites:
         return 0 if WallSprites.export_brick_wall() else 1

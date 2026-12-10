@@ -7,7 +7,7 @@ import lib.octohedral;
 [[vk::binding(1, 0)]] ConstantBuffer<TemporalUniforms> temporalUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 
-[[vk::binding(0, 1)]] Texture2D<float4> modelTextures[1024];
+[[vk::binding(0, 1)]] Texture2D<float4> modelTextures[4096];
 [[vk::binding(0, 2)]] SamplerState modelSampler;
 
 struct ModelMaterialPushConstants

@@ -10,7 +10,7 @@ namespace RCT3D.Render;
 
 internal sealed unsafe class VulkanDeviceContext : IDisposable
 {
-    public const uint ModelTextureDescriptorCapacity = 1024;
+    public const uint ModelTextureDescriptorCapacity = 4096;
 #if DEBUG
     private static readonly DebugUtilsMessengerCallbackFunctionEXT ValidationCallback = DebugCallback;
     private ExtDebugUtils? _debugUtils;
@@ -210,16 +210,21 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
         foreach (var device in devices) {
             Api.GetPhysicalDeviceFeatures(device, out var features);
             Api.GetPhysicalDeviceProperties(device, out var properties);
+            var limits = properties.Limits;
             if (features.ShaderSampledImageArrayDynamicIndexing &&
-                properties.Limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity &&
-                properties.Limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity) {
+                limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity &&
+                limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity &&
+                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 5 &&
+                limits.MaxPerStageDescriptorSamplers >= 1 && limits.MaxDescriptorSetSamplers >= 1 &&
+                limits.MaxPerStageDescriptorUniformBuffers >= 4 && limits.MaxDescriptorSetUniformBuffers >= 4 &&
+                limits.MaxBoundDescriptorSets >= 3) {
                 PhysicalDevice = device;
                 SupportsModelTextureIndexing = true;
                 return;
             }
         }
 
-        throw new NotSupportedException($"No Vulkan physical device supports dynamically indexed sampled-image arrays of {ModelTextureDescriptorCapacity} descriptors.");
+        throw new NotSupportedException($"No Vulkan physical device supports the model texture layout: dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity} sampled images per stage and descriptor set, {ModelTextureDescriptorCapacity + 5} per-stage resources, one sampler, four uniform buffers, and three bound descriptor sets are required.");
     }
 
     private void CreateLogicalDevice()

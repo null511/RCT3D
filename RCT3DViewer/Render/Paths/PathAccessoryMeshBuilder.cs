@@ -36,8 +36,8 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
             if (!assets.TryGetModel(path.AdditionIdHash, out var modelDefinition)) {
                 if (missingModelsLogged.Add(path.AdditionIdHash)) {
                     var name = identities.GetAssetName("accessory", path.AdditionIdHash, "footpath_item");
-                    Log.Warning("Missing path accessory model for {Object}; expected Assets\\footpath_item\\{AssetFile}",
-                        identities.Describe("accessory", path.AdditionIdHash), name is null ? "<edition>.<object-name>.glb" : $"{name}.glb");
+                    Log.Warning("Missing path accessory model for {Object}; expected Assets\\footpath_item\\{AssetDirectory}\\mesh.glb",
+                        identities.Describe("accessory", path.AdditionIdHash), name ?? "<edition>.<object-name>");
                 }
                 continue;
             }

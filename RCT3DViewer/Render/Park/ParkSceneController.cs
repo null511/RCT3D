@@ -34,6 +34,7 @@ internal sealed class ParkSceneController(
     private readonly TerrainMeshBuilder terrainMeshBuilder = new(geometry.TerrainMaterials);
     private readonly PathAccessoryMeshBuilder pathAccessoryMeshBuilder = new(geometry.PathAccessoryAssets);
     private readonly TreeSceneryMeshBuilder treeSceneryMeshBuilder = new(geometry.TreeSceneryAssets);
+    private readonly SmallSceneryMeshBuilder smallSceneryMeshBuilder = new(geometry.SmallSceneryAssets);
     private readonly WallSceneryMeshBuilder wallSceneryMeshBuilder = new(geometry.WallSceneryAssets);
     private readonly BoundaryFenceMeshBuilder boundaryFenceMeshBuilder = new(geometry.WallSceneryAssets);
     private readonly TrackMeshBuilder trackMeshBuilder = new();
@@ -128,7 +129,7 @@ internal sealed class ParkSceneController(
             var vehicles = simulation.VehicleSnapshots?.Current.Vehicles ?? ReadOnlyMemory<RctVehicleData>.Empty;
 
             var meshData = await Task.Run(() => {
-                const int taskCount = 15;
+                const int taskCount = 16;
                 var task = progress.BeginTask(ParkLoadPhase.Scene, 0, taskCount, "Preparing map occupancy...");
                 var occupancy = new MapOccupancyMap(snapshot.SurfaceData, snapshot.Width, snapshot.Height);
                 foreach (var obstacle in snapshot.ObstacleData)
@@ -183,15 +184,19 @@ internal sealed class ParkSceneController(
                 var trees = treeSceneryMeshBuilder.Build(snapshot.TreeData, snapshot.Width, snapshot.Height, task.Report);
                 task.Complete();
 
-                task = progress.BeginTask(ParkLoadPhase.Scene, 11, taskCount, "Generating walls...");
+                task = progress.BeginTask(ParkLoadPhase.Scene, 11, taskCount, "Generating small scenery...");
+                var smallScenery = smallSceneryMeshBuilder.Build(snapshot.SmallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, task.Report);
+                task.Complete();
+
+                task = progress.BeginTask(ParkLoadPhase.Scene, 12, taskCount, "Generating walls...");
                 var sceneryWalls = wallSceneryMeshBuilder.Build(snapshot.WallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities, task.Report);
                 task.Complete();
 
-                task = progress.BeginTask(ParkLoadPhase.Scene, 12, taskCount, "Generating boundary fences...");
+                task = progress.BeginTask(ParkLoadPhase.Scene, 13, taskCount, "Generating boundary fences...");
                 var walls = sceneryWalls.Concat(boundaryFenceMeshBuilder.Build(snapshot.SurfaceData, snapshot.Width, snapshot.Height, task.Report)).ToArray();
                 task.Complete();
 
-                task = progress.BeginTask(ParkLoadPhase.Scene, 13, taskCount, "Loading vehicle models...");
+                task = progress.BeginTask(ParkLoadPhase.Scene, 14, taskCount, "Loading vehicle models...");
                 var vehicleDefinitions = vehicles.ToArray()
                     .Where(vehicle => RideVehicleDefinitions.Resolve(vehicle).ShouldRender(vehicle))
                     .Select(vehicle => RideVehicleDefinitions.Resolve(vehicle)).Distinct().ToArray();
@@ -203,7 +208,7 @@ internal sealed class ParkSceneController(
                 }
                 task.Complete();
 
-                task = progress.BeginTask(ParkLoadPhase.Scene, 14, taskCount, "Generating ride entrances...");
+                task = progress.BeginTask(ParkLoadPhase.Scene, 15, taskCount, "Generating ride entrances...");
                 var rideEntrances = rideEntranceExitMeshBuilder.Build(stalls.Placeholders);
                 var rideEntranceModels = rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height)
                     .Concat(stalls.Models).ToArray();
@@ -211,14 +216,14 @@ internal sealed class ParkSceneController(
 
                 return (Terrain: terrain, CenterHeight: centerHeight, Water: water,
                     PathSurfaceMaterials: pathSurfaceMaterials, Paths: paths, Navigation: navigation,
-                    PathAccessories: pathAccessories, Trees: trees, Walls: walls, Tracks: tracks,
+                    PathAccessories: pathAccessories, Trees: trees, SmallScenery: smallScenery, Walls: walls, Tracks: tracks,
                     Vehicles: vehicleModels, RideEntrances: rideEntrances, RideEntranceModels: rideEntranceModels);
             });
 
             return new ParkLoadResult(
                 parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
                 meshData.Terrain.Terrain, meshData.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
-                meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
+                meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.SmallScenery, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
                 meshData.Tracks.Centerlines, snapshot.PaletteData, meshData.Vehicles);
         }
         catch (Exception ex) {
@@ -243,7 +248,7 @@ internal sealed class ParkSceneController(
         }));
         steps.Add(new("Preparing park model uploads...", () => models.ClearParkModels(vehicleRenderer)));
         steps.AddRange(models.GetUploadSteps(result.Vehicles, vehicleRenderer, result.PathAccessories,
-            result.RideEntranceModels, result.Trees, result.Walls));
+            result.RideEntranceModels, result.Trees, result.SmallScenery, result.Walls));
         return new ParkLoadWork(loadProgress, ParkLoadPhase.Upload, steps);
     }
 
@@ -268,6 +273,7 @@ internal sealed class ParkSceneController(
                 if (uploadWork is { } work) {
                     if (!work.Advance()) return;
                     uploadWork = null;
+                    models.ModelTextureHeap!.LogUsage();
                     finalizationProgress = loadProgress.BeginTask(ParkLoadPhase.Activation, 0, 2, "Finalizing park scene...");
                     return;
                 }
@@ -519,6 +525,15 @@ internal sealed class ParkSceneController(
             }
         }
 
+        foreach (var modelResources in models.SmallSceneryGraphicsResources) {
+            foreach (var batch in modelResources.RegionBatches) {
+                if (batch.InstanceCount == 0) continue;
+                var region = GetOrCreateRenderRegion(batch.Region);
+                region.SmallScenery.Add(new RenderRegionModelBatch(modelResources, batch));
+                region.IncludeStaticBounds(batch.Bounds);
+            }
+        }
+
         if (models.VegetationGraphicsResources is { } vegetation) {
             foreach (var batch in vegetation.Regions) {
                 if (batch.InstanceCount == 0) continue;
@@ -617,6 +632,8 @@ internal sealed class ParkSceneController(
 
         foreach (var model in loadedModels)
             models.CreateVehicleResources(vehicleRenderer.AddModel(model));
+        if (loadedModels.Length > 0)
+            models.ModelTextureHeap!.LogUsage();
     }
 
     public void UpdateVehicleInstances(uint currentFrame)
@@ -708,7 +725,7 @@ internal sealed class ParkSceneController(
     private sealed record ParkLoadResult(
         string ParkPath, int Width, int Height, float CenterHeight, TerrainMeshData Terrain, WaterMeshData Water, PathMeshData Paths,
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
-        RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, WallModelBatch[] Walls,
+        RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, SmallSceneryBatch[] SmallScenery, WallModelBatch[] Walls,
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,
         TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, VehicleModel[] Vehicles);
 }

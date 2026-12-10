@@ -17,7 +17,7 @@ Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for the installed OpenRCT2 exe
 .\.venv\Scripts\python.exe main.py --export-vegetation yes
 ```
 
-The exporter discovers built-in RCT2 tree and shrub objects and reads their referenced DAT files from `GAME_PATH\ObjData`. For an object such as `rct2.scenery_small.tac`, raw sprites and offsets go to `RAW_DIR\scenery_small\rct2.tac\<DAT-name>`, and the combined north/west atlas and ground-anchor metadata go to `OUTPUT_DIR\scenery_small\rct2.tac.png` and `rct2.tac.json`. Panels are aligned using their native sprite origins; the metadata records the common ground anchor and panel dimensions in pixels. Copy both files into the viewer's corresponding assets directory. Large scenery uses `scenery_large` instead. Objects with multiple DAT sources retain a `-<DAT-name>` suffix on each atlas and sidecar. Existing directional `_n` and `_s` companions, when available, are combined using the same alignment.
+The exporter discovers built-in RCT2 tree and shrub objects and reads their referenced DAT files from `GAME_PATH\ObjData`. For an object such as `rct2.scenery_small.tac`, raw sprites and offsets go to `RAW_DIR\vegetation\rct2.scenery_small.tac` when it references one DAT, and the combined north/west atlas and ground-anchor metadata go to `OUTPUT_DIR\vegetation\rct2.scenery_small.tac.png` and `rct2.scenery_small.tac.json`. Objects referencing multiple DAT files keep separate raw `<DAT-name>` subfolders and produce atlas/sidecar names with a `-<DAT-name>` suffix. Filenames retain the full OpenRCT2 object ID; metadata also records that ID for reliable lookup. Panels are aligned using their native sprite origins; the metadata records the common ground anchor and panel dimensions in pixels. Copy the files into `RCT3DViewer\Assets\vegetation`. Large scenery retains `scenery_large` in its full ID. Existing directional `_n` and `_s` companions, when available, are combined using the same alignment. Existing raw files under `RAW_DIR\scenery_small` and `RAW_DIR\scenery_large` are left untouched; new exports and processing use `RAW_DIR\vegetation`.
 
 ## Vehicle reference sprites
 
@@ -32,6 +32,24 @@ For example, to extract the Mine Train coaster:
 The full raw sprite set and original drawing offsets are saved under `RAW_DIR\Vehicles\<object-id>\<source-name>`. Primary views and `reference_views.json` are written under `OUTPUT_DIR\vehicles\<object-id>`, with one `car-<type>-view-<direction>.png` per car type and cardinal direction. The selected PNGs are copied unchanged, without color remapping or rider overlays; the sidecar records each source image index and drawing offset.
 
 Reruns replace only the named final outputs. Missing files, incompatible metadata, or export failures report an error and return a nonzero exit code. Running without `--export-vehicle` keeps the existing extraction/processing workflow; the vehicle command does not process vegetation or deploy assets into the viewer.
+
+## Base-block source sprites for inspection
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-base-blocks
+```
+
+This extraction-only command finds the built-in RCT2 small-scenery objects `rct2.scenery_small.brbase`, `rct2.scenery_small.brbase2`, and `rct2.scenery_small.brbase3`. Their `originalId` metadata refers to the legacy `BRBASE`, `BRBASE2`, and `BRBASE3` DAT sources. Raw sprites, sprite offsets, and a copy of each object's metadata are written under `RAW_DIR\scenery_small\<edition>.<name>`; multiple DAT sources use separate DAT-name subfolders. Previously extracted full-ID folders are left untouched. This does not create viewer assets or add base-block model loading to the viewer.
+
+## Small and large scenery references
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-scenery
+```
+
+Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for OpenRCT2. The command discovers installed small and large scenery, excluding trees and shrubs using the vegetation exporter's tree/flower classification. It extracts referenced RCT2 DATs and packed object sprites with their original indexed pixels and offsets to `RAW_DIR\scenery_small\<edition>.<name>` or `RAW_DIR\scenery_large\<edition>.<name>`, alongside the original object metadata. Objects with multiple sources use separate source-name subfolders. Existing unrelated files and old raw layouts are not deleted.
+
+Each successful object produces `<edition>.<name>.png` and `<edition>.<name>-mask.png` under its matching `OUTPUT_DIR` scenery category. These are native-size, unstraightened references of object image 0 only, which may be incomplete for multi-tile or animated objects. Enabled tint palette ramps become grayscale in the RGBA image; fixed colours and transparency are preserved. The same-size RGB mask indicates primary, secondary and tertiary tint in R, G and B; non-recolourable objects receive a black mask. Unsupported sources, missing files, duplicate names and other failures are reported per object and cause a nonzero exit code while other objects are attempted. The references are not automatically deployed and do not implement scenery model loading.
 
 ## Brick wall sprite review
 

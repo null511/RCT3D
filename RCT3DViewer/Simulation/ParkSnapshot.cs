@@ -8,6 +8,7 @@ public sealed record ParkSnapshot(
     RctTileSurfaceData[] SurfaceData,
     RctTilePathData[] PathData,
     RctTreeSceneryData[] TreeData,
+    RctSmallSceneryData[] SmallSceneryData,
     RctWallSceneryData[] WallSceneryData,
     RctTrackElementData[] TrackData,
     RctRideEntranceData[] RideEntranceData,

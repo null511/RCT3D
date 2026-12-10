@@ -38,7 +38,7 @@ struct GBufferOutput {
 	float4 motion : SV_Target3;
 };
 
-[[vk::binding(0, 1)]] Texture2D<float4> modelTextures[1024];
+[[vk::binding(0, 1)]] Texture2D<float4> modelTextures[4096];
 [[vk::binding(0, 2)]] SamplerState modelSampler;
 
 struct ModelMaterialPushConstants

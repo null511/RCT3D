@@ -22,6 +22,7 @@ try {
     var assetRoot = Path.Combine(AppContext.BaseDirectory, "Assets");
     RideVehicleDefinitions.Initialize(assetRoot);
     var wallSceneryAssets = WallSceneryAssetLibrary.Load(assetRoot);
+    var smallSceneryAssets = SmallSceneryAssetLibrary.Index(assetRoot);
 
     var configBuilder = new ConfigurationBuilder()
         .AddEnvironmentVariables("RCT3D_");
@@ -33,6 +34,7 @@ try {
 
     services.AddSingleton<IConfiguration>(config);
     services.AddSingleton(wallSceneryAssets);
+    services.AddSingleton(smallSceneryAssets);
     services.AddSingleton<GraphicsOptionsStore>();
     services.AddSingleton<AudioOptionsStore>();
     services.AddSingleton<GamePathSettingsStore>();

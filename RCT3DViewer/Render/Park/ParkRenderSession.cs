@@ -22,7 +22,8 @@ internal sealed class ParkRenderSession : IDisposable
         initialization = new ParkLoadWork(progress, ParkLoadPhase.Renderer, [
             new("Creating park render targets...", () => targets = new ParkRenderTargetResources(shared, startup.GraphicsOptions)),
             new("Creating park geometry buffers...", () => geometry = new ParkGeometryResources(shared,
-                startup.TerrainMaterials, startup.PathMaterials, startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets)),
+                startup.TerrainMaterials, startup.PathMaterials, startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets,
+                startup.SmallSceneryAssets)),
             new("Creating frame resources...", () => Targets.InitializeFrameResources()),
             new("Creating terrain pipelines...", () => Geometry.InitializeTerrainGraphics(Targets)),
             new("Creating path pipelines...", () => Geometry.InitializePathGraphics(Targets)),

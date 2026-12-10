@@ -1,6 +1,5 @@
 using ImGuiNET;
 using RCT3D.Simulation;
-using System.Globalization;
 using System.Numerics;
 
 namespace RCT3D.Render.UI;
@@ -69,7 +68,7 @@ internal static class ParkStatusHud
             || status.Weather >= Weather.Length || status.NextWeather >= Weather.Length || status.GuestChange > 2)
             throw new InvalidOperationException("OpenRCT2 returned invalid park status values.");
 
-        var money = (status.Cash / 10m).ToString("C2", CultureInfo.GetCultureInfo("en-GB"));
+        var money = snapshot.MoneyText;
         var trend = status.GuestChange switch { 1 => " (-)", 2 => " (+)", _ => "" };
         var guests = $"{status.Guests:N0} {(status.Guests == 1 ? "guest" : "guests")}{trend}";
         var padding = ImGui.GetStyle().WindowPadding.X;
@@ -85,7 +84,11 @@ internal static class ParkStatusHud
         if (ImGui.Begin("Park status", PanelFlags)) {
             if (status.NoMoney == 0) {
                 ImGui.SetCursorPosX(padding + Math.Max(0, (contentWidth - ImGui.CalcTextSize(money).X) / 2));
+                if (status.Cash < 0)
+                    ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1.0f, 0.25f, 0.25f, 1.0f));
                 ImGui.TextUnformatted(money);
+                if (status.Cash < 0)
+                    ImGui.PopStyleColor();
             }
             ImGui.SetCursorPosX(padding + Math.Max(0, (contentWidth - ImGui.CalcTextSize(guests).X) / 2));
             ImGui.TextUnformatted(guests);
@@ -109,7 +112,7 @@ internal static class ParkStatusHud
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size, ImGuiCond.Always, new Vector2(1, 1));
         if (ImGui.Begin("Date and weather", InteractivePanelFlags)) {
             ImGui.TextUnformatted(snapshot.DateText);
-            ImGui.TextUnformatted($"{status.Temperature} C");
+            ImGui.TextUnformatted(snapshot.TemperatureText);
             ImGui.SameLine();
             if (atlas is null)
                 ImGui.TextUnformatted(Weather[status.Weather]);

@@ -9,28 +9,29 @@ internal sealed class VegetationBuilder
     private const bool UseUpNormals = true;
     internal static readonly float PixelToWorld = WorldUnits.TileSize * MathF.Sqrt(2.0f) / 64.0f;
 
-    private readonly Dictionary<uint, (string ObjectId, string Path)> texturesByObjectIdHash = new();
+    private readonly Dictionary<uint, VegetationAssets> texturesByObjectIdHash = new();
     private readonly Dictionary<uint, ImportedModelMesh[]?> builtByObjectIdHash = new();
 
 
     public VegetationBuilder(string assetDirectory)
     {
-        foreach (var category in new[] { "scenery_small", "scenery_large" }) {
-            var textureDirectory = Path.Combine(Path.GetFullPath(assetDirectory), category);
-            foreach (var path in Directory.EnumerateFiles(textureDirectory, "*.png")) {
-                var name = Path.GetFileNameWithoutExtension(path);
-                if (name.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
-                    || name.EndsWith("_s", StringComparison.OrdinalIgnoreCase))
-                    continue;
+        var textureDirectory = Path.Combine(Path.GetFullPath(assetDirectory), "vegetation");
+        foreach (var path in Directory.EnumerateFiles(textureDirectory, "*.png")) {
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (name.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("_s", StringComparison.OrdinalIgnoreCase))
+                continue;
 
-                var separator = name.IndexOf('.');
-                if (separator <= 0 || separator == name.Length - 1)
-                    throw new InvalidDataException($"Vegetation texture in '{category}' must be named <edition>.<object-name>.png: '{name}'.");
-
-                var objectId = $"{name[..separator]}.{category}.{name[(separator + 1)..]}";
-                var hash = TerrainMaterialLibrary.HashObjectId(objectId);
-                if (!texturesByObjectIdHash.TryAdd(hash, (objectId, path)))
-                    throw new InvalidDataException($"Vegetation object identifier hash collision or duplicate: '{objectId}'.");
+            var objectId = ReadVegetationObjectId(path, name);
+            var hash = TerrainMaterialLibrary.HashObjectId(objectId);
+            if (!texturesByObjectIdHash.TryGetValue(hash, out var assets)) {
+                texturesByObjectIdHash.Add(hash, new VegetationAssets(objectId, [path]));
+            }
+            else if (!string.Equals(assets.ObjectId, objectId, StringComparison.Ordinal)) {
+                throw new InvalidDataException($"Vegetation object identifier hash collision between '{assets.ObjectId}' and '{objectId}'.");
+            }
+            else {
+                assets.Paths.Add(path);
             }
         }
     }
@@ -42,20 +43,49 @@ internal sealed class VegetationBuilder
             return cachedMeshes is not null;
         }
 
-        if (!texturesByObjectIdHash.TryGetValue(objectIdHash, out var texture)) {
+        if (!texturesByObjectIdHash.TryGetValue(objectIdHash, out var assets)) {
             builtByObjectIdHash.Add(objectIdHash, null);
             meshes = [];
             return false;
         }
 
-        var textures = LoadTexture(texture.Path);
-        meshes = [CreateMesh(texture.ObjectId, textures)];
-
+        meshes = assets.Paths.Select(path => CreateMesh(assets.ObjectId, LoadTexture(path))).ToArray();
         builtByObjectIdHash.Add(objectIdHash, meshes);
         return true;
     }
 
     public void ClearCache() => builtByObjectIdHash.Clear();
+
+    private static string ReadVegetationObjectId(string path, string name)
+    {
+        var metadataPath = Path.ChangeExtension(path, ".json");
+        if (!File.Exists(metadataPath))
+            throw new InvalidDataException($"Vegetation atlas '{path}' is missing full object-ID metadata.");
+
+        using var metadata = JsonDocument.Parse(File.ReadAllText(metadataPath));
+        var root = metadata.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("objectId", out var objectIdValue)
+            || objectIdValue.ValueKind != JsonValueKind.String
+            || objectIdValue.GetString() is not { } objectId
+            || !IsNativeVegetationObjectId(objectId)
+            || !(string.Equals(name, objectId, StringComparison.Ordinal)
+                || name.StartsWith($"{objectId}-", StringComparison.Ordinal)))
+            throw new InvalidDataException($"Vegetation atlas '{path}' has invalid full object-ID metadata.");
+
+        return objectId;
+    }
+
+    private static bool IsNativeVegetationObjectId(string objectId)
+    {
+        var parts = objectId.Split('.', 3);
+        return parts.Length == 3
+            && parts[0].Length > 0
+            && parts[0].All(char.IsAsciiLetterOrDigit)
+            && parts[1] is "scenery_small" or "scenery_large"
+            && parts[2].Length > 0
+            && parts[2].All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
+    }
 
     private VegetationTexture LoadTexture(string path)
     {
@@ -145,6 +175,12 @@ internal sealed class VegetationBuilder
             firstVertex, firstVertex + 1, firstVertex + 2, firstVertex, firstVertex + 2, firstVertex + 3,
             firstVertex + 6, firstVertex + 5, firstVertex + 4, firstVertex + 7, firstVertex + 6, firstVertex + 4,
         ]);
+    }
+
+    private sealed class VegetationAssets(string objectId, List<string> paths)
+    {
+        public string ObjectId { get; } = objectId;
+        public List<string> Paths { get; } = paths;
     }
 
     private sealed record VegetationTexture(

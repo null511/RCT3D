@@ -6,7 +6,7 @@ import lib.uniforms;
 [[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
 
 extern static const int Shadow_Resolution = 1024;
-extern static const int Shadow_PcssSamples = 4;
+extern static const int Shadow_PcssSamples = 5;
 extern static const int Shadow_PcfSamples = 4;
 
 static const float Shadow_PenumbraScale = 64.0;

@@ -12,6 +12,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     private readonly List<(VehicleRenderer.ModelBatch Batch, ModelGraphicsResources[] Resources)> vehicleGraphicsResources = new();
     private readonly List<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> pathAccessoryGraphicsResources = new();
     private readonly List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> treeSceneryGraphicsResources = new();
+    private readonly List<ModelGraphicsResources> smallSceneryGraphicsResources = new();
     private readonly List<ModelGraphicsResources> wallGraphicsResources = new();
     private readonly List<ModelGraphicsResources> rideEntranceModelResources = new();
     private readonly List<ModelGraphicsResources> pendingVehicleMeshes = new();
@@ -24,6 +25,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     public IReadOnlyList<(VehicleRenderer.ModelBatch Batch, ModelGraphicsResources[] Resources)> VehicleGraphicsResources => vehicleGraphicsResources;
     public IReadOnlyList<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> PathAccessoryGraphicsResources => pathAccessoryGraphicsResources;
     public IReadOnlyList<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources => treeSceneryGraphicsResources;
+    public IReadOnlyList<ModelGraphicsResources> SmallSceneryGraphicsResources => smallSceneryGraphicsResources;
     public IReadOnlyList<ModelGraphicsResources> WallGraphicsResources => wallGraphicsResources;
     public IReadOnlyList<ModelGraphicsResources> RideEntranceModelResources => rideEntranceModelResources;
     public VegetationGraphicsResources? VegetationGraphicsResources { get; private set; }
@@ -105,6 +107,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
         PathAccessoryBatch[] accessories,
         RideEntranceModelBatch[] entrances,
         TreeSceneryBatch[] trees,
+        SmallSceneryBatch[] smallScenery,
         WallModelBatch[] walls)
     {
         foreach (var model in vehicles) {
@@ -137,6 +140,10 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
                 yield return new("Uploading vegetation models...", () =>
                     AddModel(treeSceneryGraphicsResources, batch, batch.Mesh, batch.Material, batch.Regions, createWireframePipeline: true));
         }
+
+        foreach (var batch in smallScenery)
+            yield return new("Uploading small scenery models...", () =>
+                AddModel(smallSceneryGraphicsResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true));
 
         foreach (var batch in walls)
             yield return new("Uploading walls and boundary fences...", () =>
@@ -220,6 +227,8 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
             .Run(() => vegetation?.Dispose()));
     }
 
+    private void DisposeSmallScenery() => DisposeModels(smallSceneryGraphicsResources);
+
     private void DisposeWalls() => DisposeModels(wallGraphicsResources);
 
     private void DisposeRideEntranceModels() => DisposeModels(rideEntranceModelResources);
@@ -229,6 +238,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
         Cleanup.Aggregate(o => o
             .Run(DisposePathAccessories)
             .Run(DisposeTreeScenery)
+            .Run(DisposeSmallScenery)
             .Run(DisposeWalls)
             .Run(DisposeRideEntranceModels)
             .Run(DisposeVehicleResources)
@@ -245,6 +255,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
         Cleanup.Aggregate(o => o
             .Run(DisposePathAccessories)
             .Run(DisposeTreeScenery)
+            .Run(DisposeSmallScenery)
             .Run(DisposeWalls)
             .Run(DisposeRideEntranceModels)
             .Run(DisposeVehicleResources));

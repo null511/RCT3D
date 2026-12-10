@@ -537,6 +537,21 @@ internal sealed unsafe class FrameRenderer(
                 Profile.EndSceneryType(typeStart);
             }
 
+            if (sceneryIndirect is null && region.SmallScenery.Count > 0) {
+                var typeStart = Profile.BeginSceneryType(SceneryProfileType.SmallScenery);
+
+                foreach (var batch in region.SmallScenery) {
+                    batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
+                    if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
+                        Profile.CountDraw(RendererWorkCategory.Scenery, batch.Resources.IndexCount, batch.Batch.InstanceCount);
+                        Profile.CountSceneryBindings(batch.Resources);
+                        Profile.CountSceneryApiCommands(1);
+                    }
+                }
+
+                Profile.EndSceneryType(typeStart);
+            }
+
             if (sceneryIndirect is null && region.Walls.Count > 0) {
                 var typeStart = Profile.BeginSceneryType(SceneryProfileType.Walls);
 
@@ -555,11 +570,16 @@ internal sealed unsafe class FrameRenderer(
         }
 
         if (sceneryIndirect is not null) {
-            var typeStart = Profile.BeginSceneryType(SceneryProfileType.Walls);
+            var typeStart = Profile.BeginSceneryType(SceneryProfileType.SmallScenery);
 
+            foreach (var model in models.SmallSceneryGraphicsResources)
+                DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, model, sceneryIndirect, ref modelDescriptorsBound, wireframe: ui.WireframeEnabled);
+
+            Profile.EndSceneryType(typeStart);
+            typeStart = Profile.BeginSceneryType(SceneryProfileType.Walls);
             foreach (var model in models.WallGraphicsResources)
                 DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, model, sceneryIndirect, ref modelDescriptorsBound, wireframe: ui.WireframeEnabled);
-            
+
             Profile.EndSceneryType(typeStart);
         }
 
@@ -922,6 +942,15 @@ internal sealed unsafe class FrameRenderer(
                 DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
             Profile.EndSceneryType(typeStart);
 
+            typeStart = Profile.BeginSceneryType(SceneryProfileType.SmallScenery);
+            foreach (var modelResources in models.SmallSceneryGraphicsResources) {
+                if (sceneryIndirect is not null)
+                    DrawIndirectScenery(commandBuffer, currentFrame, uniformDescriptorSet, modelResources, sceneryIndirect, ref descriptorsBound, cascade);
+                else
+                    DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
+            }
+            Profile.EndSceneryType(typeStart);
+
             typeStart = Profile.BeginSceneryType(SceneryProfileType.Walls);
             foreach (var modelResources in models.WallGraphicsResources) {
                 if (sceneryIndirect is not null)
@@ -1022,6 +1051,8 @@ internal sealed unsafe class FrameRenderer(
     {
         var capacity = 0;
         foreach (var (_, model) in models.PathAccessoryGraphicsResources)
+            capacity = checked(capacity + model.RegionBatches.Length);
+        foreach (var model in models.SmallSceneryGraphicsResources)
             capacity = checked(capacity + model.RegionBatches.Length);
         foreach (var model in models.WallGraphicsResources)
             capacity = checked(capacity + model.RegionBatches.Length);

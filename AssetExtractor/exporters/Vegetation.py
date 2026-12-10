@@ -4,13 +4,13 @@ import os
 import re
 
 from exporter import Exporter
+from exporters.object_utils import is_vegetation
 from PIL import Image
 
 
 class Vegetation:
     SOURCE_GAMES = ("rct2", "rct2ww", "rct2tt")
     OBJECT_TYPES = ("scenery_small", "scenery_large")
-    VEGETATION_CURSORS = {"CURSOR_TREE_DOWN", "CURSOR_FLOWER_DOWN"}
     DAT_PATTERN = re.compile(r"\$RCT2:OBJDATA/([^[]+)", re.IGNORECASE)
 
     @staticmethod
@@ -65,10 +65,7 @@ class Vegetation:
                     if (
                         source_game not in source_games
                         or metadata.get("objectType") not in Vegetation.OBJECT_TYPES
-                        or not (
-                            properties.get("isTree") is True
-                            or properties.get("cursor") in Vegetation.VEGETATION_CURSORS
-                        )
+                        or not is_vegetation(properties)
                     ):
                         continue
 
@@ -112,8 +109,6 @@ class Vegetation:
 
         for source_game, metadata, dat_files in vegetation_objects:
             object_id = metadata["id"]
-            edition, object_type, name = object_id.split(".", 2)
-            output_name = f"{edition}.{name}"
             if not dat_files:
                 print(f" [!] No RCT2 DAT image reference found for {object_id}")
                 skipped_count += 1
@@ -121,7 +116,9 @@ class Vegetation:
 
             for dat_name in dat_files:
                 object_path = os.path.join(object_data_dir, dat_name)
-                dat_output_dir = os.path.join(configuration.RAW_DIR, object_type, output_name, os.path.splitext(dat_name)[0])
+                dat_output_dir = os.path.join(configuration.RAW_DIR, "vegetation", object_id)
+                if len(dat_files) > 1:
+                    dat_output_dir = os.path.join(dat_output_dir, os.path.splitext(dat_name)[0])
                 if not os.path.isfile(object_path):
                     print(f" [!] Missing DAT file for {object_id}: {object_path}")
                     failed_count += 1
@@ -257,11 +254,11 @@ class Vegetation:
                 print(f" [!] Could not save vegetation {suffix} atlas for {output_name}: {error}")
 
     @staticmethod
-    def _write_atlas(output_dir, output_name, north, west):
+    def _write_atlas(output_dir, output_name, north, west, object_id):
         atlas, ground_anchor_y, positions = Vegetation._compose_direction_atlas(north, west)
         atlas.save(os.path.join(output_dir, f"{output_name}.png"))
         with open(os.path.join(output_dir, f"{output_name}.json"), "w", encoding="utf-8") as metadata_file:
-            json.dump({"panelWidth": atlas.width // 2, "panelHeight": atlas.height,
+            json.dump({"objectId": object_id, "panelWidth": atlas.width // 2, "panelHeight": atlas.height,
                        "groundAnchorY": ground_anchor_y}, metadata_file, indent=2)
         Vegetation._write_companion_atlases(output_dir, output_name, north[0].size, west[0].size,
                                            atlas.size, positions)
@@ -276,19 +273,20 @@ class Vegetation:
 
         for _, metadata, dat_files in vegetation_objects:
             object_id = metadata["id"]
-            edition, object_type, name = object_id.split(".", 2)
-            object_name = f"{edition}.{name}"
+            _, object_type, _ = object_id.split(".", 2)
             if not dat_files:
                 print(f" [!] No extracted DAT sources found for {object_id}")
                 skipped_count += 1
                 continue
 
-            output_dir = os.path.join(configuration.OUTPUT_DIR, object_type)
+            output_dir = os.path.join(configuration.OUTPUT_DIR, "vegetation")
             os.makedirs(output_dir, exist_ok=True)
             for dat_name in dat_files:
                 dat_stem = os.path.splitext(dat_name)[0]
-                raw_object_dir = os.path.join(configuration.RAW_DIR, object_type, object_name, dat_stem)
-                output_name = object_name
+                raw_object_dir = os.path.join(configuration.RAW_DIR, "vegetation", object_id)
+                if len(dat_files) > 1:
+                    raw_object_dir = os.path.join(raw_object_dir, dat_stem)
+                output_name = object_id
                 if len(dat_files) > 1:
                     output_name = f"{output_name}-{dat_stem}"
 
@@ -304,7 +302,7 @@ class Vegetation:
                                 raise ValueError(f"Invalid sprite offset for direction {direction}")
                             with Image.open(os.path.join(raw_object_dir, info["file"])) as source:
                                 sprites.append((source.convert("RGBA"), info["x"], info["y"]))
-                        Vegetation._write_atlas(output_dir, output_name, *sprites)
+                        Vegetation._write_atlas(output_dir, output_name, *sprites, object_id)
                     except (OSError, ValueError, KeyError, TypeError) as error:
                         print(f" [!] Could not compose vegetation atlas for {object_id}: {error}")
                         failed_count += 1
@@ -329,7 +327,7 @@ class Vegetation:
 
                 north, west = direction_sprites
                 try:
-                    Vegetation._write_atlas(output_dir, output_name, north, west)
+                    Vegetation._write_atlas(output_dir, output_name, north, west, object_id)
                 except OSError as error:
                     print(f" [!] Could not save vegetation atlas for {object_id}: {error}")
                     failed_count += 1

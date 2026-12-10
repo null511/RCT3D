@@ -36,6 +36,13 @@ def read_object_metadata(object_path):
     return metadata
 
 
+def is_vegetation(properties):
+    if not isinstance(properties, dict):
+        raise ValueError("Invalid object properties")
+    return (properties.get("isTree") is True
+            or properties.get("cursor") in ("CURSOR_TREE_DOWN", "CURSOR_FLOWER_DOWN"))
+
+
 def object_output_name(object_id, object_type):
     if (not isinstance(object_id, str) or not object_id or object_id in (".", "..")
             or os.path.basename(object_id) != object_id):

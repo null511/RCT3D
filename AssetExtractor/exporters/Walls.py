@@ -148,19 +148,39 @@ class Walls:
         return output, x_offset
 
     @staticmethod
-    def square_sprite(source, x_offset, properties):
+    def tint_sprite(source, properties):
         if source.mode != "P" or source.getpalette() is None:
-            raise ValueError("Wall sprite must have an indexed palette")
+            raise ValueError("Sprite must have an indexed palette")
         if source.width <= 0 or source.height <= 0:
-            raise ValueError("Wall sprite has invalid dimensions")
+            raise ValueError("Sprite has invalid dimensions")
         flags = []
         for name in ("hasPrimaryColour", "hasSecondaryColour", "hasTertiaryColour", "hasTernaryColour"):
             value = properties.get(name, False)
             if type(value) is not bool:
-                raise ValueError(f"Invalid wall colour flag {name}")
+                raise ValueError(f"Invalid colour flag {name}")
             flags.append(value)
         enabled = (flags[0], flags[1], flags[2] or flags[3])
         rgba = source.convert("RGBA")
+        mask = Image.new("RGB", source.size)
+        for y in range(source.height):
+            for x in range(source.width):
+                pixel = rgba.getpixel((x, y))
+                if pixel[3]:
+                    index = source.getpixel((x, y))
+                    channels = tuple(
+                        active and first <= index < first + 12
+                        for active, first in zip(enabled, (243, 202, 46)))
+                    mask.putpixel((x, y), tuple(255 if channel else 0 for channel in channels))
+                    for channel, first in zip(channels, (243, 202, 46)):
+                        if channel:
+                            shade = round((index - first + 1) * 255 / 12)
+                            rgba.putpixel((x, y), (shade, shade, shade, pixel[3]))
+                            break
+        return rgba, mask
+
+    @staticmethod
+    def square_sprite(source, x_offset, properties):
+        rgba, source_mask = Walls.tint_sprite(source, properties)
         shifts = [-((x + x_offset) // 2) for x in range(source.width)]
         min_shift, max_shift = min(shifts), max(shifts)
         size = (source.width, source.height + max_shift - min_shift)
@@ -169,19 +189,8 @@ class Walls:
         for x, shift in enumerate(shifts):
             for y in range(source.height):
                 target_y = y - shift + max_shift
-                pixel = rgba.getpixel((x, y))
-                if pixel[3]:
-                    index = source.getpixel((x, y))
-                    channels = tuple(
-                        active and first <= index < first + 12
-                        for active, first in zip(enabled, (243, 202, 46)))
-                    mask.putpixel((x, target_y), tuple(255 if channel else 0 for channel in channels))
-                    for channel, first in zip(channels, (243, 202, 46)):
-                        if channel:
-                            shade = round((index - first + 1) * 255 / 12)
-                            pixel = (shade, shade, shade, pixel[3])
-                            break
-                straight.putpixel((x, target_y), pixel)
+                straight.putpixel((x, target_y), rgba.getpixel((x, y)))
+                mask.putpixel((x, target_y), source_mask.getpixel((x, y)))
         bounds = straight.getchannel("A").getbbox()
         if bounds is None:
             raise ValueError("Wall sprite is fully transparent")

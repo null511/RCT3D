@@ -8,8 +8,9 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 62;
+    private const uint ExpectedAbiVersion = 64;
     private const int DateTextCapacity = 1024;
+    private const int StatusTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 41;
     private const int ExpectedPeepDataSize = 26;
 
@@ -42,6 +43,12 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CopyTreeDataDelegate(IntPtr context, RctTreeSceneryData* output, ulong capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GetSmallSceneryCountDelegate(IntPtr context, out ulong count);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CopySmallSceneryDataDelegate(IntPtr context, RctSmallSceneryData* output, ulong capacity);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetWallSceneryCountDelegate(IntPtr context, out ulong count);
@@ -95,7 +102,10 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private delegate int GetTimeOfDayHoursDelegate(IntPtr context, float* hours);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int GetParkStatusDelegate(IntPtr context, RctParkStatus* output, byte* dateText, uint capacity, out uint length);
+    private delegate int GetParkStatusDelegate(IntPtr context, RctParkStatus* output,
+        byte* dateText, uint dateCapacity, out uint dateLength,
+        byte* moneyText, uint moneyCapacity, out uint moneyLength,
+        byte* temperatureText, uint temperatureCapacity, out uint temperatureLength);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetVehicleCountDelegate(IntPtr context, out ulong count);
@@ -160,6 +170,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly CopyObjectIdentitiesDelegate _copyObjectIdentities;
     private readonly GetTreeCountDelegate _getTreeCount;
     private readonly CopyTreeDataDelegate _copyTreeData;
+    private readonly GetSmallSceneryCountDelegate _getSmallSceneryCount;
+    private readonly CopySmallSceneryDataDelegate _copySmallSceneryData;
     private readonly GetWallSceneryCountDelegate _getWallSceneryCount;
     private readonly CopyWallSceneryDataDelegate _copyWallSceneryData;
     private readonly GetObstacleCountDelegate _getObstacleCount;
@@ -242,6 +254,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
             if (Marshal.SizeOf<RctTreeSceneryData>() != 20)
                 throw new InvalidOperationException("RCTTreeSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RctSmallSceneryData>() != 20)
+                throw new InvalidOperationException("RCTSmallSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
             if (Marshal.SizeOf<RctWallSceneryData>() != 20)
                 throw new InvalidOperationException("RCTWallSceneryData must be 20 bytes to match the OpenRCT2 adapter ABI.");
 
@@ -285,6 +299,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _copyObjectIdentities = Bind<CopyObjectIdentitiesDelegate>("rct3d_openrct2_copy_object_identities");
             _getTreeCount = Bind<GetTreeCountDelegate>("rct3d_openrct2_get_tree_count");
             _copyTreeData = Bind<CopyTreeDataDelegate>("rct3d_openrct2_copy_tree_data");
+            _getSmallSceneryCount = Bind<GetSmallSceneryCountDelegate>("rct3d_openrct2_get_small_scenery_count");
+            _copySmallSceneryData = Bind<CopySmallSceneryDataDelegate>("rct3d_openrct2_copy_small_scenery_data");
             _getWallSceneryCount = Bind<GetWallSceneryCountDelegate>("rct3d_openrct2_get_wall_scenery_count");
             _copyWallSceneryData = Bind<CopyWallSceneryDataDelegate>("rct3d_openrct2_copy_wall_scenery_data");
             _getObstacleCount = Bind<GetObstacleCountDelegate>("rct3d_openrct2_get_obstacle_count");
@@ -398,6 +414,18 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RctTreeSceneryData* pointer = output)
             ThrowIfFailed(_copyTreeData(_context, pointer, (ulong)output.Length));
+    }
+
+    public ulong GetSmallSceneryCount()
+    {
+        ThrowIfFailed(_getSmallSceneryCount(_context, out var count));
+        return count;
+    }
+
+    public void CopySmallSceneryData(Span<RctSmallSceneryData> output)
+    {
+        fixed (RctSmallSceneryData* pointer = output)
+            ThrowIfFailed(_copySmallSceneryData(_context, pointer, (ulong)output.Length));
     }
 
     public ulong GetWallSceneryCount()
@@ -557,23 +585,34 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         return hours;
     }
 
-    public RctParkStatus GetParkStatus(out string dateText)
+    public ParkStatusSnapshot GetParkStatus()
     {
         RctParkStatus status = default;
-        byte* buffer = stackalloc byte[DateTextCapacity];
-        ThrowIfFailed(_getParkStatus(_context, &status, buffer, DateTextCapacity, out var length));
+        byte* dateBuffer = stackalloc byte[DateTextCapacity];
+        byte* moneyBuffer = stackalloc byte[StatusTextCapacity];
+        byte* temperatureBuffer = stackalloc byte[StatusTextCapacity];
+        ThrowIfFailed(_getParkStatus(_context, &status,
+            dateBuffer, DateTextCapacity, out var dateLength,
+            moneyBuffer, StatusTextCapacity, out var moneyLength,
+            temperatureBuffer, StatusTextCapacity, out var temperatureLength));
 
-        if (length == 0 || length >= DateTextCapacity || buffer[length] != 0)
-            throw new InvalidOperationException("OpenRCT2 returned an invalid localized park date length.");
+        return new ParkStatusSnapshot(status,
+            DecodeStatusText(dateBuffer, dateLength, DateTextCapacity, "date"),
+            DecodeStatusText(moneyBuffer, moneyLength, StatusTextCapacity, "currency"),
+            DecodeStatusText(temperatureBuffer, temperatureLength, StatusTextCapacity, "temperature"));
+    }
+
+    private static string DecodeStatusText(byte* buffer, uint length, int capacity, string field)
+    {
+        if (length == 0 || length >= capacity || buffer[length] != 0)
+            throw new InvalidOperationException($"OpenRCT2 returned an invalid localized park {field} length.");
 
         try {
-            dateText = new UTF8Encoding(false, true).GetString(new ReadOnlySpan<byte>(buffer, (int)length));
+            return new UTF8Encoding(false, true).GetString(new ReadOnlySpan<byte>(buffer, (int)length));
         }
         catch (DecoderFallbackException ex) {
-            throw new InvalidOperationException("OpenRCT2 returned an invalid UTF-8 localized park date.", ex);
+            throw new InvalidOperationException($"OpenRCT2 returned invalid UTF-8 localized park {field} text.", ex);
         }
-
-        return status;
     }
 
     public ulong GetVehicleCount()

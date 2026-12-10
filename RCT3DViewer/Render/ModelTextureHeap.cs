@@ -1,3 +1,4 @@
+using Serilog;
 using Silk.NET.Vulkan;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -94,7 +95,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
             throw new InvalidOperationException("Model texture heap has not been initialized.");
 
         if (_nextTextureIndex > VulkanDeviceContext.ModelTextureDescriptorCapacity - TexturesPerMaterial)
-            throw new InvalidOperationException($"Model texture heap capacity of {VulkanDeviceContext.ModelTextureDescriptorCapacity} images was exceeded.");
+            throw new InvalidOperationException($"Model texture heap capacity exceeded: {_nextTextureIndex}/{VulkanDeviceContext.ModelTextureDescriptorCapacity} image slots used, including {FallbackTextureCount} fallback slots and {(_nextTextureIndex - FallbackTextureCount) / TexturesPerMaterial} materials; another material needs {TexturesPerMaterial} slots.");
 
         var baseIndex = _nextTextureIndex;
         var sources = new[] {
@@ -137,6 +138,17 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
 
         _nextTextureIndex += TexturesPerMaterial;
         return baseIndex;
+    }
+
+    public void LogUsage()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_initialized)
+            throw new InvalidOperationException("Model texture heap has not been initialized.");
+
+        Log.Information("Model texture heap: {Used}/{Capacity} image slots used ({FallbackSlots} fallback slots, {MaterialCount} materials)",
+            _nextTextureIndex, VulkanDeviceContext.ModelTextureDescriptorCapacity, FallbackTextureCount,
+            (_nextTextureIndex - FallbackTextureCount) / TexturesPerMaterial);
     }
 
     public void ResetParkTextures()

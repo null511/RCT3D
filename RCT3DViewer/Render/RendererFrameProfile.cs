@@ -21,6 +21,7 @@ internal enum SceneryProfileType
 {
     Accessories,
     Vegetation,
+    SmallScenery,
     Walls,
     Count
 }
