@@ -15,6 +15,9 @@ internal sealed class DeferredPassResources : IDisposable
     public ComputePassResources SkyIrradiance { get; }
     public ComputePassResources TaaResolve { get; }
     public ComputePassResources TaaSharpen { get; }
+    public ComputePassResources? BloomDown { get; }
+    public ComputePassResources? BloomUp { get; }
+    public ComputePassResources? BloomComposite { get; }
     public ComputePassResources Tonemap { get; }
     public ComputePassResources Debug { get; }
     public FullscreenPassResources Final { get; }
@@ -29,6 +32,9 @@ internal sealed class DeferredPassResources : IDisposable
         ComputePassResources? skyIrradiance = null;
         ComputePassResources? taaResolve = null;
         ComputePassResources? taaSharpen = null;
+        ComputePassResources? bloomDown = null;
+        ComputePassResources? bloomUp = null;
+        ComputePassResources? bloomComposite = null;
         ComputePassResources? tonemap = null;
         ComputePassResources? debug = null;
         FullscreenPassResources? final = null;
@@ -110,6 +116,31 @@ internal sealed class DeferredPassResources : IDisposable
 
             taaResolve = new ComputePassResources(context, "post/taa_resolve", uniformBuffers.DescriptorSetLayout, resolveInputs, resolveOutputs, resolveInputLayouts);
             taaSharpen = new ComputePassResources(context, "post/taa_sharpen", uniformBuffers.DescriptorSetLayout, primaryInputs, primaryOutputs);
+            var bloom = targets.Bloom!;
+            if (bloom.LevelCount > 0) {
+                var downInputs = new ImageView[bloom.LevelCount + 1][];
+                var downOutputs = new ImageView[bloom.LevelCount + 1];
+                for (var primary = 0; primary < 2; primary++) {
+                    downInputs[primary] = new[] { targets.Primary(primary).View };
+                    downOutputs[primary] = bloom.View(0);
+                }
+                for (var level = 1; level < bloom.LevelCount; level++) {
+                    downInputs[level + 1] = new[] { bloom.View(level - 1) };
+                    downOutputs[level + 1] = bloom.View(level);
+                }
+                bloomDown = new ComputePassResources(context, "post/bloom_down", uniformBuffers.DescriptorSetLayout, downInputs, downOutputs);
+                if (bloom.LevelCount > 1) {
+                    var upInputs = new ImageView[bloom.LevelCount - 1][];
+                    var upOutputs = new ImageView[bloom.LevelCount - 1];
+                    for (var level = 1; level < bloom.LevelCount; level++) {
+                        upInputs[level - 1] = new[] { bloom.View(level) };
+                        upOutputs[level - 1] = bloom.View(level - 1);
+                    }
+                    bloomUp = new ComputePassResources(context, "post/bloom_up", uniformBuffers.DescriptorSetLayout, upInputs, upOutputs);
+                }
+                bloomComposite = new ComputePassResources(context, "post/bloom_composite", uniformBuffers.DescriptorSetLayout,
+                    new[] { new[] { bloom.View(0), targets.Primary(0).View }, new[] { bloom.View(0), targets.Primary(1).View } }, primaryOutputs);
+            }
             tonemap = new ComputePassResources(context, "post/tonemap", uniformBuffers.DescriptorSetLayout, primaryInputs, primaryOutputs);
             
             debug = new ComputePassResources(context, "post/debug", uniformBuffers.DescriptorSetLayout,
@@ -127,6 +158,9 @@ internal sealed class DeferredPassResources : IDisposable
             SkyIrradiance = skyIrradiance;
             TaaResolve = taaResolve;
             TaaSharpen = taaSharpen;
+            BloomDown = bloomDown;
+            BloomUp = bloomUp;
+            BloomComposite = bloomComposite;
             Tonemap = tonemap;
             Debug = debug;
             Final = final;
@@ -139,6 +173,9 @@ internal sealed class DeferredPassResources : IDisposable
             skyIrradiance?.Dispose();
             taaResolve?.Dispose();
             taaSharpen?.Dispose();
+            bloomDown?.Dispose();
+            bloomUp?.Dispose();
+            bloomComposite?.Dispose();
             tonemap?.Dispose();
             debug?.Dispose();
             final?.Dispose();
@@ -151,6 +188,9 @@ internal sealed class DeferredPassResources : IDisposable
         Final.Dispose();
         Debug.Dispose();
         Tonemap.Dispose();
+        BloomComposite?.Dispose();
+        BloomUp?.Dispose();
+        BloomDown?.Dispose();
         TaaSharpen.Dispose();
         TaaResolve.Dispose();
         Composite.Dispose();

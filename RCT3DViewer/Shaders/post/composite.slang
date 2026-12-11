@@ -130,7 +130,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         color *= diffuseWeight;
 
-        color += emission * 8.0;
+        color += pow2(emission) * EmissionLuminance;
 
         color *= albedo;
 

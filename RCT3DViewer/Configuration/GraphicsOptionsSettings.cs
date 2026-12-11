@@ -3,6 +3,8 @@ namespace RCT3D.Configuration;
 internal sealed record GraphicsOptionsSettings
 {
     public bool TaaEnabled { get; init; } = false;
+    public bool BloomEnabled { get; init; } = true;
+    public float BloomStrength { get; init; } = 2.0f;
     public bool PerformanceOverlay { get; init; } = false;
     public float FieldOfView { get; init; } = 45.0f;
     public float LookAheadDistance { get; init; } = 4.0f;

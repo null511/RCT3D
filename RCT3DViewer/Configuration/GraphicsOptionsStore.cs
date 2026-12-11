@@ -87,6 +87,7 @@ internal sealed class GraphicsOptionsStore
         && float.IsFinite(settings.LookAheadDistance) && settings.LookAheadDistance is >= 0.0f and <= 12.0f
         && float.IsFinite(settings.Sharpening) && settings.Sharpening is >= 0.0f and <= 1.0f
         && float.IsFinite(settings.MipBias) && settings.MipBias is >= -2.0f and <= 0.0f
+        && float.IsFinite(settings.BloomStrength) && settings.BloomStrength is >= 0.0f and <= 8.0f
         && float.IsFinite(settings.RidesRenderDistance) && settings.RidesRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SupportsRenderDistance) && settings.SupportsRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SceneryRenderDistance) && settings.SceneryRenderDistance is >= 0.0f and <= 400.0f

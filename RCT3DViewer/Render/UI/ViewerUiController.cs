@@ -48,6 +48,8 @@ internal sealed class ViewerUiController(
     public float ZenithDegrees => _zenithDegrees;
     public bool WireframeEnabled => _wireframeEnabled;
     public bool TaaEnabled => settings.TaaEnabled;
+    public bool BloomEnabled => settings.BloomEnabled;
+    public float BloomStrength => settings.BloomStrength;
     public bool ProfilingEnabled => profiler.ProfilingEnabled;
     public string? LoadedParkName => _loadedParkPath is null ? null : Path.GetFileName(_loadedParkPath);
     public uint DebugView => (uint)_debugView;

@@ -22,6 +22,8 @@ internal sealed class ViewerSettingsUiController
     private bool showAudioError;
     private bool showGraphicsOptions;
     private bool taaEnabled;
+    private bool bloomEnabled;
+    private float bloomStrength;
     private bool performanceOverlay;
     private float fieldOfView;
     private float lookAheadDistance;
@@ -40,6 +42,8 @@ internal sealed class ViewerSettingsUiController
     private bool editingGraphicsOptions;
 
     public bool TaaEnabled => taaEnabled;
+    public bool BloomEnabled => bloomEnabled;
+    public float BloomStrength => bloomStrength;
     public bool PerformanceOverlay => performanceOverlay;
     public float LookAheadDistance => lookAheadDistance;
     public float Sharpening => sharpening;
@@ -80,6 +84,8 @@ internal sealed class ViewerSettingsUiController
 
         var settings = graphicsOptionsStore.Load();
         taaEnabled = settings.TaaEnabled;
+        bloomEnabled = settings.BloomEnabled;
+        bloomStrength = settings.BloomStrength;
         performanceOverlay = settings.PerformanceOverlay;
         fieldOfView = settings.FieldOfView;
         lookAheadDistance = settings.LookAheadDistance;
@@ -145,6 +151,8 @@ internal sealed class ViewerSettingsUiController
             var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref showGraphicsOptions, ImGuiWindowFlags.AlwaysAutoResize);
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref taaEnabled);
+                ImGui.Checkbox("Bloom", ref bloomEnabled);
+                ImGui.SliderFloat("Bloom Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.Checkbox("Performance Overlay", ref performanceOverlay);
                 if (ImGui.SliderFloat("FOV", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
                     applyFieldOfView(fieldOfView);
@@ -227,6 +235,8 @@ internal sealed class ViewerSettingsUiController
     private void CancelGraphicsOptionsEdit(Action<float> applyFieldOfView)
     {
         taaEnabled = appliedGraphicsOptions.TaaEnabled;
+        bloomEnabled = appliedGraphicsOptions.BloomEnabled;
+        bloomStrength = appliedGraphicsOptions.BloomStrength;
         performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
         fieldOfView = appliedGraphicsOptions.FieldOfView;
         applyFieldOfView(fieldOfView);
@@ -264,6 +274,8 @@ internal sealed class ViewerSettingsUiController
 
     private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
         TaaEnabled = taaEnabled,
+        BloomEnabled = bloomEnabled,
+        BloomStrength = bloomStrength,
         PerformanceOverlay = performanceOverlay,
         FieldOfView = fieldOfView,
         LookAheadDistance = lookAheadDistance,

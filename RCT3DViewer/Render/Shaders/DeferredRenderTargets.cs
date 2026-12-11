@@ -29,6 +29,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public Framebuffer GBufferFramebuffer { get; private set; }
     public Framebuffer WaterFramebuffer { get; private set; }
     public ShadowRenderTargets? ShadowTargets { get; private set; }
+    public BloomRenderTargets? Bloom { get; private set; }
 
 
     public DeferredRenderTargets(VulkanDeviceContext context, Extent2D extent, uint shadowResolution, float shadowRadius)
@@ -80,7 +81,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         var required = FormatFeatureFlags.ColorAttachmentBit | FormatFeatureFlags.SampledImageBit;
 
         if (requireStorage)
-            required |= FormatFeatureFlags.StorageImageBit;
+            required |= FormatFeatureFlags.StorageImageBit | FormatFeatureFlags.SampledImageFilterLinearBit;
 
         if ((properties.OptimalTilingFeatures & required) != required)
             throw new NotSupportedException($"Deferred format {format} does not support all required attachment, sampled-image, and storage-image usages.");
@@ -101,6 +102,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
     private void CreateImages()
     {
+        Bloom = new BloomRenderTargets(_context, Extent);
         var albedo = CreateColorImage(Format.R8G8B8A8Srgb);
         AlbedoView = albedo.View;
 
@@ -459,6 +461,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         var vk = _context.Api;
         var device = _context.LogicalDevice;
 
+        Bloom?.Dispose();
+        Bloom = null;
         foreach (var (_, _, view) in _colorImages)
             if (view.Handle != 0) vk.DestroyImageView(device, view, null);
 

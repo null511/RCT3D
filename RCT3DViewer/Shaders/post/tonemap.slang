@@ -16,7 +16,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
     // exposure
     //color /= max(exposure[0].average, 1e-8);
-    color *= 0.6;
+    color *= 0.1;
 
     // ap1 to linear
     //color = getColorSpace().toLinear(color);

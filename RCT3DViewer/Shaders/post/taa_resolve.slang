@@ -103,12 +103,14 @@ void main(ComputeInput input) {
 
         float3 color_m1 = in0;
         float3 color_m2 = pow2(in0);
+        float maxLuminance = luminance(YCoCgToRGB(in0));
 
         for (int i = 0; i < 8; i++) {
             float3 in1 = sharedBuffer[getSharedIndex(luv + sample_offsets[i])];
 
             color_m1 += in1;
             color_m2 += pow2(in1);
+            maxLuminance = max(maxLuminance, luminance(YCoCgToRGB(in1)));
         }
 
         color_m1 /= 9.0;
@@ -124,7 +126,9 @@ void main(ComputeInput input) {
         float3 clamped = clamp(lastColor.rgb, color_min, color_max);
         float3 colorFinal = lerp(clamped, in0, 1.0 / (1.0 + mixRate));
 
-        colorFinal = YCoCgToRGB(colorFinal);
+        colorFinal = max(YCoCgToRGB(colorFinal), 0.0);
+        maxLuminance = clamp(maxLuminance, 0.0, 1.0 - 1e-6);
+        colorFinal *= min(1.0, maxLuminance / max(luminance(colorFinal), 1e-6));
         colorFinal /= max(1.0 - luminance(colorFinal), 1e-6);
 
         colorFinal = clamp(colorFinal, 0.0, 65504.0);

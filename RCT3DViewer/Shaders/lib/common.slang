@@ -4,6 +4,7 @@ static const float PI = 3.14159265358979323846;
 static const float GoldenAngle = PI * (3.0 - sqrt(5.0));
 static const float PHI = (1.0 + sqrt(5.0)) / 2.0;
 
+static const float EmissionLuminance = 28.0;
 static const float AlphaThreshold = 0.2;
 
 float3 mul3(const in float3 vector, const in float4x4 matrix) {

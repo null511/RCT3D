@@ -25,6 +25,7 @@ struct SceneUniforms {
 	DebugView debugView;
 	uint shadowMappingEnabled;
 	uint taaEnabled;
+	float bloomStrength;
 };
 
 struct ShadowUniforms {

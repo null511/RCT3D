@@ -38,6 +38,7 @@ internal sealed unsafe class FrameRenderer(
     private Matrix4x4 projectionLast = Matrix4x4.Identity;
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
+    private bool bloomInitialized;
     private int primaryReadIndex;
     private int taaHistoryReadIndex = 1;
     private int? recordedTaaHistoryWriteIndex;
@@ -208,6 +209,7 @@ internal sealed unsafe class FrameRenderer(
             DebugView = ui.DebugView,
             ShadowMappingEnabled = ui.ShadowMappingEnabled ? 1u : 0u,
             TaaEnabled = ui.TaaEnabled ? 1u : 0u,
+            BloomStrength = ui.BloomStrength,
         };
 
         ShadowUniforms shadowUniforms = new() {
@@ -691,6 +693,9 @@ internal sealed unsafe class FrameRenderer(
         if (ui.TaaEnabled)
             RecordTaa(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources);
 
+        if (ui.BloomEnabled && ui.BloomStrength > 0.0f && deferredTargets.Bloom!.LevelCount > 0)
+            RecordBloom(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources);
+
         RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
             deferredPassResources.Tonemap, primaryReadIndex);
 
@@ -740,6 +745,7 @@ internal sealed unsafe class FrameRenderer(
 
         Array.Clear(primaryInitialized);
         Array.Clear(taaHistoryInitialized);
+        bloomInitialized = false;
         taaHistoryReadIndex = 1;
     }
 
@@ -767,6 +773,51 @@ internal sealed unsafe class FrameRenderer(
         EndPostWrite(commandBuffer, historyOutput, PipelineStageFlags.ComputeShaderBit);
         taaHistoryInitialized[historyWrite] = true;
         recordedTaaHistoryWriteIndex = historyWrite;
+    }
+
+    private void RecordBloom(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions,
+        DeferredRenderTargets targets, DeferredPassResources passes)
+    {
+        var bloom = targets.Bloom!;
+        for (var level = 0; level < bloom.LevelCount; level++) {
+            RecordBloomBarrier(commandBuffer, bloom.Image, level,
+                bloomInitialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined, ImageLayout.General,
+                bloomInitialized ? PipelineStageFlags.ComputeShaderBit : PipelineStageFlags.TopOfPipeBit,
+                bloomInitialized ? AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit : AccessFlags.None,
+                AccessFlags.ShaderWriteBit);
+            passes.BloomDown!.Dispatch(commandBuffer, level == 0 ? primaryReadIndex : level + 1, uniformDescriptorSet, bloom.Extent(level));
+            RecordBloomBarrier(commandBuffer, bloom.Image, level, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
+                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit, AccessFlags.ShaderReadBit);
+        }
+
+        for (var level = bloom.LevelCount - 1; level > 0; level--) {
+            RecordBloomBarrier(commandBuffer, bloom.Image, level - 1, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General,
+                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit,
+                AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit);
+            passes.BloomUp!.Dispatch(commandBuffer, level - 1, uniformDescriptorSet, bloom.Extent(level - 1));
+            RecordBloomBarrier(commandBuffer, bloom.Image, level - 1, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
+                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit, AccessFlags.ShaderReadBit);
+        }
+
+        bloomInitialized = true;
+        RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, targets, passes.BloomComposite!, primaryReadIndex);
+    }
+
+    private void RecordBloomBarrier(CommandBuffer commandBuffer, Image image, int level, ImageLayout oldLayout, ImageLayout newLayout,
+        PipelineStageFlags sourceStage, AccessFlags sourceAccess, AccessFlags destinationAccess)
+    {
+        var barrier = new ImageMemoryBarrier {
+            SType = StructureType.ImageMemoryBarrier,
+            OldLayout = oldLayout,
+            NewLayout = newLayout,
+            SrcQueueFamilyIndex = Vk.QueueFamilyIgnored,
+            DstQueueFamilyIndex = Vk.QueueFamilyIgnored,
+            Image = image,
+            SubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, (uint)level, 1, 0, 1),
+            SrcAccessMask = sourceAccess,
+            DstAccessMask = destinationAccess,
+        };
+        Vk.CmdPipelineBarrier(commandBuffer, sourceStage, PipelineStageFlags.ComputeShaderBit, 0, 0, null, 0, null, 1, &barrier);
     }
 
     private const PipelineStageFlags PrimaryReaderStages = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit;

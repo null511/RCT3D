@@ -6,8 +6,8 @@ import lib.uniforms;
 static const float3 groundAlbedo = float3(0.376, 0.4, 0.29);
 static const bool planetSurfaceEnabled = true;
 
-static const float SunLux = 8.0;
-static const float SunLuminance = 80.0;
+static const float SunLux = 40.0;
+static const float SunLuminance = 800.0;
 //static const float3 MoonColor = 0.2;// * transformer.fromGamma(1.0);
 
 // TODO: use camera height?
