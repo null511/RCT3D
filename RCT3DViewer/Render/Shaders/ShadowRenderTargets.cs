@@ -15,6 +15,7 @@ internal sealed unsafe class ShadowRenderTargets : IDisposable
     private ImageView[] _cascadeDepthViews = Array.Empty<ImageView>();
     private Framebuffer[] _cascadeFramebuffers = Array.Empty<Framebuffer>();
     private bool _disposed;
+    private readonly bool ownsRenderPass;
 
     public uint Resolution { get; }
     public float Radius { get; private set; }
@@ -25,6 +26,14 @@ internal sealed unsafe class ShadowRenderTargets : IDisposable
     public IReadOnlyList<Framebuffer> CascadeFramebuffers => _cascadeFramebuffers;
     public Extent2D Extent { get; }
 
+
+    public ShadowRenderTargets(VulkanDeviceContext context, Format depthFormat)
+    {
+        _context = context;
+        DepthFormat = depthFormat;
+        ownsRenderPass = true;
+        CreateRenderPass();
+    }
 
     public ShadowRenderTargets(VulkanDeviceContext context, Format depthFormat, uint resolution = DefaultResolution, float radius = DefaultRadius)
     {
@@ -39,10 +48,13 @@ internal sealed unsafe class ShadowRenderTargets : IDisposable
         Resolution = resolution;
         Radius = radius;
         Extent = new Extent2D(resolution, resolution);
+        var sharedPass = context.ShadowPass;
+        if (depthFormat != sharedPass.DepthFormat)
+            throw new InvalidOperationException("Shadow depth format does not match the shared render pass.");
+        RenderPass = sharedPass.RenderPass;
 
         try {
             CreateImage();
-            CreateRenderPass();
             CreateFramebuffers();
         }
         catch {
@@ -201,7 +213,7 @@ internal sealed unsafe class ShadowRenderTargets : IDisposable
         foreach (var framebuffer in _cascadeFramebuffers)
             if (framebuffer.Handle != 0) vk.DestroyFramebuffer(device, framebuffer, null);
 
-        if (RenderPass.Handle != 0) vk.DestroyRenderPass(device, RenderPass, null);
+        if (ownsRenderPass && RenderPass.Handle != 0) vk.DestroyRenderPass(device, RenderPass, null);
 
         foreach (var view in _cascadeDepthViews)
             if (view.Handle != 0) vk.DestroyImageView(device, view, null);

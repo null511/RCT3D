@@ -3,6 +3,7 @@ using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
+using RCT3D.Render.Shaders;
 using Serilog;
 using Silk.NET.Vulkan;
 using System.Numerics;
@@ -31,6 +32,11 @@ internal sealed unsafe class TerrainGraphicsResources(
 {
     private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
     private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
+    private readonly PipelineConfiguration _pipelineConfiguration = new(
+        renderPass.Handle, uniformDescriptorSetLayout.Handle, useInstances, shaderNameOverride, createWireframePipeline,
+        colorAttachmentCount, useTrackVertexColor, sharedModelMaterialDescriptorSetLayout.Handle,
+        sharedModelSamplerDescriptorSetLayout.Handle, topology, useVehicleMotion, usePathStructureVertex,
+        useVegetationInstanceData, !useTrackVertexColor && sharedModelMaterialDescriptorSetLayout.Handle == 0 && materials.NormalPixels is not null);
     private readonly InstanceBufferResources[] _instanceBuffers = Enumerable.Range(0, instanceBufferCount)
         .Select(_ => new InstanceBufferResources()).ToArray();
 
@@ -52,6 +58,11 @@ internal sealed unsafe class TerrainGraphicsResources(
     private Buffer _indexBuffer;
     private DeviceMemory _indexBufferMemory;
     private int _currentInstanceBuffer;
+    private bool ownsPipeline = true;
+
+    private readonly record struct PipelineConfiguration(ulong RenderPass, ulong UniformLayout, bool Instances, string Shader,
+        bool Wireframe, uint ColorAttachments, bool TrackVertex, ulong ModelLayout, ulong SamplerLayout,
+        PrimitiveTopology Topology, bool VehicleMotion, bool PathStructureVertex, bool VegetationInstance, bool NormalMaps);
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -70,47 +81,35 @@ internal sealed unsafe class TerrainGraphicsResources(
         var vk = context.Api;
         var device = context.LogicalDevice;
         var shaderName = string.IsNullOrEmpty(shaderNameOverride) ? useInstances ? "model" : "terrain" : shaderNameOverride;
+        if (context.TerrainPipelines is { } library) {
+            var shared = library.Get(Path.GetFileName(shaderName));
+            if (_pipelineConfiguration != shared._pipelineConfiguration)
+                throw new InvalidOperationException($"Pipeline configuration does not match shared shader '{shaderName}'.");
+            _descriptorSetLayout = shared._descriptorSetLayout;
+            PipelineLayout = shared.PipelineLayout;
+            Pipeline = shared.Pipeline;
+            WireframePipeline = shared.WireframePipeline;
+            ownsPipeline = false;
+            return;
+        }
+
         var shaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", shaderName);
         var vertPath = $"{shaderPath}.vert.spv";
         var fragPath = $"{shaderPath}.frag.spv";
 
-        byte[] vertShaderCode;
-        byte[] fragShaderCode;
-
-        if (File.Exists(vertPath) && File.Exists(fragPath)) {
-            Log.Information("Successfully loaded native SPIR-V shaders from output: {ShaderPath}", vertPath);
-
-            vertShaderCode = File.ReadAllBytes(vertPath);
-            fragShaderCode = File.ReadAllBytes(fragPath);
-        }
-        else {
-            throw new FileNotFoundException($"CRITICAL: Shader binaries missing even after compilation pass. Check: {vertPath}");
-        }
-
-        ShaderModule vertModule;
-        ShaderModule fragModule;
-        fixed (byte* codePtr = vertShaderCode) {
-            ShaderModuleCreateInfo info = new() { SType = StructureType.ShaderModuleCreateInfo, CodeSize = (nuint)vertShaderCode.Length, PCode = (uint*)codePtr };
-            vk.CreateShaderModule(device, in info, null, out vertModule);
-        }
-
-        fixed (byte* codePtr = fragShaderCode) {
-            ShaderModuleCreateInfo info = new() { SType = StructureType.ShaderModuleCreateInfo, CodeSize = (nuint)fragShaderCode.Length, PCode = (uint*)codePtr };
-            vk.CreateShaderModule(device, in info, null, out fragModule);
-        }
-
+        using var modules = new GraphicsShaderModules(context, vertPath, fragPath);
         var vertStageInfo = new PipelineShaderStageCreateInfo {
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = ShaderStageFlags.VertexBit,
-            Module = vertModule,
-            PName = (byte*)Marshal.StringToHGlobalAnsi("main")
+            Module = modules.Vertex,
+            PName = (byte*)modules.EntryPoint
         };
 
         var fragStageInfo = new PipelineShaderStageCreateInfo {
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = ShaderStageFlags.FragmentBit,
-            Module = fragModule,
-            PName = (byte*)Marshal.StringToHGlobalAnsi("main")
+            Module = modules.Fragment,
+            PName = (byte*)modules.EntryPoint
         };
 
         var shaderStages = new[] { vertStageInfo, fragStageInfo };
@@ -338,7 +337,8 @@ internal sealed unsafe class TerrainGraphicsResources(
                 PPushConstantRanges = _sharedModelMaterialDescriptorSetLayout.Handle != 0 ? &pushConstantRange : null
             };
 
-            vk.CreatePipelineLayout(device, in pipelineLayoutInfo, null, out var pipelineLayout);
+            if (vk.CreatePipelineLayout(device, in pipelineLayoutInfo, null, out var pipelineLayout) != Result.Success)
+                throw new InvalidOperationException("Failed to create graphics pipeline layout.");
             PipelineLayout = pipelineLayout;
         }
 
@@ -388,12 +388,6 @@ internal sealed unsafe class TerrainGraphicsResources(
                 WireframePipeline = wireframePipeline;
             }
         }
-
-        vk.DestroyShaderModule(device, vertModule, null);
-        vk.DestroyShaderModule(device, fragModule, null);
-
-        Marshal.FreeHGlobal((IntPtr)vertStageInfo.PName);
-        Marshal.FreeHGlobal((IntPtr)fragStageInfo.PName);
     }
 
     public void CreateTextureResources(CommandPool commandPool)
@@ -1058,18 +1052,18 @@ internal sealed unsafe class TerrainGraphicsResources(
 
         ClearMesh();
 
-        if (Pipeline.Handle != 0)
+        if (ownsPipeline && Pipeline.Handle != 0)
             vk.DestroyPipeline(device, Pipeline, null);
 
-        if (WireframePipeline.Handle != 0)
+        if (ownsPipeline && WireframePipeline.Handle != 0)
             vk.DestroyPipeline(device, WireframePipeline, null);
 
-        if (PipelineLayout.Handle != 0)
+        if (ownsPipeline && PipelineLayout.Handle != 0)
             vk.DestroyPipelineLayout(device, PipelineLayout, null);
 
         DestroyTextureResources();
 
-        if (_descriptorSetLayout.Handle != 0)
+        if (ownsPipeline && _descriptorSetLayout.Handle != 0)
             vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
 
         Pipeline = default;

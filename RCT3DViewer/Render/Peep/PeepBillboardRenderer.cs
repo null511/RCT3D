@@ -34,10 +34,18 @@ internal sealed unsafe class PeepBillboardRenderer : IDisposable
     private int colourCount;
     private int currentFrame = -1;
     private bool disposed;
+    private readonly bool ownsPipeline;
+    private readonly RenderPass pipelineRenderPass;
+    private readonly RenderPass pipelineShadowRenderPass;
+    private readonly DescriptorSetLayout pipelineUniformLayout;
 
 
     public PeepBillboardRenderer(VulkanDeviceContext context, RenderPass renderPass, RenderPass shadowRenderPass,
         DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint framesInFlight)
+        : this(context, renderPass, shadowRenderPass, uniformDescriptorSetLayout, commandPool, framesInFlight, false) { }
+
+    public PeepBillboardRenderer(VulkanDeviceContext context, RenderPass renderPass, RenderPass shadowRenderPass,
+        DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint framesInFlight, bool ownsPipeline)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -49,13 +57,31 @@ internal sealed unsafe class PeepBillboardRenderer : IDisposable
 
         this.context = context;
         this.commandPool = commandPool;
+        this.ownsPipeline = ownsPipeline;
+        pipelineRenderPass = renderPass;
+        pipelineShadowRenderPass = shadowRenderPass;
+        pipelineUniformLayout = uniformDescriptorSetLayout;
         frames = Enumerable.Range(0, (int)framesInFlight).Select(_ => new FrameBuffer()).ToArray();
+        var shared = context.PeepPipeline;
+        if (ownsPipeline && shared is not null)
+            throw new InvalidOperationException("Shared peep pipeline is already initialized.");
+        if (!ownsPipeline && (shared is null || renderPass.Handle != shared.pipelineRenderPass.Handle
+            || shadowRenderPass.Handle != shared.pipelineShadowRenderPass.Handle
+            || uniformDescriptorSetLayout.Handle != shared.pipelineUniformLayout.Handle))
+            throw new InvalidOperationException("No compatible shared peep pipeline is available.");
 
         try {
             CreateDescriptors();
-            CreatePipelineLayout(uniformDescriptorSetLayout);
-            pipeline = CreatePipeline(renderPass, false);
-            shadowPipeline = CreatePipeline(shadowRenderPass, true);
+            if (!ownsPipeline) {
+                pipelineLayout = shared!.pipelineLayout;
+                pipeline = shared.pipeline;
+                shadowPipeline = shared.shadowPipeline;
+            }
+            else {
+                CreatePipelineLayout(uniformDescriptorSetLayout);
+                pipeline = CreatePipeline(renderPass, false);
+                shadowPipeline = CreatePipeline(shadowRenderPass, true);
+            }
         }
         catch {
             Dispose();
@@ -246,7 +272,12 @@ internal sealed unsafe class PeepBillboardRenderer : IDisposable
             PBindings = bindings,
         };
 
-        Check(vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out textureLayout), "create texture layout");
+        if (!ownsPipeline) {
+            textureLayout = context.PeepPipeline!.textureLayout;
+        }
+        else {
+            Check(vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out textureLayout), "create texture layout");
+        }
 
         var poolSize = new DescriptorPoolSize {
             Type = DescriptorType.SampledImage,
@@ -347,9 +378,8 @@ internal sealed unsafe class PeepBillboardRenderer : IDisposable
     private ShaderModule LoadShader(string stage, bool shadow)
     {
         var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", shadow ? "shadow" : "object", $"peep.{stage}.spv");
-        var bytes = File.ReadAllBytes(path);
-        if (bytes.Length == 0 || bytes.Length % 4 != 0) throw new InvalidDataException($"Invalid SPIR-V shader: {path}");
-        
+        var bytes = context.Shaders.Get(path);
+
         fixed (byte* code = bytes) {
             var info = new ShaderModuleCreateInfo { SType = StructureType.ShaderModuleCreateInfo, CodeSize = (nuint)bytes.Length, PCode = (uint*)code };
             Check(context.Api.CreateShaderModule(context.LogicalDevice, in info, null, out var module), "create shader module");
@@ -516,16 +546,16 @@ internal sealed unsafe class PeepBillboardRenderer : IDisposable
         var device = context.LogicalDevice;
         foreach (var frame in frames) DestroyBuffer(ref frame.Buffer, ref frame.Memory);
 
-        if (pipeline.Handle != 0) vk.DestroyPipeline(device, pipeline, null);
-        if (shadowPipeline.Handle != 0) vk.DestroyPipeline(device, shadowPipeline, null);
-        if (pipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, pipelineLayout, null);
+        if (ownsPipeline && pipeline.Handle != 0) vk.DestroyPipeline(device, pipeline, null);
+        if (ownsPipeline && shadowPipeline.Handle != 0) vk.DestroyPipeline(device, shadowPipeline, null);
+        if (ownsPipeline && pipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, pipelineLayout, null);
         if (descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, descriptorPool, null);
 
         DestroyTexture(ref atlas);
         DestroyTexture(ref accessoryAtlas);
         DestroyTexture(ref palette);
 
-        if (textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
+        if (ownsPipeline && textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
     }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);

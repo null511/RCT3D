@@ -16,10 +16,35 @@ internal sealed unsafe class ComputePassResources : IDisposable
     private DescriptorSet[] _descriptorSets = Array.Empty<DescriptorSet>();
     private bool isDisposed;
     private readonly bool _useComparisonSampler;
+    private readonly bool ownsPipeline;
+    private readonly int sampledImageCount;
+    private readonly int storageImageCount;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
 
+    public bool MatchesLayout(int sampledImages, int storageImages, bool comparisonSampler) =>
+        sampledImageCount == sampledImages && storageImageCount == storageImages && _useComparisonSampler == comparisonSampler;
+
+    public ComputePassResources(VulkanDeviceContext context, string shaderName, DescriptorSetLayout uniformDescriptorSetLayout,
+        int sampledImages, int storageImages, bool useComparisonSampler)
+    {
+        this.context = context;
+        _uniformDescriptorSetLayout = uniformDescriptorSetLayout;
+        _useComparisonSampler = useComparisonSampler;
+        sampledImageCount = sampledImages;
+        storageImageCount = storageImages;
+        ownsPipeline = true;
+
+        try {
+            _descriptorSetLayout = CreateDescriptorSetLayout(sampledImages, storageImages);
+            CreatePipeline(shaderName);
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
 
     public ComputePassResources(VulkanDeviceContext context, string shaderName, DescriptorSetLayout uniformDescriptorSetLayout, ImageView[][] sampledImageSets, ImageView[] storageImageViews, ImageLayout[][]? sampledImageLayouts = null, bool useComparisonSampler = false)
         : this(context, shaderName, uniformDescriptorSetLayout, sampledImageSets, storageImageViews.Select(view => new[] { view }).ToArray(), sampledImageLayouts, useComparisonSampler) {}
@@ -44,10 +69,15 @@ internal sealed unsafe class ComputePassResources : IDisposable
             || sampledImageLayouts.Any(set => set.Length != sampledImageSets[0].Length)))
             throw new ArgumentException("Compute sampled-image layouts must match the sampled-image descriptor sets.");
 
+        sampledImageCount = sampledImageSets[0].Length;
+        storageImageCount = storageImageSets[0].Length;
+        var sharedPipeline = context.ComputePipelines.Get(shaderName, sampledImageCount, storageImageCount, useComparisonSampler);
+        _descriptorSetLayout = sharedPipeline._descriptorSetLayout;
+        PipelineLayout = sharedPipeline.PipelineLayout;
+        Pipeline = sharedPipeline.Pipeline;
+
         try {
-            _descriptorSetLayout = CreateDescriptorSetLayout(sampledImageSets[0].Length, storageImageSets[0].Length);
             CreateDescriptors(sampledImageSets, storageImageSets, sampledImageLayouts);
-            CreatePipeline(shaderName);
         }
         catch {
             Dispose();
@@ -269,14 +299,11 @@ internal sealed unsafe class ComputePassResources : IDisposable
 
         var shaderPath = ShaderFile.Get(shaderName, "comp");
 
-        if (!File.Exists(shaderPath))
-            throw new FileNotFoundException($"Compute shader binary is missing: {shaderPath}");
-
         ShaderModule shaderModule = default;
         var entryPoint = Marshal.StringToHGlobalAnsi("main");
 
         try {
-            var code = File.ReadAllBytes(shaderPath);
+            var code = context.Shaders.Get(shaderPath);
             fixed (byte* codePointer = code) {
                 var moduleInfo = new ShaderModuleCreateInfo {
                     SType = StructureType.ShaderModuleCreateInfo,
@@ -354,12 +381,12 @@ internal sealed unsafe class ComputePassResources : IDisposable
         var vk = context.Api;
         var device = context.LogicalDevice;
 
-        if (Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
-        if (PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
+        if (ownsPipeline && Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
+        if (ownsPipeline && PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
         if (descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, descriptorPool, null);
         if (_sampler.Handle != 0) vk.DestroySampler(device, _sampler, null);
         if (_comparisonSampler.Handle != 0) vk.DestroySampler(device, _comparisonSampler, null);
-        if (_descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
+        if (ownsPipeline && _descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
 
         Pipeline = default;
         PipelineLayout = default;

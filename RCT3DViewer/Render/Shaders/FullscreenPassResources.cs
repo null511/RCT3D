@@ -13,10 +13,27 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
     private Sampler _nearestSampler;
     private DescriptorSet[] _descriptorSets = Array.Empty<DescriptorSet>();
     private bool _disposed;
+    private readonly bool ownsPipeline;
+    private readonly int imageCount;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
 
+    public FullscreenPassResources(VulkanDeviceContext context, RenderPass renderPass, string shaderName,
+        DescriptorSetLayout uniformDescriptorSetLayout, int sampledImages)
+    {
+        _context = context;
+        imageCount = sampledImages;
+        ownsPipeline = true;
+        try {
+            _descriptorSetLayout = CreateDescriptorSetLayout(sampledImages);
+            CreatePipeline(renderPass, shaderName, uniformDescriptorSetLayout);
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
 
     public FullscreenPassResources(VulkanDeviceContext context, RenderPass renderPass, string shaderName,
         DescriptorSetLayout uniformDescriptorSetLayout, ImageView[][] sampledImageSets)
@@ -26,10 +43,16 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
         if (sampledImageSets.Length == 0 || sampledImageSets.Any(set => set.Length != sampledImageSets[0].Length))
             throw new ArgumentException("Each fullscreen descriptor set must contain the same nonzero number of image views.", nameof(sampledImageSets));
 
+        var sharedPipeline = context.FinalPipeline;
+        if (shaderName != "post/final" || sampledImageSets[0].Length != sharedPipeline.imageCount)
+            throw new InvalidOperationException($"No compatible shared fullscreen pipeline exists for '{shaderName}'.");
+
+        imageCount = sharedPipeline.imageCount;
+        _descriptorSetLayout = sharedPipeline._descriptorSetLayout;
+        PipelineLayout = sharedPipeline.PipelineLayout;
+        Pipeline = sharedPipeline.Pipeline;
         try {
-            _descriptorSetLayout = CreateDescriptorSetLayout(sampledImageSets[0].Length);
             CreateDescriptors(sampledImageSets);
-            CreatePipeline(renderPass, shaderName, uniformDescriptorSetLayout);
         }
         catch {
             Dispose();
@@ -204,17 +227,14 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
         var vertexPath = ShaderFile.Get(shaderName, "vert");
         var fragmentPath = ShaderFile.Get(shaderName, "frag");
 
-        if (!File.Exists(vertexPath) || !File.Exists(fragmentPath))
-            throw new FileNotFoundException($"Fullscreen shader binaries are missing for '{shaderName}'.");
-
         ShaderModule vertexModule = default;
         ShaderModule fragmentModule = default;
         var vertexName = Marshal.StringToHGlobalAnsi("main");
         var fragmentName = Marshal.StringToHGlobalAnsi("main");
 
         try {
-            vertexModule = CreateShaderModule(File.ReadAllBytes(vertexPath));
-            fragmentModule = CreateShaderModule(File.ReadAllBytes(fragmentPath));
+            vertexModule = CreateShaderModule(_context.Shaders.Get(vertexPath));
+            fragmentModule = CreateShaderModule(_context.Shaders.Get(fragmentPath));
 
             var stages = new[] {
                 new PipelineShaderStageCreateInfo {
@@ -378,12 +398,12 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
         var vk = _context.Api;
         var device = _context.LogicalDevice;
 
-        if (Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
-        if (PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
+        if (ownsPipeline && Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
+        if (ownsPipeline && PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
         if (_descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, _descriptorPool, null);
         if (_sampler.Handle != 0) vk.DestroySampler(device, _sampler, null);
         if (_nearestSampler.Handle != 0) vk.DestroySampler(device, _nearestSampler, null);
-        if (_descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
+        if (ownsPipeline && _descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
 
         Pipeline = default;
         PipelineLayout = default;

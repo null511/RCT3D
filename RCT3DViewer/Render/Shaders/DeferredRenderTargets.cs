@@ -11,6 +11,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private DeviceMemory _depthMemory;
     private ImageView _depthView;
     private bool _disposed;
+    private readonly bool ownsRenderPasses;
     private readonly (Image Image, ImageView View)[] _primary = new (Image, ImageView)[2];
     private readonly (Image Image, ImageView View)[] _taaHistory = new (Image, ImageView)[2];
 
@@ -32,17 +33,33 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public BloomRenderTargets? Bloom { get; private set; }
 
 
+    public DeferredRenderTargets(VulkanDeviceContext context)
+    {
+        _context = context;
+        ownsRenderPasses = true;
+        DepthFormat = FindDepthFormat();
+        try {
+            ValidateFormats();
+            CreateRenderPasses();
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
+
     public DeferredRenderTargets(VulkanDeviceContext context, Extent2D extent, uint shadowResolution, float shadowRadius)
     {
         _context = context;
         Extent = extent;
-        DepthFormat = FindDepthFormat();
+        var sharedPasses = context.DeferredPasses;
+        DepthFormat = sharedPasses.DepthFormat;
+        GBufferRenderPass = sharedPasses.GBufferRenderPass;
+        WaterRenderPass = sharedPasses.WaterRenderPass;
 
         try {
-            ValidateFormats();
             ShadowTargets = new ShadowRenderTargets(context, DepthFormat, shadowResolution, shadowRadius);
             CreateImages();
-            CreateRenderPasses();
             CreateFramebuffers();
         }
         catch {
@@ -438,8 +455,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         ShadowTargets = null;
         DestroyFramebuffers();
 
-        if (WaterRenderPass.Handle != 0) vk.DestroyRenderPass(device, WaterRenderPass, null);
-        if (GBufferRenderPass.Handle != 0) vk.DestroyRenderPass(device, GBufferRenderPass, null);
+        if (ownsRenderPasses && WaterRenderPass.Handle != 0) vk.DestroyRenderPass(device, WaterRenderPass, null);
+        if (ownsRenderPasses && GBufferRenderPass.Handle != 0) vk.DestroyRenderPass(device, GBufferRenderPass, null);
         WaterRenderPass = default;
         GBufferRenderPass = default;
 

@@ -132,7 +132,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
 
     private ShaderModule LoadShader(string folder, string file)
     {
-        var bytes = File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", folder, file));
+        var bytes = context.Shaders.Get(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", folder, file));
 
         fixed (byte* ptr = bytes) {
             var info = new ShaderModuleCreateInfo { SType = StructureType.ShaderModuleCreateInfo, CodeSize = (nuint)bytes.Length, PCode = (uint*)ptr };

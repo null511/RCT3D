@@ -1,3 +1,8 @@
+using RCT3D.Render.Buffers;
+using RCT3D.Render.Paths;
+using RCT3D.Render.Peep;
+using RCT3D.Render.Shaders;
+using RCT3D.Render.Terrain;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
 using Semaphore = Silk.NET.Vulkan.Semaphore;
@@ -9,6 +14,13 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
     public const int MaxFramesInFlight = 2;
 
     private bool isDisposed;
+    private UniformBufferResources? sharedUniformBuffers;
+    private ComputePipelineLibrary? computePipelines;
+    private FullscreenPassResources? finalPipeline;
+    private DeferredRenderTargets? deferredPasses;
+    private ShadowRenderTargets? shadowPass;
+    private ShadowGraphicsResources? shadowPipelines;
+    private ModelTextureHeap? modelTextureHeap;
 
     public bool IsInitialized { get; private set; }
     public VulkanDeviceContext? DeviceContext { get; private set; }
@@ -21,6 +33,8 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
     public Fence[] ImagesInFlight { get; private set; } = Array.Empty<Fence>();
     public ImGuiVulkanRenderer? ImGuiRenderer { get; private set; }
     public GpuTimestampQueries? GpuTimestamps { get; private set; }
+    public UniformBufferResources UniformBuffers => sharedUniformBuffers ?? throw new InvalidOperationException("Shared uniform buffers are not initialized.");
+    public ModelTextureHeap ModelTextureHeap => modelTextureHeap ?? throw new InvalidOperationException("Shared model texture heap is not initialized.");
 
     public Vk? Vk => DeviceContext?.Api;
     public Device LogicalDevice => DeviceContext?.LogicalDevice ?? default;
@@ -62,8 +76,68 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         CreateCommandInfrastructure();
         CreateSyncPrimitives();
 
+        sharedUniformBuffers = new UniformBufferResources(DeviceContext, MaxFramesInFlight);
+        deferredPasses = new DeferredRenderTargets(DeviceContext);
+        DeviceContext.DeferredPasses = deferredPasses;
+        modelTextureHeap = new ModelTextureHeap(DeviceContext, CommandPool);
+        InitializeModelPipelines(deferredPasses.GBufferRenderPass, sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
+        DeviceContext.TerrainPipelines = new TerrainPipelineLibrary(DeviceContext, deferredPasses.GBufferRenderPass,
+            sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
+        shadowPass = new ShadowRenderTargets(DeviceContext, deferredPasses.DepthFormat);
+        DeviceContext.ShadowPass = shadowPass;
+        shadowPipelines = new ShadowGraphicsResources(DeviceContext, shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout,
+            modelTextureHeap.DescriptorSetLayout, modelTextureHeap.SamplerDescriptorSetLayout,
+            DeviceContext.TerrainPipelines.Get("pathStructure").TextureDescriptorSetLayout);
+        DeviceContext.ShadowPipelines = shadowPipelines;
+        if (DeviceContext.SupportsPathTextureNonUniformIndexing)
+            DeviceContext.PathSurfacePipeline = new PathSurfaceGraphicsResources(DeviceContext, deferredPasses.GBufferRenderPass,
+                shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout);
+        DeviceContext.PeepPipeline = new PeepBillboardRenderer(DeviceContext, deferredPasses.GBufferRenderPass, shadowPass.RenderPass,
+            sharedUniformBuffers.DescriptorSetLayout, CommandPool, MaxFramesInFlight, true);
+        var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
+            sharedUniformBuffers.DescriptorSetLayout, null, null);
+        try {
+            waterPipeline.CreatePipeline();
+            DeviceContext.WaterPipeline = waterPipeline;
+        }
+        catch {
+            waterPipeline.Dispose();
+            throw;
+        }
+        computePipelines = new ComputePipelineLibrary(DeviceContext, sharedUniformBuffers.DescriptorSetLayout);
+        DeviceContext.ComputePipelines = computePipelines;
+        finalPipeline = new FullscreenPassResources(DeviceContext, RenderPass, "post/final", sharedUniformBuffers.DescriptorSetLayout, 1);
+        DeviceContext.FinalPipeline = finalPipeline;
+
         ImGuiRenderer = new ImGuiVulkanRenderer(Vk!, DeviceContext.PhysicalDevice, LogicalDevice, GraphicsQueue, RenderPass, CommandPool,
-            Path.Combine(AppContext.BaseDirectory, "Shaders"), SwapchainImages.Length);
+            DeviceContext.Shaders, SwapchainImages.Length);
+    }
+
+    public void InitializeModelPipelines(RenderPass renderPass, DescriptorSetLayout uniformLayout, ModelTextureHeap textureHeap)
+    {
+        var context = DeviceContext ?? throw new InvalidOperationException("Vulkan device is not initialized.");
+        if (context.VehiclePipeline is not null || context.ModelPipeline is not null)
+            throw new InvalidOperationException("Model pipelines are already initialized.");
+
+        context.VehiclePipeline = CreatePipeline(true);
+        context.ModelPipeline = CreatePipeline(false);
+
+        TerrainGraphicsResources CreatePipeline(bool vehicle)
+        {
+            var resources = new TerrainGraphicsResources(context, renderPass, uniformLayout,
+                new MaterialTextureArrayData(1, 1, 1, [255, 255, 255, 255], null, null),
+                useInstances: true, shaderNameOverride: Path.Combine("object", vehicle ? "vehicle" : "model"),
+                createWireframePipeline: !vehicle, sharedModelMaterialDescriptorSetLayout: textureHeap.DescriptorSetLayout,
+                sharedModelSamplerDescriptorSetLayout: textureHeap.SamplerDescriptorSetLayout, useVehicleMotion: vehicle);
+            try {
+                resources.CreatePipeline();
+                return resources;
+            }
+            catch {
+                resources.Dispose();
+                throw;
+            }
+        }
     }
 
     public void RecreateSwapchain()
@@ -84,6 +158,7 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         SwapchainResources!.Recreate();
         CreateCommandInfrastructure();
         CreateSyncPrimitives();
+        modelTextureHeap?.SetCommandPool(CommandPool);
         ImGuiRenderer?.ResizeBuffers(SwapchainImages.Length);
     }
 
@@ -175,6 +250,31 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
             GpuTimestamps = null;
             ImGuiRenderer?.Dispose();
             ImGuiRenderer = null;
+            DeviceContext?.PeepPipeline?.Dispose();
+            DeviceContext?.WaterPipeline?.Dispose();
+            DeviceContext?.PathSurfacePipeline?.Dispose();
+            shadowPipelines?.Dispose();
+            shadowPipelines = null;
+            shadowPass?.Dispose();
+            shadowPass = null;
+            DeviceContext?.TerrainPipelines?.Dispose();
+            DeviceContext?.VehiclePipeline?.Dispose();
+            DeviceContext?.ModelPipeline?.Dispose();
+            if (DeviceContext is not null) {
+                DeviceContext.TerrainPipelines = null;
+                DeviceContext.VehiclePipeline = null;
+                DeviceContext.ModelPipeline = null;
+            }
+            finalPipeline?.Dispose();
+            finalPipeline = null;
+            computePipelines?.Dispose();
+            computePipelines = null;
+            modelTextureHeap?.Dispose();
+            modelTextureHeap = null;
+            deferredPasses?.Dispose();
+            deferredPasses = null;
+            sharedUniformBuffers?.Dispose();
+            sharedUniformBuffers = null;
             DestroySyncPrimitives();
 
             if (CommandPool.Handle != 0)

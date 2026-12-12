@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ImGuiNET;
+using RCT3D.Render.Shaders;
 using RCT3D.Render.UI;
 using Silk.NET.Vulkan;
 using Buffer = Silk.NET.Vulkan.Buffer;
@@ -15,7 +16,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
     private readonly Queue _queue;
     private readonly RenderPass _renderPass;
     private readonly CommandPool _commandPool;
-    private readonly string _shaderDirectory;
+    private readonly ShaderLibrary _shaders;
 
     private DescriptorSetLayout _descriptorSetLayout;
     private DescriptorPool _descriptorPool;
@@ -45,7 +46,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
     public string? UiSpriteError { get; private set; }
 
 
-    public ImGuiVulkanRenderer(Vk vk, PhysicalDevice physicalDevice, Device device, Queue queue, RenderPass renderPass, CommandPool commandPool, string shaderDirectory, int swapchainImageCount)
+    public ImGuiVulkanRenderer(Vk vk, PhysicalDevice physicalDevice, Device device, Queue queue, RenderPass renderPass, CommandPool commandPool, ShaderLibrary shaders, int swapchainImageCount)
     {
         _vk = vk;
         _physicalDevice = physicalDevice;
@@ -53,7 +54,7 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
         _queue = queue;
         _renderPass = renderPass;
         _commandPool = commandPool;
-        _shaderDirectory = shaderDirectory;
+        _shaders = shaders;
 
         ImGui.CreateContext();
         ImGui.StyleColorsDark();
@@ -232,8 +233,8 @@ internal sealed unsafe class ImGuiVulkanRenderer : IDisposable
 
     private void CreatePipeline()
     {
-        var vertexBytes = File.ReadAllBytes(Path.Combine(_shaderDirectory, "imgui.vert.spv"));
-        var fragmentBytes = File.ReadAllBytes(Path.Combine(_shaderDirectory, "imgui.frag.spv"));
+        var vertexBytes = _shaders.Get(Path.Combine(AppContext.BaseDirectory, "Shaders", "imgui.vert.spv"));
+        var fragmentBytes = _shaders.Get(Path.Combine(AppContext.BaseDirectory, "Shaders", "imgui.frag.spv"));
         var vertexModule = CreateShaderModule(vertexBytes);
         var fragmentModule = CreateShaderModule(fragmentBytes);
         var vertexEntry = (byte*)Marshal.StringToHGlobalAnsi("main");

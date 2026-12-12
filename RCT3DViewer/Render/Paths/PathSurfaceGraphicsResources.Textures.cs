@@ -12,32 +12,9 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
         var vk = context.Api;
         var device = context.LogicalDevice;
 
-        var bindings = stackalloc DescriptorSetLayoutBinding[4];
+        textureLayout = context.PathSurfacePipeline?.textureLayout
+            ?? throw new InvalidOperationException("Shared path surface pipeline is unavailable.");
 
-        for (uint i = 0; i < 3; i++) {
-            bindings[i] = new DescriptorSetLayoutBinding {
-                Binding = i,
-                DescriptorType = DescriptorType.SampledImage,
-                DescriptorCount = DescriptorCapacity,
-                StageFlags = ShaderStageFlags.FragmentBit,
-            };
-        }
-
-        bindings[3] = new DescriptorSetLayoutBinding {
-            Binding = 3,
-            DescriptorType = DescriptorType.Sampler,
-            DescriptorCount = 1,
-            StageFlags = ShaderStageFlags.FragmentBit,
-        };
-        
-        var layoutInfo = new DescriptorSetLayoutCreateInfo {
-            SType = StructureType.DescriptorSetLayoutCreateInfo,
-            BindingCount = 4,
-            PBindings = bindings,
-        };
-        
-        Check(vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out textureLayout), "create path descriptor layout");
-        
         var sizes = stackalloc DescriptorPoolSize[2];
         sizes[0] = new DescriptorPoolSize {
             Type = DescriptorType.SampledImage,
@@ -120,6 +97,35 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
         };
 
         vk.UpdateDescriptorSets(device, 1, &samplerWrite, 0, null);
+    }
+
+    private void CreateTextureLayout(Vk vk, Device device)
+    {
+        var bindings = stackalloc DescriptorSetLayoutBinding[4];
+
+        for (uint i = 0; i < 3; i++) {
+            bindings[i] = new DescriptorSetLayoutBinding {
+                Binding = i,
+                DescriptorType = DescriptorType.SampledImage,
+                DescriptorCount = DescriptorCapacity,
+                StageFlags = ShaderStageFlags.FragmentBit,
+            };
+        }
+
+        bindings[3] = new DescriptorSetLayoutBinding {
+            Binding = 3,
+            DescriptorType = DescriptorType.Sampler,
+            DescriptorCount = 1,
+            StageFlags = ShaderStageFlags.FragmentBit,
+        };
+
+        var layoutInfo = new DescriptorSetLayoutCreateInfo {
+            SType = StructureType.DescriptorSetLayoutCreateInfo,
+            BindingCount = 4,
+            PBindings = bindings,
+        };
+
+        Check(vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out textureLayout), "create path descriptor layout");
     }
 
     private ImageView CreateImage(PathSurfaceTextureArray array, byte[] source, bool color)

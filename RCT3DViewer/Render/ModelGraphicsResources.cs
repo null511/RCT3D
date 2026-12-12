@@ -9,6 +9,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
 {
     private readonly VulkanDeviceContext _context;
     private readonly TerrainGraphicsResources _graphicsResources;
+    private readonly TerrainGraphicsResources? _sharedPipeline;
     private readonly ModelTextureHeap _textureHeap;
     private readonly uint _baseTextureIndex;
     private readonly bool _usesRecolourMask;
@@ -16,9 +17,9 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     private ModelRegionRange[] regionBatches = [];
     private int regionBatchCount;
 
-    public Pipeline Pipeline => _graphicsResources.Pipeline;
-    public Pipeline WireframePipeline => _graphicsResources.WireframePipeline;
-    public PipelineLayout PipelineLayout => _graphicsResources.PipelineLayout;
+    public Pipeline Pipeline => (_sharedPipeline ?? _graphicsResources).Pipeline;
+    public Pipeline WireframePipeline => (_sharedPipeline ?? _graphicsResources).WireframePipeline;
+    public PipelineLayout PipelineLayout => (_sharedPipeline ?? _graphicsResources).PipelineLayout;
     public uint BaseTextureIndex => _baseTextureIndex;
     public uint MaterialPushConstant => _baseTextureIndex | (_usesRecolourMask ? 0x80000000u : 0u);
     public Buffer VertexBuffer => _graphicsResources.VertexBuffer;
@@ -34,6 +35,8 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
     {
         _context = context;
         _textureHeap = textureHeap;
+        _sharedPipeline = (isVehicle ? context.VehiclePipeline : context.ModelPipeline)
+            ?? throw new InvalidOperationException("Shared model pipeline is not initialized.");
         _usesRecolourMask = material.RecolourMaskTexture is not null;
 
         var packedMaterial = ModelMaterialLibrary.FromImportedMaterial(material);
@@ -54,7 +57,11 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
             useVehicleMotion: isVehicle);
     }
 
-    public void CreatePipeline() => _graphicsResources.CreatePipeline();
+    public void CreatePipeline()
+    {
+        if (_sharedPipeline is null)
+            _graphicsResources.CreatePipeline();
+    }
 
     public void CreateTextureResources(CommandPool commandPool) { }
 

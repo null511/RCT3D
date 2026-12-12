@@ -51,15 +51,13 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
 
     public void InitializeFrameResources()
     {
-        UniformBufferResources = new UniformBufferResources(DeviceContext, VulkanRenderResources.MaxFramesInFlight);
+        UniformBufferResources = shared.UniformBuffers;
         DeferredPassResources = new DeferredPassResources(DeviceContext, RenderPass, DeferredTargets!, SkyTargets!, UniformBufferResources);
     }
 
     public void InitializeShadowResources(ParkModelResources models, ParkGeometryResources geometry)
     {
-        ShadowGraphicsResources = new ShadowGraphicsResources(DeviceContext, DeferredTargets!.ShadowTargets!.RenderPass,
-            UniformBufferResources!.DescriptorSetLayout, models.ModelTextureHeap!.DescriptorSetLayout,
-            models.ModelTextureHeap.SamplerDescriptorSetLayout, geometry.PathGraphicsResources!.TextureDescriptorSetLayout);
+        ShadowGraphicsResources = DeviceContext.ShadowPipelines;
     }
 
     public void InitializeSkyTextures()
@@ -177,14 +175,10 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             throw new InvalidOperationException("Failed to wait for the Vulkan device before applying shadow resolution.");
 
         var replacementTargets = new ShadowRenderTargets(DeviceContext, currentTargets.DepthFormat, resolution, radius);
-        ShadowGraphicsResources? replacementGraphics = null;
         DeferredPassResources? replacementPasses = null;
         (IDisposable? Water, IDisposable? PathSurface) previousGeometry = default;
 
         try {
-            replacementGraphics = new ShadowGraphicsResources(DeviceContext, replacementTargets.RenderPass,
-                UniformBufferResources!.DescriptorSetLayout, models.ModelTextureHeap!.DescriptorSetLayout,
-                models.ModelTextureHeap.SamplerDescriptorSetLayout, geometry.PathGraphicsResources!.TextureDescriptorSetLayout);
             deferredTargets.SetShadowTargets(replacementTargets);
             replacementPasses = new DeferredPassResources(DeviceContext, RenderPass, deferredTargets, SkyTargets!, UniformBufferResources!);
             previousGeometry = geometry.ReplaceShadowDependentResources(this);
@@ -195,7 +189,6 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             try {
                 Cleanup.Aggregate(o => o
                     .Run(() => replacementPasses?.Dispose())
-                    .Run(() => replacementGraphics?.Dispose())
                     .Run(replacementTargets.Dispose));
             }
             catch (Exception cleanupFailure) {
@@ -205,15 +198,12 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             throw;
         }
 
-        var previousGraphics = ShadowGraphicsResources;
         var previousPasses = DeferredPassResources;
-        ShadowGraphicsResources = replacementGraphics;
         DeferredPassResources = replacementPasses;
 
         Cleanup.Aggregate(o => o
             .Run(() => geometry.DisposeReplacedShadowDependentResources(previousGeometry))
             .Run(() => previousPasses?.Dispose())
-            .Run(() => previousGraphics?.Dispose())
             .Run(currentTargets.Dispose));
     }
 
@@ -235,9 +225,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
         if (isShadowGraphicsDisposed) return;
 
         isShadowGraphicsDisposed = true;
-        var graphics = ShadowGraphicsResources;
         ShadowGraphicsResources = null;
-        graphics?.Dispose();
     }
 
     public void Dispose()
@@ -250,8 +238,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
                 .Run(DisposeShadowGraphics)
                 .Run(() => DeferredPassResources?.Dispose())
                 .Run(() => DeferredTargets?.Dispose())
-                .Run(() => SkyTargets?.Dispose())
-                .Run(() => UniformBufferResources?.Dispose()));
+                .Run(() => SkyTargets?.Dispose()));
         }
         finally {
             DeferredPassResources = null;

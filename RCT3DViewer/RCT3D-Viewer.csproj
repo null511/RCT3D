@@ -56,6 +56,11 @@
       <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*.spv" />
       <None Include="@(CompiledShaderFiles)" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <WriteLinesToFile File="$(CompiledShadersDir)\manifest.txt" Lines="@(CompiledShaderFiles->'%(RecursiveDir)%(Filename)%(Extension)')" Overwrite="true" />
+    <ItemGroup>
+      <FileWrites Include="$(CompiledShadersDir)\manifest.txt" />
+      <None Include="$(CompiledShadersDir)\manifest.txt" Link="Shaders\manifest.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 
   <Target Name="ValidateOpenRCT2AdapterDll" BeforeTargets="BeforeBuild">

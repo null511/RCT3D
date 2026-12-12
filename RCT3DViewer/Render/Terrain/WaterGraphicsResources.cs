@@ -5,8 +5,10 @@ using Buffer = Silk.NET.Vulkan.Buffer;
 
 namespace RCT3D.Render.Terrain;
 
-internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout, SkyRenderTargets skyTargets, ShadowRenderTargets shadowTargets) : IDisposable
+internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout, SkyRenderTargets? skyTargets, ShadowRenderTargets? shadowTargets) : IDisposable
 {
+    private readonly RenderPass pipelineRenderPass = renderPass;
+    private readonly DescriptorSetLayout pipelineUniformLayout = uniformDescriptorSetLayout;
     private Buffer _vertexBuffer;
     private DeviceMemory _vertexBufferMemory;
     private Buffer _indexBuffer;
@@ -15,6 +17,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     private DescriptorPool _skyDescriptorPool;
     private Sampler _skySampler;
     private Sampler _shadowSampler;
+    private bool ownsPipeline = true;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -28,15 +31,25 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     {
         var vk = context.Api;
         var device = context.LogicalDevice;
+        if ((skyTargets is null) != (shadowTargets is null))
+            throw new InvalidOperationException("Water requires both sky and shadow targets.");
+        if (skyTargets is not null) {
+            var shared = context.WaterPipeline ?? throw new InvalidOperationException("Shared water pipeline is unavailable.");
+            if (renderPass.Handle != shared.pipelineRenderPass.Handle || uniformDescriptorSetLayout.Handle != shared.pipelineUniformLayout.Handle)
+                throw new InvalidOperationException("Water render pass or uniform layout does not match the shared pipeline.");
+            CreateSkyDescriptors();
+            PipelineLayout = shared.PipelineLayout;
+            Pipeline = shared.Pipeline;
+            return;
+        }
+        if (context.WaterPipeline is not null)
+            throw new InvalidOperationException("Shared water pipeline is already initialized.");
         CreateSkyDescriptors();
         var shaderDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", "object");
         var vertPath = Path.Combine(shaderDirectory, "water.vert.spv");
         var fragPath = Path.Combine(shaderDirectory, "water.frag.spv");
-        if (!File.Exists(vertPath) || !File.Exists(fragPath))
-            throw new FileNotFoundException($"Water shader binaries are missing: {vertPath}");
-
-        var vertCode = File.ReadAllBytes(vertPath);
-        var fragCode = File.ReadAllBytes(fragPath);
+        var vertCode = context.Shaders.Get(vertPath);
+        var fragCode = context.Shaders.Get(fragPath);
         ShaderModule vertModule = default;
         ShaderModule fragModule = default;
         var entryPoint = IntPtr.Zero;
@@ -204,16 +217,25 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             new DescriptorSetLayoutBinding { Binding = 9, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
         };
 
-        fixed (DescriptorSetLayoutBinding* bindingsPointer = bindings) {
-            var layoutInfo = new DescriptorSetLayoutCreateInfo {
-                SType = StructureType.DescriptorSetLayoutCreateInfo,
-                BindingCount = (uint)bindings.Length,
-                PBindings = bindingsPointer
-            };
-
-            if (vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out _skyDescriptorSetLayout) != Result.Success)
-                throw new InvalidOperationException("Failed to create the water sky descriptor-set layout.");
+        if (context.WaterPipeline is { } shared) {
+            _skyDescriptorSetLayout = shared._skyDescriptorSetLayout;
+            ownsPipeline = false;
         }
+        else {
+            fixed (DescriptorSetLayoutBinding* bindingsPointer = bindings) {
+                var layoutInfo = new DescriptorSetLayoutCreateInfo {
+                    SType = StructureType.DescriptorSetLayoutCreateInfo,
+                    BindingCount = (uint)bindings.Length,
+                    PBindings = bindingsPointer
+                };
+
+                if (vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out _skyDescriptorSetLayout) != Result.Success)
+                    throw new InvalidOperationException("Failed to create the water sky descriptor-set layout.");
+            }
+        }
+
+        if (skyTargets is null) return;
+        var shadow = shadowTargets ?? throw new InvalidOperationException("Water shadow targets are unavailable.");
 
         var poolSizes = new[] {
             new DescriptorPoolSize { Type = DescriptorType.SampledImage, DescriptorCount = 3 },
@@ -274,7 +296,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var images = new[] {
             new DescriptorImageInfo { ImageView = skyTargets.SkyTransmitView, ImageLayout = ImageLayout.ShaderReadOnlyOptimal },
             new DescriptorImageInfo { ImageView = skyTargets.SkyViewView, ImageLayout = ImageLayout.ShaderReadOnlyOptimal },
-            new DescriptorImageInfo { ImageView = shadowTargets.CascadeDepthView, ImageLayout = ImageLayout.DepthStencilReadOnlyOptimal },
+            new DescriptorImageInfo { ImageView = shadow.CascadeDepthView, ImageLayout = ImageLayout.DepthStencilReadOnlyOptimal },
         };
 
         fixed (DescriptorImageInfo* imagesPointer = images) {
@@ -452,10 +474,10 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var device = context.LogicalDevice;
         ClearMesh();
 
-        if (Pipeline.Handle != 0)
+        if (ownsPipeline && Pipeline.Handle != 0)
             vk.DestroyPipeline(device, Pipeline, null);
 
-        if (PipelineLayout.Handle != 0)
+        if (ownsPipeline && PipelineLayout.Handle != 0)
             vk.DestroyPipelineLayout(device, PipelineLayout, null);
 
         if (_skyDescriptorPool.Handle != 0)
@@ -467,7 +489,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         if (_shadowSampler.Handle != 0)
             vk.DestroySampler(device, _shadowSampler, null);
 
-        if (_skyDescriptorSetLayout.Handle != 0)
+        if (ownsPipeline && _skyDescriptorSetLayout.Handle != 0)
             vk.DestroyDescriptorSetLayout(device, _skyDescriptorSetLayout, null);
 
         Pipeline = default;

@@ -1,9 +1,14 @@
 {
-  "matches": [ "rct2.ride.kart1" ],
+  "matches": [
+    "rct1.ride.go_karts",
+    "rct2.ride.kart1"
+  ],
   "cars": [
     {
-      "size": [ 0.6, 0.3, 0.8 ],
-      "localOffset": 0.20
+      "model": "car.glb",
+      "seats": [
+        { "position": [ 0.0, 0.5, -0.2 ] }
+      ]
     }
   ]
 }

@@ -15,6 +15,9 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     private readonly CommandPool commandPool;
     private readonly uint[] layerCounts;
     private readonly List<(Image Image, DeviceMemory Memory, ImageView View)> images = [];
+    private readonly RenderPass pipelineRenderPass;
+    private readonly RenderPass pipelineShadowRenderPass;
+    private readonly DescriptorSetLayout pipelineUniformLayout;
 
     private DescriptorSetLayout textureLayout;
     private DescriptorPool pool;
@@ -22,6 +25,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     private Buffer vertexBuffer, indexBuffer;
     private DeviceMemory vertexMemory, indexMemory;
     private bool disposed;
+    private readonly bool ownsPipeline;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public PipelineLayout ShadowPipelineLayout { get; private set; }
@@ -33,6 +37,29 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     public Buffer IndexBuffer => indexBuffer;
     public uint IndexCount { get; private set; }
 
+
+    public PathSurfaceGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, RenderPass shadowRenderPass,
+        DescriptorSetLayout uniformDescriptorSetLayout)
+    {
+        this.context = context;
+        layerCounts = [];
+        pipelineRenderPass = renderPass;
+        pipelineShadowRenderPass = shadowRenderPass;
+        pipelineUniformLayout = uniformDescriptorSetLayout;
+        ownsPipeline = true;
+        try {
+            CreateTextureLayout(context.Api, context.LogicalDevice);
+            CreateLayouts(uniformDescriptorSetLayout);
+            Pipeline = CreatePipeline(renderPass, PipelineLayout, false, false, 4);
+            if (context.SupportsWireframe)
+                WireframePipeline = CreatePipeline(renderPass, PipelineLayout, false, true, 4);
+            ShadowPipeline = CreatePipeline(shadowRenderPass, ShadowPipelineLayout, true, false, 0);
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
 
     public PathSurfaceGraphicsResources(PathSurfaceMaterials materials, VulkanDeviceContext context, RenderPass renderPass,
         RenderPass shadowRenderPass, DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint colorAttachmentCount = 4)
@@ -46,14 +73,18 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 
         try {
             Validate(materials);
+            if (colorAttachmentCount != 4)
+                throw new InvalidOperationException("Shared path surface pipeline requires four color attachments.");
+            var shared = context.PathSurfacePipeline ?? throw new InvalidOperationException("Shared path surface pipeline is unavailable.");
+            if (renderPass.Handle != shared.pipelineRenderPass.Handle || shadowRenderPass.Handle != shared.pipelineShadowRenderPass.Handle
+                || uniformDescriptorSetLayout.Handle != shared.pipelineUniformLayout.Handle)
+                throw new InvalidOperationException("Path surface render passes or uniform layout do not match the shared pipelines.");
             CreateTextures(materials);
-            CreateLayouts(uniformDescriptorSetLayout);
-            Pipeline = CreatePipeline(renderPass, PipelineLayout, false, false, colorAttachmentCount);
-
-            if (context.SupportsWireframe)
-                WireframePipeline = CreatePipeline(renderPass, PipelineLayout, false, true, colorAttachmentCount);
-
-            ShadowPipeline = CreatePipeline(shadowRenderPass, ShadowPipelineLayout, true, false, 0);
+            PipelineLayout = shared.PipelineLayout;
+            ShadowPipelineLayout = shared.ShadowPipelineLayout;
+            Pipeline = shared.Pipeline;
+            WireframePipeline = shared.WireframePipeline;
+            ShadowPipeline = shared.ShadowPipeline;
         }
         catch {
             Dispose();
@@ -241,11 +272,11 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 
         ClearMesh();
 
-        if (Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
-        if (WireframePipeline.Handle != 0) vk.DestroyPipeline(device, WireframePipeline, null);
-        if (ShadowPipeline.Handle != 0) vk.DestroyPipeline(device, ShadowPipeline, null);
-        if (PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
-        if (ShadowPipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, ShadowPipelineLayout, null);
+        if (ownsPipeline && Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
+        if (ownsPipeline && WireframePipeline.Handle != 0) vk.DestroyPipeline(device, WireframePipeline, null);
+        if (ownsPipeline && ShadowPipeline.Handle != 0) vk.DestroyPipeline(device, ShadowPipeline, null);
+        if (ownsPipeline && PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
+        if (ownsPipeline && ShadowPipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, ShadowPipelineLayout, null);
         if (pool.Handle != 0) vk.DestroyDescriptorPool(device, pool, null);
         if (sampler.Handle != 0) vk.DestroySampler(device, sampler, null);
 
@@ -255,6 +286,6 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
             vk.FreeMemory(device, image.Memory, null);
         }
 
-        if (textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
+        if (ownsPipeline && textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
     }
 }

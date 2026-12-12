@@ -128,11 +128,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     private ShaderModule CreateShader(string fileName)
     {
         var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", "shadow", fileName);
-
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"Shadow vertex shader is missing: {path}");
-
-        var shaderCode = File.ReadAllBytes(path);
+        var shaderCode = _context.Shaders.Get(path);
         fixed (byte* codePointer = shaderCode) {
             var createInfo = new ShaderModuleCreateInfo {
                 SType = StructureType.ShaderModuleCreateInfo,

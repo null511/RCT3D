@@ -21,7 +21,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     private bool areParkModelsDisposed;
     private bool isTextureHeapDisposed;
 
-    public ModelTextureHeap? ModelTextureHeap { get; private set; } = new(shared.DeviceContext!, shared.CommandPool);
+    public ModelTextureHeap? ModelTextureHeap { get; private set; } = shared.ModelTextureHeap;
     public IReadOnlyList<(VehicleRenderer.ModelBatch Batch, ModelGraphicsResources[] Resources)> VehicleGraphicsResources => vehicleGraphicsResources;
     public IReadOnlyList<(PathAccessoryBatch Batch, ModelGraphicsResources Resources)> PathAccessoryGraphicsResources => pathAccessoryGraphicsResources;
     public IReadOnlyList<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources => treeSceneryGraphicsResources;
@@ -268,7 +268,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
 
         var heap = ModelTextureHeap;
         ModelTextureHeap = null;
-        heap?.Dispose();
+        heap?.ResetParkTextures();
     }
 
     private static void DisposeModels<T>(List<(T Batch, ModelGraphicsResources Resources)> models)

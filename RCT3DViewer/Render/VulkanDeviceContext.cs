@@ -1,4 +1,8 @@
 using System.Runtime.InteropServices;
+using RCT3D.Render.Shaders;
+using RCT3D.Render.Terrain;
+using RCT3D.Render.Peep;
+using RCT3D.Render.Paths;
 using Serilog;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
@@ -34,6 +38,18 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
     public uint MaxDrawIndirectCount { get; private set; }
     public bool SupportsModelTextureIndexing { get; private set; }
     public bool SupportsPathTextureNonUniformIndexing { get; private set; }
+    public ShaderLibrary Shaders { get; private set; } = null!;
+    public ComputePipelineLibrary ComputePipelines { get; set; } = null!;
+    public FullscreenPassResources FinalPipeline { get; set; } = null!;
+    public DeferredRenderTargets DeferredPasses { get; set; } = null!;
+    public ShadowRenderTargets ShadowPass { get; set; } = null!;
+    public ShadowGraphicsResources ShadowPipelines { get; set; } = null!;
+    public PeepBillboardRenderer? PeepPipeline { get; set; }
+    public WaterGraphicsResources? WaterPipeline { get; set; }
+    public PathSurfaceGraphicsResources? PathSurfacePipeline { get; set; }
+    public TerrainGraphicsResources? VehiclePipeline { get; set; }
+    public TerrainGraphicsResources? ModelPipeline { get; set; }
+    public TerrainPipelineLibrary? TerrainPipelines { get; set; }
 
 
     private VulkanDeviceContext(Vk vk)
@@ -85,6 +101,7 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
         CreateSurface(window);
         PickPhysicalDevice();
         CreateLogicalDevice();
+        Shaders = new ShaderLibrary(Path.Combine(AppContext.BaseDirectory, "Shaders"));
     }
 
     private void CreateInstance(IWindow window)
