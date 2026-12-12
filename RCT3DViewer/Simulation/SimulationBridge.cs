@@ -181,6 +181,7 @@ public sealed class SimulationBridge : IDisposable
 
                     var paletteData = new RctPaletteEntry[256];
                     openRCT2.CopyPaletteData(paletteData);
+                    var waterColour = openRCT2.ReadWaterColour();
 
                     Volatile.Write(ref isPaused, openRCT2.GetPauseState());
                     Volatile.Write(ref gameTimeOfDayHours, openRCT2.GetTimeOfDayHours());
@@ -194,7 +195,7 @@ public sealed class SimulationBridge : IDisposable
                     Volatile.Write(ref vehiclePathSamples, openRCT2.ReadVehiclePathSamples());
                     Volatile.Write(ref parkLoaded, true);
                     task.Complete();
-                    completion.TrySetResult(new ParkSnapshot(width, height, surfaceData, pathData, treeData, smallSceneryData, wallSceneryData, trackData, rideEntranceData, paletteData, obstacleData, objectIdentities));
+                    completion.TrySetResult(new ParkSnapshot(width, height, surfaceData, pathData, treeData, smallSceneryData, wallSceneryData, trackData, rideEntranceData, paletteData, waterColour, obstacleData, objectIdentities));
                 }
                 catch (Exception ex) {
                     completion.TrySetException(ex);

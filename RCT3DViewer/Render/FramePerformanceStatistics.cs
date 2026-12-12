@@ -7,6 +7,7 @@ internal enum FramePerformanceMetric
     FrameInterval,
     CpuActive,
     BeforeRender,
+    AudioHandoff,
     UiPreparation,
     CommandRecording,
     Submission,
@@ -38,6 +39,7 @@ internal sealed class FramePerformanceStatistics
     public string CpuPhases { get; private set; } = "Waiting for completed frames";
     public string Waits { get; private set; } = "Waiting for completed frames";
     public string GpuStatus { get; set; } = "waiting for GPU timestamps";
+    public TimingStatistics AudioWorker { get; set; }
 
     public void SetEnabled(bool enabled)
     {
@@ -56,6 +58,7 @@ internal sealed class FramePerformanceStatistics
         CpuPhases = "Waiting for completed frames";
         Waits = "Waiting for completed frames";
         GpuStatus = "waiting for GPU timestamps";
+        AudioWorker = new TimingStatistics(0, null, null);
         discardCurrentFrame = false;
         discardNextInterval = false;
         Array.Fill(current, double.NaN);
@@ -107,6 +110,7 @@ internal sealed class FramePerformanceStatistics
 
         text.Clear();
         Append(text, FramePerformanceMetric.BeforeRender, "Before render");
+        Append(text, FramePerformanceMetric.AudioHandoff, "  Audio handoff");
         Append(text, FramePerformanceMetric.UiPreparation, "UI preparation");
         Append(text, FramePerformanceMetric.CommandRecording, "Command recording");
         Append(text, FramePerformanceMetric.Submission, "Submit + callback");

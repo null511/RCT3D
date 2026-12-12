@@ -47,9 +47,12 @@
     </PropertyGroup>
 
     <RemoveDir Directories="$(CompiledShadersDir)" />
+    <Delete Files="$(IntermediateOutputPath)ShaderCompilation.stamp" />
     <Exec Command="dotnet run --project &quot;$(ShaderCompilerProject)&quot; --configuration $(Configuration) --no-launch-profile -- &quot;$(ShaderSourceDir)&quot; &quot;$(CompiledShadersDir)&quot;" />
+    <Touch Files="$(IntermediateOutputPath)ShaderCompilation.stamp" AlwaysCreate="true" />
 
     <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)ShaderCompilation.stamp" />
       <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*.spv" />
       <None Include="@(CompiledShaderFiles)" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
@@ -65,6 +68,8 @@
   </Target>
 
   <ItemGroup>
+    <UpToDateCheckInput Include="Shaders\**\*.slang" Set="Shaders" />
+    <UpToDateCheckOutput Include="$(IntermediateOutputPath)ShaderCompilation.stamp" Set="Shaders" />
     <UpToDateCheckInput Include="..\OpenRCT2\src\rct3dviewer\*.cpp;..\OpenRCT2\src\rct3dviewer\*.h" Set="OpenRCT2Adapter" />
     <UpToDateCheckOutput Include="$(OpenRCT2AdapterDll)" Set="OpenRCT2Adapter" />
     <None Include="$(OpenRCT2AdapterDll)" Link="$(OpenRCT2LibraryName)">

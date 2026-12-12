@@ -13,5 +13,6 @@ public sealed record ParkSnapshot(
     RctTrackElementData[] TrackData,
     RctRideEntranceData[] RideEntranceData,
     RctPaletteEntry[] PaletteData,
+    RctPaletteEntry WaterColour,
     RctTileObstacleData[] ObstacleData,
     ObjectIdentityCatalog ObjectIdentities);

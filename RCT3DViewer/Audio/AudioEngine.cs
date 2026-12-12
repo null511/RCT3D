@@ -22,6 +22,10 @@ internal sealed class AudioEngine : IDisposable
     private readonly Dictionary<string, Source> _sources = new(StringComparer.Ordinal);
     private readonly HashSet<string> _finished = new(StringComparer.Ordinal);
     private readonly int _sourceLimit;
+    private readonly AudioWorkerProfile _profile = new();
+    private Action? _pendingUpdate;
+    private Exception? _workerFailure;
+    private Exception? _cleanupFailure;
 
     private OpenAlNative _al = null!;
     private bool _disposed, _paused;
@@ -41,6 +45,18 @@ internal sealed class AudioEngine : IDisposable
 
     /// <summary>Opens the default device. Throws on missing native dependencies or unavailable output.</summary>
     public static AudioEngine Create(int sourceLimit = 64) => new(sourceLimit);
+
+    public AudioWorkerProfile Profile => _profile;
+    public Exception? WorkerFailure => Volatile.Read(ref _workerFailure);
+
+    public void PublishUpdate(Action update)
+    {
+        if (Volatile.Read(ref _workerFailure) is not null) return;
+        if (Interlocked.Exchange(ref _pendingUpdate, update) is null)
+            _commands.Add(ProcessPendingUpdate);
+    }
+
+    private void ProcessPendingUpdate() => Interlocked.Exchange(ref _pendingUpdate, null)?.Invoke();
 
     public void SetListener(Vector3 position, Vector3 forward, Vector3 up, float gain = 1)
     {
@@ -161,23 +177,9 @@ internal sealed class AudioEngine : IDisposable
 
     private void Invoke(Action action)
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        lock (_gate) {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            _commands.Add(() => {
-                try {
-                    action();
-                    completion.SetResult();
-                }
-                catch (Exception ex) {
-                    completion.SetException(ex);
-                }
-            });
-        }
-
-        completion.Task.GetAwaiter().GetResult();
+        if (Thread.CurrentThread != _thread)
+            throw new InvalidOperationException("Audio operations must run on the audio thread.");
+        action();
     }
 
     private void Run(TaskCompletionSource initialized)
@@ -195,17 +197,36 @@ internal sealed class AudioEngine : IDisposable
             var nextUpdate = Stopwatch.GetTimestamp();
 
             while (!_commands.IsCompleted) {
-                if (_commands.TryTake(out var command, 10)) command();
+                var hasCommand = _commands.TryTake(out var command, 10);
+                var service = Stopwatch.GetTimestamp() >= nextUpdate;
+                if (!hasCommand && !service) continue;
 
-                if (Stopwatch.GetTimestamp() >= nextUpdate) {
+                var start = _profile.BeginCycle();
+                if (hasCommand) command!();
+                if (service) {
                     Update();
                     nextUpdate = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 50;
                 }
+                _profile.EndCycle(start);
             }
         }
+        catch (Exception ex) {
+            Volatile.Write(ref _workerFailure, ex);
+        }
         finally {
-            ClearSources();
-            _al.Dispose();
+            try {
+                try {
+                    ClearSources();
+                }
+                finally {
+                    _al.Dispose();
+                }
+            }
+            catch (Exception ex) {
+                _cleanupFailure = ex;
+                var failure = Volatile.Read(ref _workerFailure);
+                Volatile.Write(ref _workerFailure, failure is null ? ex : new AggregateException(failure, ex));
+            }
         }
     }
 
@@ -245,12 +266,15 @@ internal sealed class AudioEngine : IDisposable
         lock (_gate) {
             if (_disposed) return;
             _disposed = true;
-            
+
+            Interlocked.Exchange(ref _pendingUpdate, null);
             _commands.CompleteAdding();
         }
 
         _thread.Join();
         _commands.Dispose();
+        if (_cleanupFailure is { } failure)
+            throw new InvalidOperationException("Failed to shut down the audio engine.", failure);
     }
 
     private sealed class Source : IDisposable

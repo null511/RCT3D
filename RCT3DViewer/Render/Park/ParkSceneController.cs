@@ -65,7 +65,7 @@ internal sealed class ParkSceneController(
     private RctPaletteEntry[] vehiclePalette = [];
     private Dictionary<ushort, VehiclePose> vehiclePoses = new();
     private HashSet<ushort> smoothMovementRideIds = [];
-    private TrackCenterlinePiece[] rideCenterlines = [];
+    private TrackCenterlineIndex rideCenterlines = TrackCenterlineIndex.Empty;
     private TrackMeshData? vehiclePathMesh;
     private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> renderRegionsByCoordinate = new();
     private bool isDisposed;
@@ -73,6 +73,7 @@ internal sealed class ParkSceneController(
     public TerrainMeshData? TerrainMesh { get; private set; }
     public PathMeshData? PathMesh { get; private set; }
     public WaterMeshData? WaterMesh { get; private set; }
+    public Vector4 WaterColour { get; private set; }
     public TrackMeshData? TrackMesh { get; private set; }
     public RideSupportMeshData? RideSupportMesh { get; private set; }
     public RideEntranceExitMeshData? RideEntranceExitMesh { get; private set; }
@@ -224,7 +225,7 @@ internal sealed class ParkSceneController(
                 parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
                 meshData.Terrain.Terrain, meshData.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
                 meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.SmallScenery, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
-                meshData.Tracks.Centerlines, snapshot.PaletteData, meshData.Vehicles);
+                meshData.Tracks.Centerlines, snapshot.PaletteData, snapshot.WaterColour, meshData.Vehicles);
         }
         catch (Exception ex) {
             throw new InvalidOperationException($"Failed to load '{parkPath}': {ex.Message}", ex);
@@ -282,11 +283,13 @@ internal sealed class ParkSceneController(
                 PathMesh = result.Paths;
                 Navigation = result.Navigation;
                 WaterMesh = result.Water;
+                WaterColour = new Vector4(result.WaterColour.Red / 255.0f, result.WaterColour.Green / 255.0f,
+                    result.WaterColour.Blue / 255.0f, 1.0f);
                 TrackMesh = result.Tracks;
                 RideSupportMesh = result.RideSupports;
                 RideEntranceExitMesh = result.RideEntrances;
                 RideEntrances = result.RideEntranceData;
-                rideCenterlines = result.Centerlines;
+                rideCenterlines = new TrackCenterlineIndex(result.Centerlines);
                 vehiclePalette = result.PaletteData;
                 trackElementsByTile = result.TrackElements
                     .GroupBy(track => (track.TileX, track.TileY))
@@ -368,6 +371,7 @@ internal sealed class ParkSceneController(
         TerrainMesh = null;
         PathMesh = null;
         WaterMesh = null;
+        WaterColour = default;
         TrackMesh = null;
         RideSupportMesh = null;
         RideEntranceExitMesh = null;
@@ -377,7 +381,7 @@ internal sealed class ParkSceneController(
         vehiclePalette = [];
         ResetVehicleState();
         smoothMovementRideIds.Clear();
-        rideCenterlines = [];
+        rideCenterlines = TrackCenterlineIndex.Empty;
         vehiclePathMesh = null;
         renderRegionsByCoordinate.Clear();
         RenderRegions = [];
@@ -727,5 +731,5 @@ internal sealed class ParkSceneController(
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
         RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, SmallSceneryBatch[] SmallScenery, WallModelBatch[] Walls,
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,
-        TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, VehicleModel[] Vehicles);
+        TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, RctPaletteEntry WaterColour, VehicleModel[] Vehicles);
 }

@@ -181,6 +181,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly GetRideEntranceCountDelegate _getRideEntranceCount;
     private readonly CopyRideEntranceDataDelegate _copyRideEntranceData;
     private readonly CopyPaletteDataDelegate _copyPaletteData;
+    private readonly CopyPaletteDataDelegate _copyWaterColour;
     private readonly CopyPaletteDataDelegate _copyPeepRenderPalette;
     private readonly CopyPeepRenderSecondaryBaseRemapDelegate _copyPeepRenderSecondaryBaseRemap;
     private readonly PeepRenderCatalogDelegate _getPeepRenderCatalog;
@@ -310,6 +311,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _getRideEntranceCount = Bind<GetRideEntranceCountDelegate>("rct3d_openrct2_get_ride_entrance_count");
             _copyRideEntranceData = Bind<CopyRideEntranceDataDelegate>("rct3d_openrct2_copy_ride_entrance_data");
             _copyPaletteData = Bind<CopyPaletteDataDelegate>("rct3d_openrct2_copy_palette_data");
+            _copyWaterColour = Bind<CopyPaletteDataDelegate>("rct3d_openrct2_copy_water_colour");
             _copyPeepRenderPalette = Bind<CopyPaletteDataDelegate>("rct3d_openrct2_copy_peep_render_palette");
             _copyPeepRenderSecondaryBaseRemap = Bind<CopyPeepRenderSecondaryBaseRemapDelegate>("rct3d_openrct2_copy_peep_render_secondary_base_remap");
             _getPeepRenderCatalog = Bind<PeepRenderCatalogDelegate>("rct3d_openrct2_get_peep_render_catalog");
@@ -480,6 +482,13 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RctPaletteEntry* pointer = output)
             ThrowIfFailed(_copyPaletteData(_context, pointer, (ulong)output.Length));
+    }
+
+    public RctPaletteEntry ReadWaterColour()
+    {
+        RctPaletteEntry colour = default;
+        ThrowIfFailed(_copyWaterColour(_context, &colour, 1));
+        return colour;
     }
 
     public (RctPaletteEntry[] Palette, int ColourCount, byte[] Remaps, byte[] SecondaryBaseRemap) ReadPeepRenderPalette()

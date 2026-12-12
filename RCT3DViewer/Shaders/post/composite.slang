@@ -163,7 +163,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
     float4 water = waterStaging.Load(pos);
 
     if (water.a > 0.0) {
-        color *= srgbToLinear(float3(0.235, 0.627, 0.702));
+        color *= srgbToLinear(sceneUniforms.waterColour.rgb);
         color = color * (1.0 - water.a) + water.rgb;
     }
 

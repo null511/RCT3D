@@ -4,6 +4,7 @@ using RCT3D.Loading;
 using RCT3D.Render.UI;
 using Silk.NET.Input;
 using Silk.NET.Vulkan;
+using System.Diagnostics;
 
 namespace RCT3D.Render.Park;
 
@@ -92,7 +93,11 @@ internal sealed class ParkScreen : IViewerScreen
         if (IsReady)
             peepMode.UpdateRideCamera(ui.LookAheadDistance);
 
-        audio.Update(camera, scene);
+        var statistics = ui.PerformanceStatistics;
+        var audioStart = statistics?.Enabled == true ? Stopwatch.GetTimestamp() : 0;
+        audio.Update(camera, scene, statistics);
+        if (audioStart != 0)
+            statistics!.Set(FramePerformanceMetric.AudioHandoff, Stopwatch.GetElapsedTime(audioStart).TotalMilliseconds);
     }
 
     public void PrepareFrame(double deltaTime, double activeFrameTimeMilliseconds)
@@ -137,7 +142,7 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Record(CommandBuffer commandBuffer, uint imageIndex, uint currentFrame) =>
         frameRenderer.Record(commandBuffer, imageIndex, currentFrame, scene.TerrainMesh, scene.PathMesh,
-            scene.WaterMesh, scene.TrackMesh, scene.RideSupportMesh, scene.RideEntranceExitMesh,
+            scene.WaterMesh, scene.WaterColour, scene.TrackMesh, scene.RideSupportMesh, scene.RideEntranceExitMesh,
             scene.RenderRegions, scene.UpdateVehicleInstances, scene.UpdatePeepInstances, scene.DrawPeeps, scene.DrawPeepShadows);
 
     public void DrawPresentation(CommandBuffer commandBuffer, uint currentFrame) =>

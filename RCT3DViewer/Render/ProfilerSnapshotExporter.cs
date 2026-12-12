@@ -133,6 +133,7 @@ internal static class ProfilerSnapshotExporter
             Notes = new[] {
                 "Timings are milliseconds, averaged over up to 240 samples; p95 requires 20 samples.",
                 "CPU active excludes fence, acquire and present waits and excludes before-render work.",
+                "Audio handoff is render-thread elapsed time nested in before-render; audio worker cycles are asynchronous wall times including processing and stream servicing, not per-frame CPU time or additive to frame phases.",
                 "Renderer timing breakdowns are nested in command recording; presentation draw recording is separate.",
                 "Peep updates measure render-thread instance preparation and upload, not simulation-thread snapshot or asset preparation; peep draw recording is nested within main geometry and is not GPU time.",
                 "Scenery timings include profiling counters and are nested within main geometry or shadow cascade timings; shadow scenery is the sum of cascade scenery timings per frame.",
@@ -144,6 +145,7 @@ internal static class ProfilerSnapshotExporter
             },
             GpuStatus = statistics.GpuStatus,
             FrameTimings = frameTimings,
+            Audio = new { WorkerCycle = statistics.AudioWorker },
             RendererTimings = rendererTimings,
             ShadowCascadeTimings = cascadeTimings,
             SceneryBreakdown = sceneryBreakdown,

@@ -99,14 +99,13 @@ float4 fragmentMain(VertexStageOutput input) : SV_Target
     }
 
     // final
-    float4 color = float4(0.08, 0.38, 0.52, 0.55);
-    color.rgb = srgbToLinear(color.rgb);
+    float4 color;// = float4(srgbToLinear(sceneUniforms.waterColour.rgb), 0.55);
 
     //color.rgb *= shadowVisibility;
     //color.rgb *= 1.0 - fresnel_sky;
 
-    //float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
-    color.rgb += reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
+    // float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
+    color.rgb = reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
     color.a = fresnel_sky;
 
     return color;

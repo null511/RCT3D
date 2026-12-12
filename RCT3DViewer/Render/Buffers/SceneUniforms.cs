@@ -10,6 +10,7 @@ public struct SceneUniforms
     public Vector2D<uint> RenderDimensions;
     public Vector2 TaaJitter;
     public Vector4 SunDirection;
+    public Vector4 WaterColour;
     public uint FrameCounter;
     public float TaaSharpen;
     public float MipBias;

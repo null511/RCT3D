@@ -19,6 +19,7 @@ struct SceneUniforms {
 	uint2 renderDimensions;
 	float2 taa_jitter;
 	float4 sunDirection;
+	float4 waterColour;
 	uint frameCounter;
 	float taa_sharpen;
     float mipBias;

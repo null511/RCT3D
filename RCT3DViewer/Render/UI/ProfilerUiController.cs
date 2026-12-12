@@ -65,6 +65,13 @@ internal sealed class ProfilerUiController(ILogger<ProfilerUiController> logger)
                     ImGui.TextDisabled("Milliseconds: average / p95");
                     if (ImGui.CollapsingHeader("Frame phases", ImGuiTreeNodeFlags.DefaultOpen))
                         ImGui.TextUnformatted(stats?.CpuPhases ?? "Waiting for completed frames");
+                    if (ImGui.CollapsingHeader("Audio worker")) {
+                        var audio = stats?.AudioWorker;
+                        ImGui.TextUnformatted(audio?.AverageMilliseconds is double average
+                            ? $"Worker cycle: {average:0.00} / {audio.Value.P95Milliseconds?.ToString("0.00") ?? "collecting"} ms ({audio.Value.SampleCount} cycles)"
+                            : "Worker cycle: unavailable");
+                        ImGui.TextDisabled("Asynchronous wall time; not part of frame phases.");
+                    }
                     if (ImGui.CollapsingHeader("Renderer breakdown")) {
                         ImGui.TextUnformatted(renderer?.CpuSummary ?? "Waiting for completed submissions");
                         ImGui.TextDisabled("Indented phases are part of renderer recording.");

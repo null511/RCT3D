@@ -13,6 +13,7 @@ from exporters.Scenery import Scenery
 from exporters.Vehicles import Vehicles
 from exporters.WallSprites import WallSprites
 from exporters.Walls import Walls
+from exporters.Water import Water
 from exporters.UiSprites import export_ui
 from exporter import Exporter
 
@@ -65,6 +66,12 @@ def main():
         "--export-terrain-sides",
         action="store_true",
         help="Export terrain sides",
+    )
+
+    exports.add_argument(
+        "--export-water",
+        action="store_true",
+        help="Export square indexed water sprite references.",
     )
 
     exports.add_argument(
@@ -148,6 +155,9 @@ def main():
 
     if args.export_terrain:
         return 0 if Terrain.export_all() else 1
+
+    if args.export_water:
+        return 0 if Water.export() else 1
 
     if args.export_paths:
         return 0 if Paths.export_all() else 1

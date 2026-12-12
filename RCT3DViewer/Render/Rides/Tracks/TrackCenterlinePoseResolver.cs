@@ -14,7 +14,7 @@ internal static class TrackCenterlinePoseResolver
 {
     public static bool TryResolve(
         in RctVehicleData vehicle,
-        ReadOnlySpan<TrackCenterlinePiece> pieces,
+        TrackCenterlineIndex index,
         out Vector3 position,
         out TrackCenterlineFrame frame)
     {
@@ -24,43 +24,36 @@ internal static class TrackCenterlinePoseResolver
         if (vehicle.TrackProgressTotal == 0 || vehicle.TrackProgress >= vehicle.TrackProgressTotal)
             return false;
 
-        var trackType = (RctTrackElementType)(vehicle.TrackTypeAndDirection >> 2);
-        var direction = (byte)(vehicle.TrackTypeAndDirection & 3);
-        var trackTileX = vehicle.TrackLocationX >> 5;
-        var trackTileY = vehicle.TrackLocationY >> 5;
-        var baseHeight = vehicle.TrackLocationZ >> 3;
+        var key = new TrackCenterlineKey(
+            vehicle.RideId,
+            (RctTrackElementType)(vehicle.TrackTypeAndDirection >> 2),
+            (byte)(vehicle.TrackTypeAndDirection & 3),
+            vehicle.TrackLocationX >> 5,
+            vehicle.TrackLocationY >> 5,
+            vehicle.TrackLocationZ >> 3);
 
-        foreach (ref readonly var piece in pieces) {
-            if (piece.RideId != vehicle.RideId || piece.TrackType != trackType || piece.Direction != direction)
-                continue;
+        if (!index.TryGetPath(key, out var path))
+            return false;
 
-            foreach (ref readonly var sequence in piece.Sequences.AsSpan()) {
-                if (sequence.TileX != trackTileX || sequence.TileY != trackTileY || sequence.BaseHeight != baseHeight)
-                    continue;
-
-                var progress = (float)vehicle.TrackProgress / vehicle.TrackProgressTotal;
-                return TrySample(sequence.Path, progress, out position, out frame);
-            }
-        }
-
-        return false;
+        var progress = (float)vehicle.TrackProgress / vehicle.TrackProgressTotal;
+        return TrySample(path, progress, out position, out frame);
     }
 
     public static bool TryInterpolate(
         in RctVehicleData previous,
         in RctVehicleData current,
         float amount,
-        ReadOnlySpan<TrackCenterlinePiece> pieces,
+        TrackCenterlineIndex index,
         out Vector3 position,
         out TrackCenterlineFrame frame)
     {
-        if (!TryResolve(current, pieces, out var currentPosition, out var currentFrame)) {
+        if (!TryResolve(current, index, out var currentPosition, out var currentFrame)) {
             position = default;
             frame = default;
             return false;
         }
 
-        if (!TryResolve(previous, pieces, out var previousPosition, out var previousFrame)) {
+        if (!TryResolve(previous, index, out var previousPosition, out var previousFrame)) {
             position = currentPosition;
             frame = currentFrame;
             return true;

@@ -9,6 +9,16 @@ python -m venv .venv
 
 Set the paths in `configuration.py` for the commands you use. Relative `RAW_DIR` and `OUTPUT_DIR` paths resolve against the working directory. Commands below are run from the `AssetExtractor` directory. Exports are not automatically deployed to the viewer.
 
+## Water texture references
+
+```powershell
+.\.venv\Scripts\python.exe main.py --export-water
+```
+
+Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for OpenRCT2. This extracts the flat transparent water overlay from RCT2's `Data\g1.dat` and the flat opaque overlay from OpenRCT2's `data\g2.dat`. It uses their native offsets and the same 1:2 projection conversion as path surfaces. The resulting 32x32 indexed PNGs are `OUTPUT_DIR\water\overlay.png` and `opaque.png`. Index 0 is transparent; indices 230–234 and 235–239 represent animated waves and sparkles. The PNG palette is a static preview, not the current park's palette or an animation. The transparent overlay does not include OpenRCT2's separately blended water mask, which depends on the background. The opaque image is a standalone reference, not a reconstruction of transparent-water blending.
+
+Outputs are staged before replacement, and unsupported or missing data is reported. The command does not export a park palette, implement animation, or deploy assets to the viewer.
+
 ## Vegetation sprites
 
 Configure `GAME_PATH` for RCT2 and `OPENRCT2_BIN` for the installed OpenRCT2 executable, then run:

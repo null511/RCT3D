@@ -4,6 +4,7 @@ using RCT3D.Render;
 using RCT3D.Render.Park;
 using RCT3D.Render.UI;
 using RCT3D.Simulation;
+using System.Collections.Concurrent;
 using System.Numerics;
 
 namespace RCT3D.Audio;
@@ -20,10 +21,16 @@ internal sealed class ParkAudioController : IDisposable
     private readonly Dictionary<ushort, MusicState> musicStates = new();
     private readonly HashSet<string> activeSources = new();
     private readonly HashSet<string> reportedFailures = new();
+    private readonly ConcurrentQueue<string> errors = new();
 
     private AudioEngine? engine;
     private long generation = -1;
+    private long inputEpoch;
+    private long workerEpoch = -1;
+    private long? inputGeneration;
+    private bool inputReady;
     private bool disabled;
+    private bool workerStopped;
 
     public ParkAudioController(SimulationBridge simulation, ViewerUiController ui)
     {
@@ -39,25 +46,71 @@ internal sealed class ParkAudioController : IDisposable
         }
     }
 
-    public void Update(CameraManager camera, ParkSceneController scene)
+    public void Update(CameraManager camera, ParkSceneController scene, FramePerformanceStatistics? statistics)
     {
+        while (errors.TryDequeue(out var error)) ui.ShowAudioError(error);
         if (disabled || engine is null) return;
+        if (engine.WorkerFailure is { } failure) {
+            disabled = true;
+            if (statistics is not null) statistics.AudioWorker = new TimingStatistics(0, null, null);
+            ui.ShowAudioError($"Audio playback stopped: {failure.Message}");
+            return;
+        }
+        if (Volatile.Read(ref workerStopped)) {
+            disabled = true;
+            engine.Profile.Configure(false, statistics?.Generation ?? 0, inputEpoch);
+            if (statistics is not null) statistics.AudioWorker = new TimingStatistics(0, null, null);
+            return;
+        }
 
+        var audio = scene.IsReady ? simulation.Audio : null;
+        var ready = audio is not null;
+        var currentGeneration = audio?.ParkGeneration;
+        if (ready != inputReady || currentGeneration != inputGeneration) {
+            inputEpoch++;
+            inputReady = ready;
+            inputGeneration = currentGeneration;
+        }
+
+        engine.Profile.Configure(statistics?.Enabled == true && ready, statistics?.Generation ?? 0, inputEpoch);
+        var positions = audio is null ? [] : new Vector3[audio.Vehicles.Length];
+        if (audio is not null) {
+            for (var i = 0; i < positions.Length; i++) {
+                var vehicle = audio.Vehicles[i];
+                if (vehicle.Sound1Class is not (1 or 2) && vehicle.Sound2Class is not (1 or 2)) continue;
+                positions[i] = scene.TryGetVehiclePose(vehicle.EntityId, vehicle.RideId, out var pose)
+                    ? pose.Position : NativePosition(vehicle.X, vehicle.Y, vehicle.Z);
+            }
+        }
+
+        var frame = new AudioFrame(inputEpoch, audio, simulation.VehicleSnapshots, positions,
+            camera.Position, camera.Front, camera.Up, scene.IsPaused == true,
+            ui.AudioMuted, ui.EffectsVolume, ui.MusicVolume);
+        engine.PublishUpdate(() => ProcessFrame(frame));
+        if (statistics is { Enabled: true })
+            statistics.AudioWorker = engine.Profile.GetStatistics(statistics.Generation);
+    }
+
+    private void ProcessFrame(AudioFrame frame)
+    {
+        if (Volatile.Read(ref workerStopped)) return;
         try {
-            UpdateCore(camera, scene);
+            if (workerEpoch != frame.Epoch) {
+                Reset();
+                workerEpoch = frame.Epoch;
+            }
+            UpdateCore(frame);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or NotSupportedException) {
-            disabled = true;
-            engine.Dispose();
-            engine = null;
-            ui.ShowAudioError($"Audio playback stopped: {ex.Message}");
+            errors.Enqueue($"Audio playback stopped: {ex.Message}");
+            Volatile.Write(ref workerStopped, true);
+            engine!.StopAll();
         }
     }
 
-    private void UpdateCore(CameraManager camera, ParkSceneController scene)
+    private void UpdateCore(AudioFrame frame)
     {
-        var audio = scene.IsReady ? simulation.Audio : null;
-
+        var audio = frame.Audio;
         if (audio is null) {
             Reset();
             return;
@@ -68,25 +121,25 @@ internal sealed class ParkAudioController : IDisposable
             generation = audio.ParkGeneration;
         }
 
-        engine!.SetListener(Mirror(camera.Position), Mirror(camera.Front), Mirror(camera.Up), ui.AudioMuted ? 0.0f : 1.0f);
-        engine.SetPaused(scene.IsPaused == true);
+        engine!.SetListener(Mirror(frame.Position), Mirror(frame.Forward), Mirror(frame.Up), frame.Muted ? 0.0f : 1.0f);
+        engine.SetPaused(frame.Paused);
 
         while (engine.TryDequeueError(out var error))
             ReportOnce($"playback:{error.Key}", $"Audio source {error.Key} failed: {error.Exception.Message}");
 
         var heads = new HashSet<ushort>();
-        if (simulation.VehicleSnapshots is { } snapshots)
+        if (frame.Vehicles is { } snapshots)
             foreach (var vehicle in snapshots.Current.Vehicles.Span)
                 if (vehicle.EntityId == vehicle.TrainHeadEntityId)
                     heads.Add(vehicle.EntityId);
 
         var candidates = new List<Candidate>();
-        foreach (var vehicle in audio.Vehicles) {
+        for (var i = 0; i < audio.Vehicles.Length; i++) {
+            var vehicle = audio.Vehicles[i];
             if (!heads.Contains(vehicle.EntityId)) continue;
-            var position = scene.TryGetVehiclePose(vehicle.EntityId, vehicle.RideId, out var pose)
-                ? pose.Position : NativePosition(vehicle.X, vehicle.Y, vehicle.Z);
-            AddVehicleCandidate(candidates, camera.Position, vehicle, position, false);
-            AddVehicleCandidate(candidates, camera.Position, vehicle, position, true);
+            var position = frame.VehiclePositions[i];
+            AddVehicleCandidate(candidates, frame.Position, vehicle, position, false, frame.EffectsVolume);
+            AddVehicleCandidate(candidates, frame.Position, vehicle, position, true, frame.EffectsVolume);
         }
 
         foreach (var ride in audio.Rides) {
@@ -97,7 +150,7 @@ internal sealed class ParkAudioController : IDisposable
                 continue;
 
             var position = NativePosition(ride.StationX, ride.StationY, ride.StationZ);
-            var distance = Vector3.DistanceSquared(camera.Position, position);
+            var distance = Vector3.DistanceSquared(frame.Position, position);
             if (distance > MaximumDistance * MaximumDistance) continue;
 
             if (!musicStates.TryGetValue(ride.RideId, out var state)
@@ -116,7 +169,7 @@ internal sealed class ParkAudioController : IDisposable
             sourceKey = $"music:{ride.RideId}:{ride.MusicObjectIndex}:{state.Track}";
 
             var assetKey = (ride.RideId, ride.MusicObjectIndex, state.Track);
-            candidates.Add(new Candidate(sourceKey, () => GetMusic(assetKey), position, ui.MusicVolume,
+            candidates.Add(new Candidate(sourceKey, () => GetMusic(assetKey), position, frame.MusicVolume,
                 Math.Clamp(ride.SampleRate / 22050.0f, 0.125f, 4.0f), distance, assetKey, ride.TrackCount == 1));
         }
 
@@ -187,7 +240,7 @@ internal sealed class ParkAudioController : IDisposable
                 $"No playable music tracks remain for ride {key.RideId} (music object {key.ObjectIndex}); music is disabled for this playlist until the park is reloaded or its music selection changes.");
     }
 
-    private void AddVehicleCandidate(List<Candidate> candidates, Vector3 listener, RctVehicleAudio vehicle, Vector3 position, bool secondary)
+    private void AddVehicleCandidate(List<Candidate> candidates, Vector3 listener, RctVehicleAudio vehicle, Vector3 position, bool secondary, float effectsVolume)
     {
         var kind = secondary ? vehicle.Sound2Class : vehicle.Sound1Class;
         if (kind is not (1 or 2)) return;
@@ -203,7 +256,7 @@ internal sealed class ParkAudioController : IDisposable
         if (secondary) frequency = Math.Min(frequency * 2 - 3248, 25700);
         else if (id is 57 or 65) frequency = frequency / 2 + 4000;
         var pitch = Math.Clamp(frequency / 22050.0f, 0.125f, 4.0f);
-        var gain = MathF.Pow(10.0f, (volume * 255 / 8.0f - 8191) / 2000.0f) * ui.EffectsVolume;
+        var gain = MathF.Pow(10.0f, (volume * 255 / 8.0f - 8191) / 2000.0f) * effectsVolume;
         candidates.Add(new Candidate($"vehicle:{vehicle.EntityId}:{(secondary ? 2 : 1)}:{id}", () => GetSound(id), position, gain, pitch, distance, null, true));
     }
 
@@ -246,7 +299,7 @@ internal sealed class ParkAudioController : IDisposable
 
     private void ReportOnce(string key, string error)
     {
-        if (reportedFailures.Add(key)) ui.ShowAudioError(error);
+        if (reportedFailures.Add(key)) errors.Enqueue(error);
     }
 
     private void Reset()
@@ -282,6 +335,9 @@ internal sealed class ParkAudioController : IDisposable
         public uint Track { get; set; } = track;
         public HashSet<uint> UnavailableTracks { get; } = new();
     }
+
+    private sealed record AudioFrame(long Epoch, AudioSnapshot? Audio, VehicleSnapshotPair? Vehicles, Vector3[] VehiclePositions,
+        Vector3 Position, Vector3 Forward, Vector3 Up, bool Paused, bool Muted, float EffectsVolume, float MusicVolume);
 
     private readonly record struct Candidate(string Key, Func<Task<AudioAsset>> Load, Vector3 Position,
         float Gain, float Pitch, float Distance, (ushort RideId, ushort ObjectIndex, uint Track)? MusicKey, bool Loop);

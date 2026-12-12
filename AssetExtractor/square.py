@@ -33,9 +33,17 @@ def isometric_to_square(iso_img: ImageFile, output_path, target_dim = 32):
     print(f" [+] Generated square texture asset: {output_path}")
 
 
-def flat_path_to_square(iso_img: Image.Image, x_offset: int, y_offset: int):
-    source = iso_img.convert("RGBA")
-    output = Image.new("RGBA", (32, 32))
+def flat_path_to_square(iso_img: Image.Image, x_offset: int, y_offset: int, preserve_indices: bool = False):
+    if preserve_indices:
+        if iso_img.mode != "P" or iso_img.getpalette() is None or iso_img.info.get("transparency") != 0:
+            raise ValueError("Expected an indexed sprite with transparent palette index 0")
+        source = iso_img
+        output = Image.new("P", (32, 32), 0)
+        output.putpalette(source.getpalette())
+        output.info["transparency"] = 0
+    else:
+        source = iso_img.convert("RGBA")
+        output = Image.new("RGBA", (32, 32))
 
     for u in range(32):
         for v in range(32):
