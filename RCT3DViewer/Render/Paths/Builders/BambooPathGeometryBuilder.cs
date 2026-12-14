@@ -41,8 +41,22 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials)
             RoundPoleMeshBuilder.Build(post - bottomOffset, post + topOffset, PostRadius, RailingRadialSegments, 0, geometry);
         }
 
+        TrimOuterCornerRail(path, direction, ref start, ref end, RailRadius);
         RoundPoleMeshBuilder.Build(start + topOffset, end + topOffset, RailRadius, RailingRadialSegments, 0, geometry);
         RoundPoleMeshBuilder.Build(start + topOffset / 3.0f, end + topOffset / 3.0f, RailRadius, RailingRadialSegments, 0, geometry);
+    }
+
+    protected override void AddRailingCorner(Vector3 joint, Vector3 xEnd, Vector3 zEnd, PathRailingMeshGeometry geometry)
+    {
+        var topOffset = Vector3.UnitY * RailHeight;
+        RoundPoleMeshBuilder.Build(joint - Vector3.UnitY * ElevatedPlatformThickness, joint + topOffset,
+            PostRadius, RailingRadialSegments, 0, geometry);
+        var xStart = joint + Vector3.Normalize(xEnd - joint) * PostRadius;
+        var zStart = joint + Vector3.Normalize(zEnd - joint) * PostRadius;
+        RoundPoleMeshBuilder.Build(xStart + topOffset, xEnd + topOffset, RailRadius, RailingRadialSegments, 0, geometry);
+        RoundPoleMeshBuilder.Build(zStart + topOffset, zEnd + topOffset, RailRadius, RailingRadialSegments, 0, geometry);
+        RoundPoleMeshBuilder.Build(xStart + topOffset / 3f, xEnd + topOffset / 3f, RailRadius, RailingRadialSegments, 0, geometry);
+        RoundPoleMeshBuilder.Build(zStart + topOffset / 3f, zEnd + topOffset / 3f, RailRadius, RailingRadialSegments, 0, geometry);
     }
 
     protected override void AddSupports(

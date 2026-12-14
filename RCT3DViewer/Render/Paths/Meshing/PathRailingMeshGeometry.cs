@@ -1,3 +1,4 @@
+using RCT3D.Interop.Models;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths.Meshing;
@@ -13,6 +14,7 @@ internal sealed class PathRailingMeshGeometry(float pixelRow) : IPathGeometryWri
     private int firstIndex;
 
     public uint Material { get; set; }
+    public Dictionary<(int X, int Y), List<RctTilePathData>> RailingPaths { get; set; } = new();
 
     private Vector2 MapUv(Vector2 uv) => new(uv.X / 64f, (pixelRow + uv.Y) / 128f);
 

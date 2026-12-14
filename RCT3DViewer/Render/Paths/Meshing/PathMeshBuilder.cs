@@ -46,6 +46,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
             throw new InvalidDataException("The occupancy map dimensions do not match the terrain map.");
 
         var pathsByRegion = new Dictionary<RenderRegionCoordinate, List<RctTilePathData>>();
+        var railingPaths = new Dictionary<(int X, int Y), List<RctTilePathData>>();
 
         foreach (var path in paths) {
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
@@ -66,6 +67,15 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
             }
 
             regionPaths.Add(path);
+
+            var surface = surfaces[path.TileY * mapWidth + path.TileX];
+            if (PathTypeGeometryBuilder.ShouldDrawRailings(materials, path, surface)) {
+                if (!railingPaths.TryGetValue((path.TileX, path.TileY), out var tilePaths)) {
+                    tilePaths = new List<RctTilePathData>();
+                    railingPaths.Add((path.TileX, path.TileY), tilePaths);
+                }
+                tilePaths.Add(path);
+            }
         }
 
         var buildingPlatformsByRegion = new Dictionary<RenderRegionCoordinate, List<RctTilePathData>>();
@@ -116,7 +126,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
         var woodenBuilder = new WoodenPathGeometryBuilder(materials);
         var geometry = new PathMeshGeometry();
         var surfaceGeometry = new PathSurfaceMeshGeometry();
-        var railingGeometry = new PathRailingMeshGeometry(80f);
+        var railingGeometry = new PathRailingMeshGeometry(80f) { RailingPaths = railingPaths };
         var supportGeometry = new PathRailingMeshGeometry(96f);
         var supportStations = new PathSupportStationRegistry();
 

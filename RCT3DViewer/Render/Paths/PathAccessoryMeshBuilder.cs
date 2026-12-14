@@ -95,8 +95,8 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
 
     private static float GetEdgeOffset(RctTilePathData pathData)
     {
-        if (pathData.IsBenchAddition) return 5f / 32f;
-        if (pathData.IsBinAddition) return 5f / 32f;
+        if (pathData.IsBenchAddition) return 7f / 32f;
+        if (pathData.IsBinAddition) return 7f / 32f;
         if (pathData.IsLampAddition) return 1f / 32f;
 
         return 0f;

@@ -10,7 +10,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     private const float RailHeight = 0.62f;
     private const float RailThickness = 0.045f;
     private const float RailPostHalfWidth = 0.055f;
-    public const float CornerInset = WorldUnits.TileSize * 4.0f / 32.0f;
+    private const float RailingInset = (1.5f / 16f) * WorldUnits.TileSize;
     protected const float ElevatedPlatformTopOffset = 0.002f;
     private const float CornerHeightScale = 1.5f;
     protected const float HeightEpsilon = 0.0001f;
@@ -51,10 +51,13 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     public void AddPlatform(RctTilePathData path, PathMeshGeometry geometry) =>
         BuildElevatedPlatformSlab(path, geometry, Materials.GetLayer(path.RailingsIdHash));
 
+    public static bool ShouldDrawRailings(PathMaterialLibrary materials, RctTilePathData path, RctTileSurfaceData surface) =>
+        materials.IsVisible(path.RailingsIdHash)
+        && (path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0);
+
     public void AddPathRailings(RctTilePathData path, RctTileSurfaceData surface, PathRailingMeshGeometry geometry)
     {
-        if (!Materials.IsVisible(path.RailingsIdHash)
-            || !(path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0)) return;
+        if (!ShouldDrawRailings(Materials, path, surface)) return;
 
         geometry.Material = Materials.GetLayer(path.RailingsIdHash);
         AddRailings(path, geometry);
@@ -126,6 +129,49 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
                     break;
             }
         }
+
+        AddInnerCorner(DirectionWest, DirectionNorth, 0, new Vector3(west, baseHeight, north));
+        AddInnerCorner(DirectionNorth, DirectionEast, 1, new Vector3(east, baseHeight, north));
+        AddInnerCorner(DirectionEast, DirectionSouth, 2, new Vector3(east, baseHeight, south));
+        AddInnerCorner(DirectionSouth, DirectionWest, 3, new Vector3(west, baseHeight, south));
+
+        void AddInnerCorner(byte firstDirection, byte secondDirection, int cornerBit, Vector3 tileCorner)
+        {
+            var edges = (1 << firstDirection) | (1 << secondDirection);
+            if ((path.Edges & edges) != edges || (!path.IsQueue && (path.Corners & (1 << cornerBit)) != 0)) return;
+            if (!HasRailingNeighbor(path, firstDirection, secondDirection, tileCorner, geometry)
+                || !HasRailingNeighbor(path, secondDirection, firstDirection, tileCorner, geometry)) return;
+
+            var inwardX = tileCorner.X == west ? RailingInset : -RailingInset;
+            var inwardZ = tileCorner.Z == south ? RailingInset : -RailingInset;
+            var joint = tileCorner + new Vector3(inwardX, 0f, inwardZ);
+            AddRailingCorner(joint, new Vector3(tileCorner.X, baseHeight, joint.Z),
+                new Vector3(joint.X, baseHeight, tileCorner.Z), geometry);
+        }
+    }
+
+    private static bool HasRailingNeighbor(RctTilePathData path, byte direction, byte exposedSide, Vector3 corner, PathRailingMeshGeometry geometry)
+    {
+        var x = path.TileX + (direction == DirectionWest ? -1 : direction == DirectionEast ? 1 : 0);
+        var y = path.TileY + (direction == DirectionSouth ? -1 : direction == DirectionNorth ? 1 : 0);
+        if (!geometry.RailingPaths.TryGetValue((x, y), out var neighbors)) return false;
+
+        foreach (var neighbor in neighbors) {
+            if ((neighbor.Edges & (1 << ((direction + 2) % 4))) == 0
+                || (neighbor.Edges & (1 << exposedSide)) != 0) continue;
+            if (neighbor.IsSloped && ((neighbor.SlopeDirection - exposedSide) & 1) == 0) continue;
+            if (MathF.Abs(GetPathHeight(neighbor, corner.X, corner.Z) - corner.Y) <= HeightEpsilon)
+                return true;
+        }
+
+        return false;
+    }
+
+    protected virtual void AddRailingCorner(Vector3 joint, Vector3 xEnd, Vector3 zEnd, PathRailingMeshGeometry geometry)
+    {
+        AddVerticalBeam(joint, RailPostHalfWidth, joint.Y, joint.Y + RailHeight, geometry);
+        AddRailBeam(joint + Vector3.Normalize(xEnd - joint) * RailPostHalfWidth, xEnd, RailHeight, geometry);
+        AddRailBeam(joint + Vector3.Normalize(zEnd - joint) * RailPostHalfWidth, zEnd, RailHeight, geometry);
     }
 
     protected abstract void AddSupports(
@@ -211,47 +257,57 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         if (!PrepareRailingEdge(path, direction, ref start, ref end, baseHeight)) return;
 
         for (var index = 0; index < postCount; index++) {
+            if (direction is DirectionNorth or DirectionSouth
+                && ((index == 0 && HasOuterCorner(path, direction, true))
+                    || (index == postCount - 1 && HasOuterCorner(path, direction, false)))) continue;
+
             var ratio = postCount == 1 ? 0.5f : (float)index / (postCount - 1);
             var post = Vector3.Lerp(start, end, ratio);
             AddVerticalBeam(post, RailPostHalfWidth, post.Y, post.Y + RailHeight, geometry);
         }
 
+        var along = Vector3.Normalize(end - start);
+        if (HasOuterCorner(path, direction, true)) start += along * RailPostHalfWidth;
+        if (HasOuterCorner(path, direction, false)) end -= along * RailPostHalfWidth;
         AddRailBeam(start, end, RailHeight, geometry);
     }
 
     protected static bool PrepareRailingEdge(RctTilePathData path, byte direction, ref Vector3 start, ref Vector3 end, float baseHeight)
     {
-        var tileSize = WorldUnits.TileSize;
-        var startHeight = GetPathCornerHeight(path, start.X == path.TileX * tileSize, start.Z == (path.TileY + 1) * tileSize, baseHeight);
-        var endHeight = GetPathCornerHeight(path, end.X == path.TileX * tileSize, end.Z == (path.TileY + 1) * tileSize, baseHeight);
-        start.Y = startHeight;
-        end.Y = endHeight;
+        var inward = direction switch {
+            DirectionWest => Vector3.UnitX,
+            DirectionNorth => -Vector3.UnitZ,
+            DirectionEast => -Vector3.UnitX,
+            DirectionSouth => Vector3.UnitZ,
+            _ => throw new ArgumentOutOfRangeException(nameof(direction)),
+        };
+        start += inward * RailingInset;
+        end += inward * RailingInset;
 
-        var startCorner = CornerBitForEdge(direction, atStart: true);
-        var endCorner = CornerBitForEdge(direction, atStart: false);
-        var startConnectedDiagonally = (path.Corners & (1 << startCorner)) != 0;
-        var endConnectedDiagonally = (path.Corners & (1 << endCorner)) != 0;
-        var edge = end - start;
-        var edgeLength = edge.Length();
-        if (edgeLength <= 2 * CornerInset) return false;
+        var along = Vector3.Normalize(end - start);
+        if (HasOuterCorner(path, direction, true)) start += along * RailingInset;
+        if (HasOuterCorner(path, direction, false)) end -= along * RailingInset;
+        if (Vector3.Dot(end - start, along) <= HeightEpsilon) return false;
 
-        var originalStartHeight = startHeight;
-        var originalEndHeight = endHeight;
-        var edgeDirection = Vector3.Normalize(edge);
-
-        if (startConnectedDiagonally) {
-            start += edgeDirection * CornerInset;
-            startHeight = originalStartHeight + (originalEndHeight - originalStartHeight) * (CornerInset / edgeLength);
-            start.Y = startHeight;
-        }
-
-        if (endConnectedDiagonally) {
-            end -= edgeDirection * CornerInset;
-            endHeight = originalStartHeight + (originalEndHeight - originalStartHeight) * (1.0f - CornerInset / edgeLength);
-            end.Y = endHeight;
-        }
-
+        start.Y = GetPathHeight(path, start.X, start.Z);
+        end.Y = GetPathHeight(path, end.X, end.Z);
         return true;
+    }
+
+    protected static void TrimOuterCornerRail(RctTilePathData path, byte direction, ref Vector3 start, ref Vector3 end, float width)
+    {
+        if (direction is not (DirectionNorth or DirectionSouth)) return;
+        var along = Vector3.Normalize(end - start);
+        if (HasOuterCorner(path, direction, true)) start += along * width;
+        if (HasOuterCorner(path, direction, false)) end -= along * width;
+    }
+
+    private static bool HasOuterCorner(RctTilePathData path, byte direction, bool atStart)
+    {
+        if (path.IsSloped) return false;
+        var corner = CornerBitForEdge(direction, atStart);
+        var otherDirection = corner == direction ? (direction + 1) % 4 : (direction + 3) % 4;
+        return (path.Edges & (1 << otherDirection)) == 0;
     }
 
     private static int CornerBitForEdge(byte direction, bool atStart)

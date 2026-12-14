@@ -9,6 +9,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 {
     private readonly RenderPass pipelineRenderPass = renderPass;
     private readonly DescriptorSetLayout pipelineUniformLayout = uniformDescriptorSetLayout;
+
     private Buffer _vertexBuffer;
     private DeviceMemory _vertexBufferMemory;
     private Buffer _indexBuffer;
@@ -31,19 +32,25 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     {
         var vk = context.Api;
         var device = context.LogicalDevice;
+
         if ((skyTargets is null) != (shadowTargets is null))
             throw new InvalidOperationException("Water requires both sky and shadow targets.");
+
         if (skyTargets is not null) {
             var shared = context.WaterPipeline ?? throw new InvalidOperationException("Shared water pipeline is unavailable.");
-            if (renderPass.Handle != shared.pipelineRenderPass.Handle || uniformDescriptorSetLayout.Handle != shared.pipelineUniformLayout.Handle)
+
+            if (pipelineRenderPass.Handle != shared.pipelineRenderPass.Handle || pipelineUniformLayout.Handle != shared.pipelineUniformLayout.Handle)
                 throw new InvalidOperationException("Water render pass or uniform layout does not match the shared pipeline.");
+
             CreateSkyDescriptors();
             PipelineLayout = shared.PipelineLayout;
             Pipeline = shared.Pipeline;
             return;
         }
+
         if (context.WaterPipeline is not null)
             throw new InvalidOperationException("Shared water pipeline is already initialized.");
+
         CreateSkyDescriptors();
         var shaderDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Shaders", "object");
         var vertPath = Path.Combine(shaderDirectory, "water.vert.spv");
@@ -153,7 +160,11 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
                 PAttachments = &colorBlendAttachment
             };
 
-            var descriptorLayouts = new[] { uniformDescriptorSetLayout, _skyDescriptorSetLayout };
+            var descriptorLayouts = new[] {
+                pipelineUniformLayout,
+                _skyDescriptorSetLayout,
+            };
+
             PipelineLayoutCreateInfo layoutInfo = new() {
                 SType = StructureType.PipelineLayoutCreateInfo,
                 SetLayoutCount = (uint)descriptorLayouts.Length
@@ -161,6 +172,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
             fixed (DescriptorSetLayout* layoutsPointer = descriptorLayouts) {
                 layoutInfo.PSetLayouts = layoutsPointer;
+
                 if (vk.CreatePipelineLayout(device, in layoutInfo, null, out var layout) != Result.Success)
                     throw new InvalidOperationException("Failed to create the water pipeline layout.");
 
@@ -171,7 +183,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
                 SType = StructureType.GraphicsPipelineCreateInfo,
                 StageCount = 2,
                 Layout = PipelineLayout,
-                RenderPass = renderPass,
+                RenderPass = pipelineRenderPass,
                 Subpass = 0,
                 PVertexInputState = &vertexInput,
                 PInputAssemblyState = &inputAssembly,
@@ -180,15 +192,17 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
                 PMultisampleState = &multisampling,
                 PDepthStencilState = &depthStencil,
                 PColorBlendState = &colorBlending,
-                PDynamicState = &dynamicState
+                PDynamicState = &dynamicState,
             };
 
             fixed (PipelineShaderStageCreateInfo* stagesPointer = shaderStages)
             fixed (DynamicState* dynamicStatesPointer = dynamicStates) {
                 pipelineInfo.PStages = stagesPointer;
                 dynamicState.PDynamicStates = dynamicStatesPointer;
+
                 if (vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var pipeline) != Result.Success)
                     throw new InvalidOperationException("Failed to create the water graphics pipeline.");
+
                 Pipeline = pipeline;
             }
         }
@@ -208,13 +222,24 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     {
         var vk = context.Api;
         var device = context.LogicalDevice;
+
         var bindings = new[] {
             new DescriptorSetLayoutBinding { Binding = 0, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 1, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 2, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 7, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
-            new DescriptorSetLayoutBinding { Binding = 8, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
-            new DescriptorSetLayoutBinding { Binding = 9, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
+            new DescriptorSetLayoutBinding {
+                Binding = 8,
+                DescriptorType = DescriptorType.Sampler,
+                DescriptorCount = 1,
+                StageFlags = ShaderStageFlags.FragmentBit,
+            },
+            new DescriptorSetLayoutBinding {
+                Binding = 9,
+                DescriptorType = DescriptorType.Sampler,
+                DescriptorCount = 1,
+                StageFlags = ShaderStageFlags.FragmentBit,
+            },
         };
 
         if (context.WaterPipeline is { } shared) {
@@ -238,8 +263,14 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var shadow = shadowTargets ?? throw new InvalidOperationException("Water shadow targets are unavailable.");
 
         var poolSizes = new[] {
-            new DescriptorPoolSize { Type = DescriptorType.SampledImage, DescriptorCount = 3 },
-            new DescriptorPoolSize { Type = DescriptorType.Sampler, DescriptorCount = 3 },
+            new DescriptorPoolSize {
+                Type = DescriptorType.SampledImage,
+                DescriptorCount = 3,
+            },
+            new DescriptorPoolSize {
+                Type = DescriptorType.Sampler,
+                DescriptorCount = 3,
+            },
         };
 
         fixed (DescriptorPoolSize* poolSizesPointer = poolSizes) {
@@ -247,7 +278,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
                 SType = StructureType.DescriptorPoolCreateInfo,
                 MaxSets = 1,
                 PoolSizeCount = (uint)poolSizes.Length,
-                PPoolSizes = poolSizesPointer
+                PPoolSizes = poolSizesPointer,
             };
 
             if (vk.CreateDescriptorPool(device, in poolInfo, null, out _skyDescriptorPool) != Result.Success)
@@ -259,11 +290,12 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             SType = StructureType.DescriptorSetAllocateInfo,
             DescriptorPool = _skyDescriptorPool,
             DescriptorSetCount = 1,
-            PSetLayouts = &layout
+            PSetLayouts = &layout,
         };
 
         if (vk.AllocateDescriptorSets(device, in allocateInfo, out var descriptorSet) != Result.Success)
             throw new InvalidOperationException("Failed to allocate the water sky descriptor set.");
+
         SkyDescriptorSet = descriptorSet;
 
         var samplerInfo = new SamplerCreateInfo {
@@ -277,7 +309,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             MaxAnisotropy = 1,
             MinLod = 0,
             MaxLod = 0,
-            BorderColor = BorderColor.IntOpaqueBlack
+            BorderColor = BorderColor.IntOpaqueBlack,
         };
 
         if (vk.CreateSampler(device, in samplerInfo, null, out _skySampler) != Result.Success)
@@ -290,6 +322,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         shadowSamplerInfo.CompareEnable = true;
         shadowSamplerInfo.CompareOp = CompareOp.LessOrEqual;
         shadowSamplerInfo.BorderColor = BorderColor.FloatOpaqueWhite;
+
         if (vk.CreateSampler(device, in shadowSamplerInfo, null, out _shadowSampler) != Result.Success)
             throw new InvalidOperationException("Failed to create the water shadow sampler.");
 
@@ -301,38 +334,67 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
         fixed (DescriptorImageInfo* imagesPointer = images) {
             var imageWrites = new[] {
-                new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = SkyDescriptorSet, DstBinding = 0, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &imagesPointer[0] },
-                new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = SkyDescriptorSet, DstBinding = 1, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &imagesPointer[1] },
-                new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = SkyDescriptorSet, DstBinding = 7, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &imagesPointer[2] },
+                new WriteDescriptorSet {
+                    SType = StructureType.WriteDescriptorSet,
+                    DstSet = SkyDescriptorSet,
+                    DstBinding = 0,
+                    DescriptorCount = 1,
+                    DescriptorType = DescriptorType.SampledImage,
+                    PImageInfo = &imagesPointer[0],
+                },
+                new WriteDescriptorSet {
+                    SType = StructureType.WriteDescriptorSet,
+                    DstSet = SkyDescriptorSet,
+                    DstBinding = 1,
+                    DescriptorCount = 1,
+                    DescriptorType = DescriptorType.SampledImage,
+                    PImageInfo = &imagesPointer[1],
+                },
+                new WriteDescriptorSet {
+                    SType = StructureType.WriteDescriptorSet,
+                    DstSet = SkyDescriptorSet,
+                    DstBinding = 7,
+                    DescriptorCount = 1,
+                    DescriptorType = DescriptorType.SampledImage,
+                    PImageInfo = &imagesPointer[2],
+                },
             };
 
             fixed (WriteDescriptorSet* writesPointer = imageWrites)
                 vk.UpdateDescriptorSets(device, (uint)imageWrites.Length, writesPointer, 0, null);
         }
 
-        var samplerDescriptor = new DescriptorImageInfo { Sampler = _skySampler };
+        var samplerDescriptor = new DescriptorImageInfo {
+            Sampler = _skySampler,
+        };
+
         var samplerWrite = new WriteDescriptorSet {
             SType = StructureType.WriteDescriptorSet,
             DstSet = SkyDescriptorSet,
             DstBinding = 2,
             DescriptorCount = 1,
             DescriptorType = DescriptorType.Sampler,
-            PImageInfo = &samplerDescriptor
+            PImageInfo = &samplerDescriptor,
         };
+
         vk.UpdateDescriptorSets(device, 1, &samplerWrite, 0, null);
 
         samplerWrite.DstBinding = 8;
         vk.UpdateDescriptorSets(device, 1, &samplerWrite, 0, null);
 
-        var shadowSamplerDescriptor = new DescriptorImageInfo { Sampler = _shadowSampler };
+        var shadowSamplerDescriptor = new DescriptorImageInfo {
+            Sampler = _shadowSampler,
+        };
+
         var shadowSamplerWrite = new WriteDescriptorSet {
             SType = StructureType.WriteDescriptorSet,
             DstSet = SkyDescriptorSet,
             DstBinding = 9,
             DescriptorCount = 1,
             DescriptorType = DescriptorType.Sampler,
-            PImageInfo = &shadowSamplerDescriptor
+            PImageInfo = &shadowSamplerDescriptor,
         };
+
         vk.UpdateDescriptorSets(device, 1, &shadowSamplerWrite, 0, null);
     }
 
@@ -353,6 +415,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
         try {
             AllocateBuffer(vertexSize, BufferUsageFlags.VertexBufferBit, out vertexBuffer, out vertexMemory);
+
             void* vertexData;
             if (context.Api.MapMemory(context.LogicalDevice, vertexMemory, 0, vertexSize, 0, &vertexData) != Result.Success)
                 throw new InvalidOperationException("Failed to map the water vertex buffer.");
@@ -385,6 +448,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     private ShaderModule CreateShaderModule(byte[] code)
     {
         var vk = context.Api;
+
         fixed (byte* codePointer = code) {
             ShaderModuleCreateInfo info = new() {
                 SType = StructureType.ShaderModuleCreateInfo,
@@ -403,6 +467,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     {
         var vk = context.Api;
         var device = context.LogicalDevice;
+
         BufferCreateInfo bufferInfo = new() {
             SType = StructureType.BufferCreateInfo,
             Size = size,

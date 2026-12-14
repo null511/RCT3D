@@ -13,6 +13,7 @@ profiles:
     rough:
       texture: specular
       color: red
+      power: 0.5
     metal:
       texture: specular
       color: green

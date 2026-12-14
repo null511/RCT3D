@@ -1,3 +1,7 @@
 texture-size: 64
-rough:
-  value: 0.1
+height:
+  scale: 0
+normal:
+  strength: 2
+  method: sobel-high
+  noise: 2

@@ -5,5 +5,3 @@ normal:
   strength: 3
   method: sobel-low
   noise: 5
-rough:
-  value: 0.8
