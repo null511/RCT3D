@@ -24,6 +24,8 @@ internal sealed unsafe class FrameRenderer(
     ViewerUiController ui,
     CameraManager camera)
 {
+    private const float MoonShadowSunYThreshold = 0.0f;
+
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
     private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> regionsByCoordinate = new();
@@ -109,6 +111,9 @@ internal sealed unsafe class FrameRenderer(
             throw new InvalidOperationException("The camera view matrix is not invertible.");
 
         CalculateSunDirection(out _, out var sunDirection);
+        var shadowLightDirection = sunDirection.Y < MoonShadowSunYThreshold
+            ? -sunDirection
+            : sunDirection;
         var cameraPosition = camera.Position;
         var viewRotation = view;
         viewRotation.M41 = 0.0f;
@@ -127,7 +132,7 @@ internal sealed unsafe class FrameRenderer(
             * previousViewRotation;
         var currentViewToPreviousClip = currentViewToPreviousView * previousProjection;
         var visibilityStart = Profile.Timestamp();
-        var (shadowViewProjections, shadowProjections, cascadeSplits) = CreateShadowViewProjections(camera, aspect, sunDirection, ui.ShadowRadius,
+        var (shadowViewProjections, shadowProjections, cascadeSplits) = CreateShadowViewProjections(camera, aspect, shadowLightDirection, ui.ShadowRadius,
             ui.ShadowResolution);
 
         Span<ViewFrustum> shadowFrusta = stackalloc ViewFrustum[(int)ShadowRenderTargets.CascadeCount];

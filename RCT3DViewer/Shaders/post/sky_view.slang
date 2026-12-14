@@ -75,10 +75,12 @@ float3 raymarchScattering(float3 pos, float3 rayDir, float3 sunDir, float tMax, 
         float3 sampleTransmittance = exp(-dt * extinction);
 
         float3 sunTransmittance = SunLux * getValFromTLUT(skyTransmit, linearSampler, newPos, sunDir);
+        float3 moonTransmittance = MoonLux * getValFromTLUT(skyTransmit, linearSampler, newPos, -sunDir);
         float3 psiMS = getValFromMultiScattLUT(skyMultiscatter, linearSampler, newPos, sunDir);
 
-        float3 rayleighInScattering = rayleighScattering * (rayleighPhaseValue * sunTransmittance + psiMS);
-        float3 mieInScattering = mieScattering * (miePhaseValue * sunTransmittance + psiMS);
+        float3 skyLightTransmittance = sunTransmittance + moonTransmittance;
+        float3 rayleighInScattering = rayleighScattering * (rayleighPhaseValue * skyLightTransmittance + psiMS);
+        float3 mieInScattering = mieScattering * (miePhaseValue * skyLightTransmittance + psiMS);
         float3 inScattering = (rayleighInScattering + mieInScattering);
 
         // Integrated scattering within path segment.

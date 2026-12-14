@@ -83,10 +83,11 @@ void getMulScattValues(float3 pos, float3 sunDir, out float3 lumTotal, out float
                 // This is slightly different from the paper, but I think the paper has a mistake?
                 // In equation (6), I think S(x,w_s) should be S(x-tv,w_s).
                 float3 sunTransmittance = SunLux * getValFromTLUT(skyTransmit, linearSampler, newPos, sunDir);
+                float3 moonTransmittance = MoonLux * getValFromTLUT(skyTransmit, linearSampler, newPos, -sunDir);
 
                 float3 rayleighInScattering = rayleighScattering * rayleighPhaseValue;
                 float mieInScattering = mieScattering * miePhaseValue;
-                float3 inScattering = (rayleighInScattering + mieInScattering) * sunTransmittance;
+                float3 inScattering = (rayleighInScattering + mieInScattering) * (sunTransmittance + moonTransmittance);
 
                 // Integrated scattering within path segment.
                 float3 scatteringIntegral = (inScattering - inScattering * sampleTransmittance) / extinction;

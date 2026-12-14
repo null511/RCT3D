@@ -79,39 +79,42 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         }
 
         float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - worldPosition);
+        float NoV = max(dot(texNormal, viewDirection), 0.0001);
 
-        float3 halfDirection = normalize(sunDir + viewDirection);
-        float nDotL = max(dot(texNormal, sunDir), 0.0);
-        float nDotV = max(dot(texNormal, viewDirection), 0.0001);
-        float nDotH = max(dot(texNormal, halfDirection), 0.0);
-        float hDotV = max(dot(halfDirection, viewDirection), 0.0);
+        float3 sun_halfDirection = normalize(sunDir + viewDirection);
+        float sun_NoL = max(dot(texNormal, sunDir), 0.0);
+        float sun_NoH = max(dot(texNormal, sun_halfDirection), 0.0);
+        float sun_HoV = max(dot(sun_halfDirection, viewDirection), 0.0);
+
+        float moon_NoL = max(dot(texNormal, -sunDir), 0.0);
 
         float smoothness = 1.0 - roughness;
         //smoothness = pow2(smoothness);
 
         float3 f0 = lerp(0.04, albedo, metalness);
-        float3 fresnel_sun = FresnelSchlick(hDotV, f0);
-        float distribution = DistributionGgx(nDotH, roughness);
-        float geometry = GeometrySchlickGgx(nDotV, roughness) * GeometrySchlickGgx(nDotL, roughness);
-        float3 directSpecular = distribution * geometry * fresnel_sun / max(4.0 * nDotV * nDotL, 0.0001);
+        float3 fresnel_sun = FresnelSchlick(sun_HoV, f0);
+        float distribution = DistributionGgx(sun_NoH, roughness);
+        float geometry = GeometrySchlickGgx(NoV, roughness) * GeometrySchlickGgx(sun_NoL, roughness);
+        float3 directSpecular = distribution * geometry * fresnel_sun / max(4.0 * NoV * sun_NoL, 0.0001);
 
         // Sky Reflections
         float3 reflectDir = normalize(reflect(-viewDirection, texNormal));
         float3 reflectColor = getValFromSkyLUT(sky_view, linearSampler, reflectDir, localSunDir);
-        float3 fresnel_sky = FresnelSchlick(nDotV, f0);
+        float3 fresnel_sky = FresnelSchlick(NoV, f0);
         float3 skySpecular = reflectColor * fresnel_sky * smoothness;
         skySpecular *= lerp(1.0, albedo, metalness);
 
         float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
-        float3 specular = directSpecular * nDotL * shadowVisibility * sunLight + skySpecular;
+        float3 moonLight = MoonLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, -sunDir);
+        float3 specular = directSpecular * sun_NoL * shadowVisibility * sunLight + skySpecular;
 
         // Metal Diffuse Weighting
         // float3 diffuseWeight = (1.0 - fresnel) * (1.0 - metalness);
         float3 diffuseWeight = 1.0 - metalness * smoothness;
 
         // SSS
-        float wrappedNdotL = saturate((nDotL + sss) / (1.0 + sss));
-        float diffuseNdotL = lerp(nDotL, wrappedNdotL, sss);
+        float wrappedNdotL = saturate((sun_NoL + sss) / (1.0 + sss));
+        float diffuseNdotL = lerp(sun_NoL, wrappedNdotL, sss);
 
         // Metal Tinting
         //specular *= lerp(1.0, albedo, metalness);
@@ -128,6 +131,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         }
 
         color += (1.0 - fresnel_sun) * (diffuseNdotL / PI) * sunLight * shadowVisibility;
+        // color += (1.0 - fresnel_moon) * (diffuseNdotL / PI) * moonLight * shadowVisibility;
+        color += (moon_NoL / PI) * moonLight * shadowVisibility;
 
         color *= diffuseWeight;
 
@@ -151,10 +156,10 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         if (rayIntersectSphere(sky_viewPos, localViewDir, GroundRadius_MM) < 0.0) {
             color += SunLuminance * renderSun(localViewDir, localSunDir);
-            // TODO: moon
+            color += MoonLuminance * renderMoon(localViewDir, -localSunDir);
 
             // apply transmittance to all celestial objects (sun, moon, stars)
-            color *= getValFromTLUT(sky_transmit, linearSampler, localViewDir, localSunDir);
+            color *= getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, localViewDir);
         }
 
         // Add atmosphere
