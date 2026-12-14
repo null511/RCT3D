@@ -107,7 +107,7 @@ Each park opens in **Orbital Camera** mode. Hold the right mouse button and drag
 
 Choose **Free Fly Camera** in the View menu to use the first-person camera: hold right mouse to look, use W/A/S/D to move, Space and left Ctrl to move vertically, left Shift to move faster, and the wheel to adjust speed. Switching between Orbital and Free Fly converts the current view; on entering Orbital, the current tilt is clamped to its downward range. Camera selection is not saved across park sessions.
 
-Toggle **Peep Mode** in the View menu or press P to enter or leave the first-person walking and ride view. Peep entry requires a nearby path: it searches near the orbit target in Orbital mode, or the camera position in Free Fly. Right-drag looks around, W/A/S/D walks, left Shift runs, and E interacts with a nearby ride entrance. Exiting returns to the previous camera mode; selecting a camera in View also exits Peep Mode.
+Toggle **Peep Mode** in the View menu or press P to enter or leave the first-person walking and ride view. Peep entry selects the path closest to the camera in three dimensions, regardless of distance; the park must contain a path. Right-drag looks around, W/A/S/D walks, left Shift runs, and E interacts with a nearby ride entrance. Exiting returns to the previous camera mode; selecting a camera in View also exits Peep Mode.
 
 ## Infrastructure ownership
 
@@ -150,6 +150,7 @@ Place each vehicle definition in a folder under `RCT3DViewer\Assets\vehicle`. A 
   "cars": [
 	{
 	  "model": "car.glb",
+	  "rotation": [0, 180, 0],
 	  "seats": [
 		{ "position": [-0.38, 1.1, 0.2], "rotation": [0, 0, 0] }
 	  ]
@@ -162,11 +163,15 @@ If `matches` is omitted, the folder must use the shorthand `<edition>.<object-na
 
 Vehicle definitions are indexed at application startup. If IDs are duplicated or their 32-bit hashes collide, a warning names both assets and the first folder in ordinal path order wins. Legacy-only object descriptors use the default cube. Model paths resolve relative to the vehicle's own asset folder; absolute paths and paths outside that folder are rejected. Models load on demand for the current park.
 
-`modelScale` defaults to `1.0`, must be finite and positive, and is baked into mesh vertices and bounds once at load time. Models retain their authored origin and axes (Y up, X width, Z length), without automatic centering or height fitting. `localOffset` and `worldOffset` position the whole car. An omitted `localOffset` defaults to zero for a defined car; an unmatched object ID or car type uses the fallback offset of 0.37.
+`modelScale` defaults to `1.0`, must be finite and positive, and is baked into mesh vertices and bounds once at load time. Models retain their authored origin and axes (Y up, X width, Z length), without automatic centering or height fitting. The optional car-level `rotation` is `[X, Y, Z]` in degrees (pitch, yaw, roll), defaults to `[0, 0, 0]`, and must contain three finite numbers. It rotates the model or fallback cube around its authored origin using `CreateFromYawPitchRoll`, before the vehicle pose; it does not rotate seats or offsets. `localOffset` and `worldOffset` position the whole car. An omitted `localOffset` defaults to zero for a defined car; an unmatched object ID or car type uses the fallback offset of 0.37.
 
 Each seat's `position` is vehicle-local XYZ, and `rotation` is vehicle-local yaw, pitch and roll in degrees, composed using `CreateFromYawPitchRoll` before the vehicle rotation. Both default to zero. A missing `seats` property provides one default seat; an empty array provides none. Former scalar `cameraOffset` values were converted to seat Y positions and now affect the camera. Cars marked reversed by OpenRCT2 are rotated 180 degrees around their local Y axis before their movement and body rotations; their track movement is unchanged.
 
-Missing or null `model` uses the existing cube. A configured model that cannot load logs an error once per type per park and also uses the cube. `size` controls only that cube and is baked into its shared geometry; it does not resize imported models. Both model and cube instances carry only pose and dynamic primary vehicle color. The shader multiplies authored base-color RGB by the linearized per-instance color, preserving textures and opacity. Geometry/materials are shared by differently colored vehicles of the same type, and park-specific resources are released on unload/replacement.
+Missing or null `model` uses the existing cube. A configured model that cannot load logs an error once per type per park and also uses the cube. `size` controls only that cube and is baked into its shared geometry; it does not resize imported models. Geometry/materials are shared by differently colored vehicles of the same type, and park-specific resources are released on unload/replacement.
+
+Vehicle models use one texture set for all their meshes. In the vehicle asset folder, `<model>_color.png` selects the model-prefixed set (for example, `center_color.png` for `center.glb`); otherwise `color.png` selects the folder's shared set. The model name is its filename without the extension, even for models in a subfolder. If neither color file exists, the model's imported materials are used unchanged. Other channel files alone do not select a set, and channels are never combined between sets.
+
+The selected set can contain `color`, `mask`, `normal`, `occlusion`, `height`, `roughness`, `metalness`, `sss`, and `emission` PNGs, all with the same prefix (if any) and dimensions. Color is RGBA albedo/opacity; the mask's RGB channels select body, trim, and tertiary vehicle colours. Use `<model>_mask.png` or `mask.png`, not `<model>_color_mask.png`. Missing mask and PBR maps use the same black mask and neutral defaults as other unpacked model textures. Invalid or mismatched maps cause the model to fail with a logged error rather than falling back to another texture set. Embedded-only models retain the existing vehicle shader behavior.
 
 ## Model texture heap
 

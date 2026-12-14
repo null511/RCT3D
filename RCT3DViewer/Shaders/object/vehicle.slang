@@ -1,3 +1,4 @@
+import lib.common;
 import lib.uniforms;
 import lib.colors;
 import lib.normals;
@@ -33,6 +34,7 @@ struct VertexInput {
 	[[vk::location(11)]] float4 previousTransformRow2;
 	[[vk::location(12)]] float4 previousTransformRow3;
 	[[vk::location(13)]] float motionHistoryValid;
+	[[vk::location(14)]] float4 colorTertiary;
 };
 
 struct VertexStageOutput {
@@ -42,6 +44,7 @@ struct VertexStageOutput {
 	float3 worldPosition : TEXCOORD1;
 	nointerpolation float3 colorBody : COLOR0;
 	nointerpolation float3 colorTrim : COLOR1;
+	nointerpolation float3 colorTertiary : COLOR2;
 	float4 previousClipPosition : TEXCOORD2;
 	nointerpolation float motionHistoryValid : TEXCOORD3;
 };
@@ -84,6 +87,7 @@ VertexStageOutput vertexMain(VertexInput input) {
 	output.texCoord = input.texCoord;
 	output.colorBody = srgbToLinear(input.colorBody.rgb);
 	output.colorTrim = srgbToLinear(input.colorTrim.rgb);
+	output.colorTertiary = srgbToLinear(input.colorTertiary.rgb);
 
 	output.position.xy += (sceneUniforms.taa_jitter / sceneUniforms.renderDimensions) * (2.0 * output.position.w);
 
@@ -92,17 +96,26 @@ VertexStageOutput vertexMain(VertexInput input) {
 
 [shader("fragment")]
 GBufferOutput fragmentMain(VertexStageOutput input) {
-	uint baseTextureIndex = materialPushConstants.baseTextureIndex;
+	bool usesRecolourMask = (materialPushConstants.baseTextureIndex & 0x80000000u) != 0;
+	uint baseTextureIndex = materialPushConstants.baseTextureIndex & 0x7FFFFFFFu;
 	float4 albedo = modelTextures[baseTextureIndex].Sample(modelSampler, input.texCoord);
 	float4 normalMap = modelTextures[baseTextureIndex + 1].Sample(modelSampler, input.texCoord);
 	float4 specularMap = modelTextures[baseTextureIndex + 2].Sample(modelSampler, input.texCoord);
 
-    float3 mask = modelTextures[baseTextureIndex].SampleLevel(modelSampler, input.texCoord, 0).rgb;
-
-    if (all(mask.rgb == float3(1, 0, 0)))
-        albedo.rgb = input.colorTrim;
-    else if (all(mask.rgb == float3(0, 1, 0)))
-        albedo.rgb = input.colorBody;
+	if (usesRecolourMask) {
+		if (albedo.a < AlphaThreshold) discard;
+		float3 tintWeights = saturate(modelTextures[baseTextureIndex + 3].Sample(modelSampler, input.texCoord).rgb);
+		float totalTintWeight = tintWeights.r + tintWeights.g + tintWeights.b;
+		float3 tintColor = (input.colorBody * tintWeights.r + input.colorTrim * tintWeights.g
+			+ input.colorTertiary * tintWeights.b) / max(totalTintWeight, 0.0001);
+		albedo.rgb = lerp(albedo.rgb, albedo.rgb * tintColor, min(totalTintWeight, 1.0));
+	} else {
+		float3 mask = modelTextures[baseTextureIndex].SampleLevel(modelSampler, input.texCoord, 0).rgb;
+		if (all(mask == float3(1, 0, 0)))
+			albedo.rgb = input.colorTrim;
+		else if (all(mask == float3(0, 1, 0)))
+			albedo.rgb = input.colorBody;
+	}
 
 	float3 geoNormal = normalize(input.normal);
 	float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);

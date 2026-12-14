@@ -181,6 +181,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         var rotateSurface = path.IsSloped
             ? path.SlopeDirection is DirectionWest or DirectionEast
             : path.SupportOrientation == RctPathSupportOrientation.NorthEastSouthWest;
+
         if (rotateSurface)
             (topLeft, topRight, bottomRight, bottomLeft) = (bottomLeft, topLeft, topRight, bottomRight);
 

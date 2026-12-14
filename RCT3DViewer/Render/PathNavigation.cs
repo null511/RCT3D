@@ -39,8 +39,11 @@ internal sealed class PathNavigation
             var node = nodes[index];
             var minX = node.Path.TileX * WorldUnits.TileSize;
             var minZ = node.Path.TileY * WorldUnits.TileSize;
-            var x = Math.Clamp(footPosition.X, minX, minX + WorldUnits.TileSize);
-            var z = Math.Clamp(footPosition.Z, minZ, minZ + WorldUnits.TileSize);
+            var baseHeight = GetPathHeight(node.Path, minX, minZ);
+            var slopeX = (GetPathHeight(node.Path, minX + WorldUnits.TileSize, minZ) - baseHeight) / WorldUnits.TileSize;
+            var slopeZ = (GetPathHeight(node.Path, minX, minZ + WorldUnits.TileSize) - baseHeight) / WorldUnits.TileSize;
+            var x = minX + Math.Clamp((footPosition.X - minX + slopeX * (footPosition.Y - baseHeight)) / (1.0f + slopeX * slopeX), 0.0f, WorldUnits.TileSize);
+            var z = minZ + Math.Clamp((footPosition.Z - minZ + slopeZ * (footPosition.Y - baseHeight)) / (1.0f + slopeZ * slopeZ), 0.0f, WorldUnits.TileSize);
             var y = GetPathHeight(node.Path, x, z);
             var candidate = new Vector3(x, y, z);
             var distanceSquared = Vector3.DistanceSquared(footPosition, candidate);
@@ -56,7 +59,12 @@ internal sealed class PathNavigation
             return false;
         }
 
-        pose = new PathPose(nearestNode, nearestPosition + Vector3.UnitY * eyeHeight);
+        var nearestPath = nodes[nearestNode].Path;
+        var tileMinX = nearestPath.TileX * WorldUnits.TileSize;
+        var tileMinZ = nearestPath.TileY * WorldUnits.TileSize;
+        var spawnX = Math.Clamp(nearestPosition.X, tileMinX + WorldUnits.NativeUnit, tileMinX + WorldUnits.TileSize - WorldUnits.NativeUnit);
+        var spawnZ = Math.Clamp(nearestPosition.Z, tileMinZ + WorldUnits.NativeUnit, tileMinZ + WorldUnits.TileSize - WorldUnits.NativeUnit);
+        pose = new PathPose(nearestNode, new Vector3(spawnX, GetPathHeight(nearestPath, spawnX, spawnZ) + eyeHeight, spawnZ));
         return true;
     }
 

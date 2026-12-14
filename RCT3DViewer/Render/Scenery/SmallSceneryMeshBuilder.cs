@@ -1,5 +1,6 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
+using RCT3D.Simulation;
 using Serilog;
 using System.Numerics;
 
@@ -11,7 +12,7 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
     private readonly Dictionary<ImportedModelMesh, PathAccessoryMeshBuilder.BatchBuilder> batchesByMesh = new(ReferenceEqualityComparer.Instance);
 
     public SmallSceneryBatch[] Build(ReadOnlySpan<RctSmallSceneryData> scenery, ReadOnlySpan<RctPaletteEntry> palette,
-        int mapWidth, int mapHeight, Action<int, int>? reportProgress = null)
+        int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
         batchesByMesh.Clear();
         if (scenery.IsEmpty) {
@@ -36,8 +37,11 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
                 throw new InvalidDataException($"OpenRCT2 returned invalid small scenery direction {item.Direction} at tile ({tileX}, {tileY}).");
 
             if (!assets.TryGet(item.ObjectIdHash, out var definition)) {
-                if (missingLogged.Add(item.ObjectIdHash))
-                    Log.Warning("Missing small scenery model for object hash {ObjectIdHash:X8}; expected Assets\\scenery_small\\<edition>.<object-name>\\mesh.glb", item.ObjectIdHash);
+                if (missingLogged.Add(item.ObjectIdHash)) {
+                    var name = identities.GetAssetName("small_scenery", item.ObjectIdHash, "scenery_small");
+                    Log.Warning("Missing small scenery model for {Object}; expected Assets\\scenery_small\\{AssetDirectory}\\mesh.glb",
+                        identities.Describe("small_scenery", item.ObjectIdHash), name ?? "<edition>.<object-name>");
+                }
                 continue;
             }
 

@@ -39,9 +39,11 @@ For example, to extract the Mine Train coaster:
 .\.venv\Scripts\python.exe main.py --export-vehicle "C:\Program Files\OpenRCT2\data\object\rct1\ride\rct1.ride.mine_trains.parkobj"
 ```
 
-The full raw sprite set and original drawing offsets are saved under `RAW_DIR\Vehicles\<object-id>\<source-name>`. Primary views and `reference_views.json` are written under `OUTPUT_DIR\vehicles\<object-id>`, with one `car-<type>-view-<direction>.png` per car type and cardinal direction. The selected PNGs are copied unchanged, without color remapping or rider overlays; the sidecar records each source image index and drawing offset.
+The full raw indexed sprite set and original drawing offsets are saved under `RAW_DIR\Vehicles\<object-id>\<source-name>`. Primary views and `reference_views.json` are written under `OUTPUT_DIR\vehicles\<object-id>`, with `car-<type>-view-<direction>.png` and a matching `car-<type>-view-<direction>-mask.png` per car type and cardinal direction. The native-size RGBA image converts remappable palette pixels to twelve grayscale shades while preserving fixed colours and transparency. The same-size RGB mask marks primary/body, secondary/trim, and tertiary palette ramps in R, G, and B respectively; a view without those pixels has a black mask. The sidecar records each mask filename as `mask_file` alongside the original source index and drawing offset.
 
-Reruns replace only the named final outputs. Missing files, incompatible metadata, or export failures report an error and return a nonzero exit code. Running without `--export-vehicle` keeps the existing extraction/processing workflow; the vehicle command does not process vegetation or deploy assets into the viewer.
+All three palette ramps are exported as tintable, matching the standard vehicle painter independently of the car's colour-picker flags. Some specialized vehicle painters use fewer remaps, so their references can include mask channels that those painters do not use. The export does not compose rider overlays or other special layers.
+
+Reruns replace only the named final outputs. Images, masks, and the sidecar are staged before replacement. Missing files, incompatible metadata, or export failures report an error and return a nonzero exit code. Running without `--export-vehicle` keeps the existing extraction/processing workflow; the vehicle command does not process vegetation or deploy assets into the viewer.
 
 ## Base-block source sprites for inspection
 

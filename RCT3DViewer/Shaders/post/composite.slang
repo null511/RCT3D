@@ -67,7 +67,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             int cascade = getShadowCascade(-viewPosition.z);
 
             if (cascade >= 0) {
-                float3 shadowPos = mul_project(worldPosition, shadowUniforms.shadowViewProjection[cascade]);
+                float3 shadowPos = worldPosition + geoNormal * 0.02;
+                shadowPos = mul_project(shadowPos, shadowUniforms.shadowViewProjection[cascade]);
                 shadowPos.xy = shadowPos.xy * 0.5 + 0.5;
 
                 float dither = IGN::getAnimated(globalPos, sceneUniforms.frameCounter);

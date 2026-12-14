@@ -1,4 +1,5 @@
 using Serilog;
+using System.Numerics;
 
 namespace RCT3D.Render.Rides.Vehicle;
 
@@ -26,6 +27,31 @@ internal sealed record VehicleModel(RideVehicleCarDefinition Definition, Importe
                     throw new InvalidDataException("Vehicle models must use the .glb or .gltf format.");
 
                 var data = new SharpGltfModelLoader().Load(path, new ModelImportSettings(Scale: definition.ModelScale));
+                var prefix = Path.GetFileNameWithoutExtension(path) + "_";
+                if (!File.Exists(Path.Combine(directory, prefix + "color.png")))
+                    prefix = "";
+                if (File.Exists(Path.Combine(directory, prefix + "color.png"))) {
+                    var textures = ExternalMaterialTextures.LoadUnpacked(directory, prefix);
+                    data = data with { Meshes = data.Meshes.Select(mesh => mesh with {
+                        Material = mesh.Material with {
+                            BaseColorFactor = Vector4.One,
+                            EmissiveFactor = Vector3.Zero,
+                            BaseColorTexture = textures.Color,
+                            EmissiveTexture = null,
+                            NormalTexture = textures.Normal,
+                            OcclusionTexture = null,
+                            MetallicRoughnessTexture = textures.Specular,
+                            DisplacementTexture = null,
+                            MetallicFactor = 0.0f,
+                            RoughnessFactor = 1.0f,
+                            NormalScale = 1.0f,
+                            OcclusionStrength = 1.0f,
+                            HasPackedPbrTextures = true,
+                            RecolourMaskTexture = textures.Mask,
+                            PreservePackedPbrAlpha = true
+                        }
+                    }).ToArray() };
+                }
                 return new VehicleModel(definition, data, false);
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException

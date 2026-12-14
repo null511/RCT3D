@@ -9,6 +9,8 @@ internal sealed class StandUpRollerCoaster : RideDefinition
 {
     public StandUpRollerCoaster() : base(RctRideType.StandUpRollerCoaster)
     {
+        TrackBankAngleDegrees = 30f;
+
         SupportStyle = RideSupportStyle.MetalTubes;
 
         StationBuilder = new DefaultTrackStationBuilder();

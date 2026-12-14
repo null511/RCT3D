@@ -11,13 +11,14 @@ internal class Monorail : RideDefinition
     public Monorail() : base(RctRideType.Monorail)
     {
         SmoothMovement = true;
-
-        //Vehicles.LocalOffset = 1.0f;
+        CenterlineHeightOffset = 0.8f;
 
         SupportStyle = RideSupportStyle.MetalBoxed;
-        SupportTrackOffset = 0.2f;
+        SupportTrackOffset = -0.3f;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 0.75f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)
@@ -25,31 +26,31 @@ internal class Monorail : RideDefinition
         return new TrackPart {
             RailProfiles = [
             new TrackRailProfileShape([
-                new Vector2(0.20f, 0.40f),
-                new Vector2(0.20f, 0.50f),
-                new Vector2(0.20f, 0.55f),
-                new Vector2(0.15f, 0.60f),
-                new Vector2(0.10f, 0.60f),
-                new Vector2(-0.10f, 0.60f),
-                new Vector2(-0.15f, 0.60f),
-                new Vector2(-0.20f, 0.55f),
-                new Vector2(-0.20f, 0.50f),
-                new Vector2(-0.20f, 0.40f),
+                new Vector2( 0.20f, -0.20f),
+                new Vector2( 0.20f, -0.10f),
+                new Vector2( 0.20f, -0.05f),
+                new Vector2( 0.15f,  0.00f),
+                new Vector2( 0.10f,  0.00f),
+                new Vector2(-0.10f,  0.00f),
+                new Vector2(-0.15f,  0.00f),
+                new Vector2(-0.20f, -0.05f),
+                new Vector2(-0.20f, -0.10f),
+                new Vector2(-0.20f, -0.20f),
             ], false) {
                 Swatch = TrackRailSwatch.Main,
                 Specular = new TrackRailSpecularData(180, 0),
             },
             new TrackRailProfileShape([
-                new Vector2(-0.20f, 0.40f),
-                new Vector2(-0.20f, 0.09f),
-                new Vector2(-0.20f, 0.07f),
-                new Vector2(-0.18f, 0.05f),
-                new Vector2(-0.16f, 0.05f),
-                new Vector2(0.16f, 0.05f),
-                new Vector2(0.18f, 0.05f),
-                new Vector2(0.20f, 0.07f),
-                new Vector2(0.20f, 0.09f),
-                new Vector2(0.20f, 0.40f),
+                new Vector2(-0.20f, -0.20f),
+                new Vector2(-0.20f, -0.51f),
+                new Vector2(-0.20f, -0.53f),
+                new Vector2(-0.18f, -0.55f),
+                new Vector2(-0.16f, -0.55f),
+                new Vector2( 0.16f, -0.55f),
+                new Vector2( 0.18f, -0.55f),
+                new Vector2( 0.20f, -0.53f),
+                new Vector2( 0.20f, -0.51f),
+                new Vector2( 0.20f, -0.20f),
             ], false) {
                 Swatch = TrackRailSwatch.Alternate,
                 Specular = new TrackRailSpecularData(240, 0),

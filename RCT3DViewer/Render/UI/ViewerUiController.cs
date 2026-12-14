@@ -453,7 +453,7 @@ internal sealed class ViewerUiController(
         var defaultPath = _loadedParkPath is null ? string.Empty : Path.GetDirectoryName(_loadedParkPath) ?? string.Empty;
 
         try {
-            var result = Dialog.FileOpen("park", defaultPath);
+            var result = Dialog.FileOpen("park,sv4,sv6", defaultPath);
 
             if (result.IsError) {
                 ShowParkLoadError(result.ErrorMessage);

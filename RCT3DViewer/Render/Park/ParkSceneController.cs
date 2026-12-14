@@ -186,7 +186,7 @@ internal sealed class ParkSceneController(
                 task.Complete();
 
                 task = progress.BeginTask(ParkLoadPhase.Scene, 11, taskCount, "Generating small scenery...");
-                var smallScenery = smallSceneryMeshBuilder.Build(snapshot.SmallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, task.Report);
+                var smallScenery = smallSceneryMeshBuilder.Build(snapshot.SmallSceneryData, snapshot.PaletteData, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities, task.Report);
                 task.Complete();
 
                 task = progress.BeginTask(ParkLoadPhase.Scene, 12, taskCount, "Generating walls...");

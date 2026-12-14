@@ -82,12 +82,9 @@ internal sealed class PeepModeController(CameraManager camera, ParkSceneControll
             return;
         }
 
-        var origin = camera.Mode == CameraMode.Orbital
-            ? camera.OrbitTarget + Vector3.UnitY * EyeHeight
-            : camera.Position;
-
-        if (!navigation.TrySnapToNearestPath(origin, PlacementRadius, EyeHeight, out pathPose)) {
-            statusMessage = "Move closer to a path to enter Peep Mode.";
+        var origin = camera.Position + Vector3.UnitY * EyeHeight;
+        if (!navigation.TrySnapToNearestPath(origin, float.PositiveInfinity, EyeHeight, out pathPose)) {
+            statusMessage = "There are no paths available to enter Peep Mode.";
             return;
         }
 

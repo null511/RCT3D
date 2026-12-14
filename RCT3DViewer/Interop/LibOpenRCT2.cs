@@ -8,7 +8,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 64;
+    private const uint ExpectedAbiVersion = 65;
     private const int DateTextCapacity = 1024;
     private const int StatusTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 41;
@@ -270,7 +270,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
                 || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.RotationFrameMask)).ToInt32() != 66
                 || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.SpinPosition)).ToInt32() != 68
                 || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.HasIndependentSpin)).ToInt32() != 69
-                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.IsReversed)).ToInt32() != 70)
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.IsReversed)).ToInt32() != 70
+                || Marshal.OffsetOf<RctVehicleData>(nameof(RctVehicleData.TertiaryPaletteIndex)).ToInt32() != 71)
                 throw new InvalidOperationException("RCTVehicleData must match the 72-byte OpenRCT2 adapter ABI layout.");
 
             if (Marshal.SizeOf<RctRideEntranceData>() != 19

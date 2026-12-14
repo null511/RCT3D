@@ -37,13 +37,13 @@ internal static class ExternalMaterialTextures
         }
     }
 
-    public static (ImportedModelTexture Color, ImportedModelTexture Mask, ImportedModelTexture Normal, ImportedModelTexture Specular) LoadUnpacked(string directory)
+    public static (ImportedModelTexture Color, ImportedModelTexture Mask, ImportedModelTexture Normal, ImportedModelTexture Specular) LoadUnpacked(string directory, string prefix = "")
     {
         var names = new[] { "color", "mask", "normal", "occlusion", "height", "roughness", "metalness", "sss", "emission" };
         var textures = new ImportedModelTexture?[names.Length];
         ImportedModelTexture? reference = null;
         for (var i = 0; i < names.Length; i++) {
-            var path = Path.Combine(directory, names[i] + ".png");
+            var path = Path.Combine(directory, prefix + names[i] + ".png");
             if (!File.Exists(path)) continue;
             var texture = Load(path);
             if (reference is not null && (texture.Width != reference.Width || texture.Height != reference.Height))

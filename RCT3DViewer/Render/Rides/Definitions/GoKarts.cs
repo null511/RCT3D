@@ -9,7 +9,7 @@ internal sealed class GoKarts : RideDefinition
 {
     public GoKarts() : base(RctRideType.GoKarts)
     {
-        //Vehicles.LocalOffset = 0.25f;
+        CenterlineHeightOffset = 0.1f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
     }

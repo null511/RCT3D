@@ -1,20 +1,27 @@
 {
-  "matches": [ "rct2.ride.mono1", "rct1.ride.streamlined_monorail_trains" ],
+  "matches": [
+    "rct1.ride.streamlined_monorail_trains",
+    "rct2.ride.mono1"
+  ],
   "cars": [
     {
-      "size": [ 1.8, 2.2, 2.7 ],
-      "localOffset": 1.5,
-      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+      "model": "center.glb",
+      "seats": [
+        { "position": [ 0, 1.0, 0 ] }
+      ]
     },
     {
-      "size": [ 1.8, 2.2, 2.7 ],
-      "localOffset": 1.5,
-      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+      "model": "end.glb",
+      "seats": [
+        { "position": [ 0, 1.0, 0 ] }
+      ]
     },
     {
-      "size": [ 1.8, 2.2, 2.7 ],
-      "localOffset": 1.5,
-      "seats": [ { "position": [ 0, 1.0, 0 ] } ]
+      "model": "end.glb",
+      "rotation": [ 0, 180, 0 ],
+      "seats": [
+        { "position": [ 0, 1.0, 0 ] }
+      ]
     }
   ]
 }

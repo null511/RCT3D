@@ -80,7 +80,7 @@ internal sealed class VehicleRenderer
             var coordinate = new RenderRegionCoordinate(
                 tileX / RenderRegionLayout.RegionSizeInTiles, tileY / RenderRegionLayout.RegionSizeInTiles);
 
-            var transform = pose.Rotation * Matrix4x4.CreateTranslation(pose.Position);
+            var transform = model.GetTransform(pose);
             var min = model.Model.Data.BoundsMin;
             var max = model.Model.Data.BoundsMax;
             var first = Vector3.Transform(min, transform);
@@ -131,6 +131,8 @@ internal sealed class VehicleRenderer
         public ReadOnlySpan<ModelInstance> Instances => instances.AsSpan(0, instanceCount);
         public ReadOnlySpan<ModelRegionRange> RegionBatches => regionBatches.AsSpan(0, regionBatchCount);
 
+        public Matrix4x4 GetTransform(VehiclePose pose) =>
+            Model.Definition.ModelRotation * pose.Rotation * Matrix4x4.CreateTranslation(pose.Position);
 
         public void AddPose(RenderRegionCoordinate coordinate, VehiclePose pose, AxisAlignedBounds bounds)
         {
@@ -172,7 +174,8 @@ internal sealed class VehicleRenderer
                 foreach (var pose in region.Poses) {
                     var bodyColor = palette[pose.BodyPaletteIndex];
                     var trimColor = palette[pose.TrimPaletteIndex];
-                    var transform = pose.Rotation * Matrix4x4.CreateTranslation(pose.Position);
+                    var tertiaryColor = palette[pose.TertiaryPaletteIndex];
+                    var transform = GetTransform(pose);
                     var previousTransform = transform;
                     var hasPreviousTransform = owner.motionHistoryTaaEnabled
                         && owner.TryGetPreviousTransform(pose, out previousTransform);
@@ -181,7 +184,8 @@ internal sealed class VehicleRenderer
                         PreviousTransform = previousTransform,
                         MotionHistoryValid = hasPreviousTransform ? 1.0f : 0.0f,
                         ColorBody = ModelInstance.PackUnorm4x8(new Vector4(bodyColor.Red / 255.0f, bodyColor.Green / 255.0f, bodyColor.Blue / 255.0f, 1.0f)),
-                        ColorTrim = ModelInstance.PackUnorm4x8(new Vector4(trimColor.Red / 255.0f, trimColor.Green / 255.0f, trimColor.Blue / 255.0f, 1.0f))
+                        ColorTrim = ModelInstance.PackUnorm4x8(new Vector4(trimColor.Red / 255.0f, trimColor.Green / 255.0f, trimColor.Blue / 255.0f, 1.0f)),
+                        ColorTertiary = ModelInstance.PackUnorm4x8(new Vector4(tertiaryColor.Red / 255.0f, tertiaryColor.Green / 255.0f, tertiaryColor.Blue / 255.0f, 1.0f))
                     };
 
                     if (owner.motionHistoryTaaEnabled && renderRegion is { CameraVisible: true, RidesInRange: true })

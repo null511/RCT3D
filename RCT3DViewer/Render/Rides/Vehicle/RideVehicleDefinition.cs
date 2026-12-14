@@ -11,6 +11,8 @@ internal class RideVehicleCarDefinition
 
     public float ModelScale { get; set; } = 1.0f;
 
+    public Matrix4x4 ModelRotation { get; set; } = Matrix4x4.Identity;
+
     /// <summary>
     /// The track-local Y offset to apply to the vehicle position.
     /// </summary>

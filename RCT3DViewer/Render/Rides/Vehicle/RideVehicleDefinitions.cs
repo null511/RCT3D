@@ -111,6 +111,19 @@ internal static class RideVehicleDefinitions
                 throw new InvalidDataException("Car 'modelScale' must be finite and greater than zero.");
         }
 
+        if (element.TryGetProperty("rotation", out var rotationElement)) {
+            if (rotationElement.ValueKind != JsonValueKind.Array || rotationElement.GetArrayLength() != 3)
+                throw new InvalidDataException("Car 'rotation' must contain three numbers.");
+
+            var rotation = new Vector3(rotationElement[0].GetSingle(), rotationElement[1].GetSingle(), rotationElement[2].GetSingle());
+            if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y) || !float.IsFinite(rotation.Z))
+                throw new InvalidDataException("Car 'rotation' must be finite.");
+
+            const float radiansPerDegree = MathF.PI / 180.0f;
+            definition.ModelRotation = Matrix4x4.CreateFromYawPitchRoll(
+                rotation.Y * radiansPerDegree, rotation.X * radiansPerDegree, rotation.Z * radiansPerDegree);
+        }
+
         if (element.TryGetProperty("seats", out var seatsElement)) {
             if (seatsElement.ValueKind != JsonValueKind.Array)
                 throw new InvalidDataException("'seats' must be an array.");

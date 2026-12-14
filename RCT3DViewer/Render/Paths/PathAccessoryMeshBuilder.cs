@@ -27,8 +27,9 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
         foreach (var path in paths) {
             if (completedItems > 0 && completedItems % 64 == 0)
                 reportProgress?.Invoke(completedItems, paths.Length);
+
             completedItems++;
-            if (path.IsInvisible || path is { IsLampAddition: false, IsBenchAddition: false, IsBinAddition: false }) continue;
+            if (path.IsInvisible) continue;
 
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
                 throw new InvalidDataException($"OpenRCT2 returned a path accessory outside the {mapWidth}x{mapHeight} map.");
@@ -36,7 +37,7 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
             if (!assets.TryGetModel(path.AdditionIdHash, out var modelDefinition)) {
                 if (missingModelsLogged.Add(path.AdditionIdHash)) {
                     var name = identities.GetAssetName("accessory", path.AdditionIdHash, "footpath_item");
-                    Log.Warning("Missing path accessory model for {Object}; expected Assets\\footpath_item\\{AssetDirectory}\\mesh.glb",
+                    Log.Warning(@"Missing path accessory model for {Object}; expected Assets\footpath_item\{AssetDirectory}\mesh.glb",
                         identities.Describe("accessory", path.AdditionIdHash), name ?? "<edition>.<object-name>");
                 }
                 continue;
@@ -56,7 +57,9 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
             for (byte edge = 0; edge < 4; edge++) {
                 if ((path.Edges & (1 << edge)) != 0) continue;
 
-                var (localX, localZ, edgeYaw) = path.IsBinAddition ? GetBinEdgePlacement(edge) : GetLampEdgePlacement(edge);
+                var edgeOffset = GetEdgeOffset(path);
+                var (localX, localZ, edgeYaw) = GetEdgePlacement(edge, edgeOffset);
+
                 var position = new Vector3(path.TileX * WorldUnits.TileSize + localX, baseHeight, path.TileY * WorldUnits.TileSize + localZ);
                 var yaw = edgeYaw * (MathF.PI / 180.0f);
                 var rotation = Matrix4x4.CreateRotationY(yaw);
@@ -90,31 +93,27 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
                 region.Value.Instances.ToArray())).ToArray())).ToArray();
     }
 
-    private static (float X, float Z, float YawDegrees) GetLampEdgePlacement(byte edge)
+    private static float GetEdgeOffset(RctTilePathData pathData)
     {
-        var unit = WorldUnits.TileSize / 32.0f;
+        if (pathData.IsBenchAddition) return 5f / 32f;
+        if (pathData.IsBinAddition) return 5f / 32f;
+        if (pathData.IsLampAddition) return 1f / 32f;
 
-        return edge switch {
-            EdgeNorthEast => (2.0f * unit, 16.0f * unit, 90.0f),
-            EdgeSouthEast => (16.0f * unit, 30.0f * unit, 180.0f),
-            EdgeSouthWest => (30.0f * unit, 16.0f * unit, -90.0f),
-            EdgeNorthWest => (16.0f * unit, 2.0f * unit, 0.0f),
-            _ => throw new ArgumentOutOfRangeException(nameof(edge)),
-        };
+        return 0f;
     }
 
-    private static (float X, float Z, float YawDegrees) GetBinEdgePlacement(byte edge)
+    private static (float X, float Z, float YawDegrees) GetEdgePlacement(byte edge, float offset)
     {
-        const float unit = WorldUnits.TileSize / 32.0f;
-        const float offset = 5f;
-        const float center = 16f;
-        const float offsetInv = 32f - offset;
+        const float center = 0.5f * WorldUnits.TileSize;
+
+        var offsetMin = offset * WorldUnits.TileSize;
+        var offsetMax = (1f - offset) * WorldUnits.TileSize;
 
         return edge switch {
-            EdgeNorthEast => (offset * unit, center * unit, 90.0f),
-            EdgeSouthEast => (center * unit, offsetInv * unit, 180.0f),
-            EdgeSouthWest => (offsetInv * unit, center * unit, -90.0f),
-            EdgeNorthWest => (center * unit, offset * unit, 0.0f),
+            EdgeNorthEast => (offsetMin, center, 90.0f),
+            EdgeSouthEast => (center, offsetMax, 180.0f),
+            EdgeSouthWest => (offsetMax, center, -90.0f),
+            EdgeNorthWest => (center, offsetMin, 0.0f),
             _ => throw new ArgumentOutOfRangeException(nameof(edge)),
         };
     }
@@ -123,6 +122,7 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     {
         var first = mesh.Vertices[0].Position;
         var bounds = new AxisAlignedBounds(first, first);
+
         for (var i = 1; i < mesh.Vertices.Length; i++)
             bounds = bounds.Encapsulate(mesh.Vertices[i].Position);
 
@@ -133,6 +133,7 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     {
         var first = Vector3.Transform(new Vector3(bounds.Min.X, bounds.Min.Y, bounds.Min.Z), transform);
         var transformed = new AxisAlignedBounds(first, first);
+
         for (var corner = 1; corner < 8; corner++) {
             var point = new Vector3(
                 (corner & 1) == 0 ? bounds.Min.X : bounds.Max.X,

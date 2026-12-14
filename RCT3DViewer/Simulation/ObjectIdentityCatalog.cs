@@ -21,7 +21,7 @@ public sealed class ObjectIdentityCatalog
             var identifier = item.GetProperty("Identifier").GetString();
             var descriptor = item.GetProperty("Descriptor").GetString();
             var hash = item.GetProperty("Hash").GetUInt32();
-            if (category is not ("accessory" or "wall" or "surface" or "railing" or "ride") || identifier is null || descriptor is null)
+            if (category is not ("accessory" or "wall" or "small_scenery" or "surface" or "railing" or "ride") || identifier is null || descriptor is null)
                 throw new InvalidDataException("OpenRCT2 returned an invalid object identity record.");
 
             var key = (category, hash);

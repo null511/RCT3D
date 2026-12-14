@@ -1,13 +1,14 @@
 import configuration
 import json
 import os
-import shutil
 import sys
 import tempfile
 import zipfile
 
+from PIL import Image
 from exporter import Exporter
 from exporters.object_utils import sprite_record
+from exporters.Walls import Walls
 
 
 class Vehicles:
@@ -105,17 +106,22 @@ class Vehicles:
 
         with tempfile.TemporaryDirectory(prefix=".vehicle-sprites-", dir=output_dir) as staging:
             for view in views:
-                shutil.copyfile(
-                    os.path.join(raw_dir, view["source_file"]),
-                    os.path.join(staging, view["file"]),
-                )
+                view["mask_file"] = os.path.splitext(view["file"])[0] + "-mask.png"
+                with Image.open(os.path.join(raw_dir, view["source_file"])) as source:
+                    colour, mask = Walls.tint_sprite(source, {
+                        "hasPrimaryColour": True,
+                        "hasSecondaryColour": True,
+                        "hasTertiaryColour": True,
+                    })
+                colour.save(os.path.join(staging, view["file"]))
+                mask.save(os.path.join(staging, view["mask_file"]))
 
             sidecar = "reference_views.json"
 
             with open(os.path.join(staging, sidecar), "w", encoding="utf-8") as destination:
                 json.dump(references, destination, indent=2)
 
-            for filename in [view["file"] for view in views] + [sidecar]:
+            for filename in [name for view in views for name in (view["file"], view["mask_file"])] + [sidecar]:
                 os.replace(os.path.join(staging, filename), os.path.join(output_dir, filename))
 
         print(f"Exported {len(views)} primary vehicle views to {output_dir}.")

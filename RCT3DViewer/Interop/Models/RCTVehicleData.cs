@@ -35,4 +35,5 @@ public struct RctVehicleData
     public byte SpinPosition;
     public byte HasIndependentSpin;
     public byte IsReversed;
+    public byte TertiaryPaletteIndex;
 }
