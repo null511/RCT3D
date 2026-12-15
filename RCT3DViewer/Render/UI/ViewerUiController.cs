@@ -49,6 +49,7 @@ internal sealed class ViewerUiController(
     public bool WireframeEnabled => _wireframeEnabled;
     public bool TaaEnabled => settings.TaaEnabled;
     public bool BloomEnabled => settings.BloomEnabled;
+    public bool SsaoEnabled => settings.SsaoEnabled;
     public float BloomStrength => settings.BloomStrength;
     public bool ProfilingEnabled => profiler.ProfilingEnabled;
     public string? LoadedParkName => _loadedParkPath is null ? null : Path.GetFileName(_loadedParkPath);
@@ -95,8 +96,7 @@ internal sealed class ViewerUiController(
         set => profiler.RestoreView = value;
     }
 
-
-    public void ShowAudioError(string error) => settings.ShowAudioError(error);
+    public void SetSsaoSupport(bool supported) => settings.SsaoSupported = supported;
 
     public void ToggleDebug() => _showDebugPanel = !_showDebugPanel;
 
@@ -479,6 +479,6 @@ internal sealed class ViewerUiController(
 
 
     private static readonly string[] DebugViewOptions = {
-        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld"
+        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld", "SSAO"
     };
 }

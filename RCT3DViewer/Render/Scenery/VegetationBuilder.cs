@@ -6,7 +6,6 @@ namespace RCT3D.Render.Scenery;
 
 internal sealed class VegetationBuilder
 {
-    private const bool UseUpNormals = true;
     internal static readonly float PixelToWorld = WorldUnits.TileSize * MathF.Sqrt(2.0f) / 64.0f;
 
     private readonly Dictionary<uint, VegetationAssets> texturesByObjectIdHash = new();
@@ -155,19 +154,13 @@ internal sealed class VegetationBuilder
 
     private static void AddPlane(List<ImportedModelVertex> vertices, List<uint> indices, ImportedModelVertex[] frontVertices, float uMin, float uMax)
     {
-        if (UseUpNormals) {
-            for (var i = 0; i < frontVertices.Length; i++)
-                frontVertices[i].Normal = Vector3.UnitY;
-        }
-
         var firstVertex = (uint)vertices.Count;
         vertices.AddRange(frontVertices);
 
         foreach (var frontVertex in frontVertices) {
-            var n = UseUpNormals ? Vector3.UnitY : -frontVertex.Normal;
             vertices.Add(new ImportedModelVertex(
                 frontVertex.Position,
-                n,
+                -frontVertex.Normal,
                 new Vector2(uMin + uMax - frontVertex.TextureCoordinate.X, frontVertex.TextureCoordinate.Y)));
         }
 

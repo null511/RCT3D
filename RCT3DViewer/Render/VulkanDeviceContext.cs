@@ -33,6 +33,7 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
     public uint GraphicsQueueFamilyIndex { get; private set; }
     public KhrSwapchain? SwapchainExtension { get; private set; }
     public bool SupportsWireframe { get; private set; }
+    public bool SupportsSsao { get; private set; }
     public bool SupportsMultiDrawIndirect { get; private set; }
     public bool SupportsIndirectFirstInstance { get; private set; }
     public uint MaxDrawIndirectCount { get; private set; }
@@ -335,6 +336,7 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
                 throw new Exception("CRITICAL: Failed to instantiate Vulkan Logical Device.");
 
             LogicalDevice = logicalDevice;
+            SupportsSsao = deviceFeatures.ShaderStorageImageExtendedFormats && SsaoRenderTargets.SupportsFormats(this);
         }
         finally {
             Marshal.FreeHGlobal(swapchainExtensionPointer);
@@ -347,6 +349,21 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             throw new NotSupportedException("Vulkan Swapchain extension not available on device.");
 
         SwapchainExtension = swapchainExtensionApi;
+    }
+
+    public void NameSsaoImage(Image image)
+    {
+#if DEBUG
+        if (_debugUtils is null) return;
+        var name = stackalloc byte[] { (byte)'S', (byte)'S', (byte)'A', (byte)'O', 0 };
+        var info = new DebugUtilsObjectNameInfoEXT {
+            SType = StructureType.DebugUtilsObjectNameInfoExt,
+            ObjectType = ObjectType.Image,
+            ObjectHandle = image.Handle,
+            PObjectName = name,
+        };
+        _debugUtils.SetDebugUtilsObjectName(LogicalDevice, in info);
+#endif
     }
 
     public void Dispose()

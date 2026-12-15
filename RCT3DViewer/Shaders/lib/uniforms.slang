@@ -27,6 +27,7 @@ struct SceneUniforms {
 	uint shadowMappingEnabled;
 	uint taaEnabled;
 	float bloomStrength;
+	uint ssaoEnabled;
 };
 
 struct ShadowUniforms {
@@ -47,4 +48,5 @@ enum DebugView : uint {
 	SpecularSss = 6,
 	SpecularEmission = 7,
 	Whiteworld = 8,
+	Ssao = 9,
 };

@@ -40,10 +40,12 @@ VertexStageOutput vertexMain(VertexInput input)
 {
 	float3 localPosition = float3(input.position.x * input.colorBody.x,
 		input.colorTrim.y + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
+
 	float4 worldPosition = localPosition.x * input.transformRow0
 		+ localPosition.y * input.transformRow1
 		+ localPosition.z * input.transformRow2
 		+ input.transformRow3;
+
 	float3 worldNormal = input.normal.x * input.transformRow0.xyz
 		+ input.normal.y * input.transformRow1.xyz
 		+ input.normal.z * input.transformRow2.xyz;

@@ -13,14 +13,20 @@ internal sealed class ComputePipelineLibrary : IDisposable
             Add(context, uniformLayout, "pre/sky_multiscatter", 1, 1);
             Add(context, uniformLayout, "post/sky_view", 2, 1);
             Add(context, uniformLayout, "post/sky_irradiance", 3, 1);
-            Add(context, uniformLayout, "post/composite", 9, 1, true);
+            if (context.SupportsSsao) {
+                Add(context, uniformLayout, "post/ssao_depth", 2, 1);
+                Add(context, uniformLayout, "post/ssao_reduce", 1, 1);
+                Add(context, uniformLayout, "post/ssao_evaluate", 2, 1);
+                Add(context, uniformLayout, "post/ssao_denoise", 1, 1);
+            }
+            Add(context, uniformLayout, "post/composite", 10, 1, true);
             Add(context, uniformLayout, "post/taa_resolve", 4, 2);
             Add(context, uniformLayout, "post/taa_sharpen", 1, 1);
             Add(context, uniformLayout, "post/bloom_down", 1, 1);
             Add(context, uniformLayout, "post/bloom_up", 1, 1);
             Add(context, uniformLayout, "post/bloom_composite", 2, 1);
             Add(context, uniformLayout, "post/tonemap", 1, 1);
-            Add(context, uniformLayout, "post/debug", 4, 1);
+            Add(context, uniformLayout, "post/debug", 5, 1);
         }
         catch {
             Dispose();

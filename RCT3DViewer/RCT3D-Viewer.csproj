@@ -74,6 +74,7 @@
 
   <ItemGroup>
     <UpToDateCheckInput Include="Shaders\**\*.slang" Set="Shaders" />
+    <None Include="..\licenses\XeGTAO.txt" Link="licenses\XeGTAO.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <UpToDateCheckOutput Include="$(IntermediateOutputPath)ShaderCompilation.stamp" Set="Shaders" />
     <UpToDateCheckInput Include="..\OpenRCT2\src\rct3dviewer\*.cpp;..\OpenRCT2\src\rct3dviewer\*.h" Set="OpenRCT2Adapter" />
     <UpToDateCheckOutput Include="$(OpenRCT2AdapterDll)" Set="OpenRCT2Adapter" />

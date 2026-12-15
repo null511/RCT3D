@@ -18,4 +18,5 @@ public struct SceneUniforms
     public uint ShadowMappingEnabled;
     public uint TaaEnabled;
     public float BloomStrength;
+    public uint SsaoEnabled;
 }

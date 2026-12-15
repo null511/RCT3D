@@ -25,9 +25,10 @@ import lib.shadow;
 [[vk::binding(6, 1)]] Texture2D<float4> texSkyIrradiance;
 [[vk::binding(7, 1)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 1)]] Texture2D<float4> waterStaging;
-[[vk::binding(9, 1)]] SamplerState linearSampler;
-[[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
-[[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+[[vk::binding(9, 1)]] Texture2D<float> ssaoVisibility;
+[[vk::binding(10, 1)]] SamplerState linearSampler;
+[[vk::binding(11, 1)]] SamplerComparisonState linearShadowSampler;
+[[vk::binding(12, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -38,10 +39,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
     float depth = defer_depth.Load(pos);
     float3 color;
 
-    float2 samplePosition = float2(globalPos) + 0.5 - sceneUniforms.taa_jitter;
-    float2 uv = samplePosition / float2(sceneUniforms.renderDimensions);
-
-    float3 viewPosition = mul_project(float3(uv * 2.0 - 1.0, depth), cameraUniforms.projectionInverse);
+    float3 viewPosition = reconstructViewPosition(globalPos, depth, sceneUniforms.renderDimensions,
+        cameraUniforms.projectionInverse, sceneUniforms.taa_jitter);
     float3 worldPosition = mul(float4(viewPosition, 1.0), cameraUniforms.viewInverse).xyz;
     float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
 
@@ -127,8 +126,11 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         color = ambientLight;
 
         if (ao > 0.0) {
-            color = ambientLight * (1.0 - fresnel_sky) * ao;
+            color *= (1.0 - fresnel_sky) * ao;
         }
+
+        if (sceneUniforms.ssaoEnabled != 0)
+            color *= ssaoVisibility.Load(pos);
 
         color += (1.0 - fresnel_sun) * (diffuseNdotL / PI) * sunLight * shadowVisibility;
         // color += (1.0 - fresnel_moon) * (diffuseNdotL / PI) * moonLight * shadowVisibility;

@@ -98,6 +98,7 @@ internal sealed unsafe class FrameRenderer(
 
         var extent = resources.SwapchainExtent;
         var deferredTargets = resources.DeferredTargets!;
+        var ssaoEnabled = ui.SsaoEnabled && deferredTargets.Ssao is not null;
         var deferredPassResources = resources.DeferredPassResources!;
         var aspect = (float)extent.Width / extent.Height;
         var view = camera.GetViewMatrix();
@@ -217,6 +218,7 @@ internal sealed unsafe class FrameRenderer(
             ShadowMappingEnabled = ui.ShadowMappingEnabled ? 1u : 0u,
             TaaEnabled = ui.TaaEnabled ? 1u : 0u,
             BloomStrength = ui.BloomStrength,
+            SsaoEnabled = ssaoEnabled ? 1u : 0u,
         };
 
         ShadowUniforms shadowUniforms = new() {
@@ -635,6 +637,9 @@ internal sealed unsafe class FrameRenderer(
         Vk.CmdEndRenderPass(commandBuffer);
 
         Profile.AddMainGeometryTime(mainGeometryStart);
+        if (ssaoEnabled)
+            deferredPassResources.Ssao!.Record(commandBuffer, uniformDescriptorSet);
+
         if (ui.ShadowMappingEnabled || !shadowMapInitialized) {
             var shadowsStart = Profile.Timestamp();
             RecordShadowPass(commandBuffer, uniformDescriptorSet, currentFrame, terrainMesh, pathMesh, trackMesh,
@@ -693,7 +698,7 @@ internal sealed unsafe class FrameRenderer(
         primaryReadIndex = 0;
         var compositeOutput = deferredTargets.Primary(primaryReadIndex).Image;
         BeginPostWrite(commandBuffer, compositeOutput, primaryInitialized[primaryReadIndex], PrimaryReaderStages);
-        deferredPassResources.Composite.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
+        deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;
 
@@ -708,7 +713,7 @@ internal sealed unsafe class FrameRenderer(
 
         if (ui.DebugView != 0)
             RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
-                deferredPassResources.Debug, primaryReadIndex);
+                deferredPassResources.Debug, primaryReadIndex + (ssaoEnabled ? 2 : 0));
         else if (ui.TaaEnabled)
             RecordPostPass(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets,
                 deferredPassResources.TaaSharpen, primaryReadIndex);

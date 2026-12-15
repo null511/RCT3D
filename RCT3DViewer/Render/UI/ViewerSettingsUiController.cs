@@ -18,11 +18,10 @@ internal sealed class ViewerSettingsUiController
     private bool audioMuted;
     private float effectsVolume = 1.0f;
     private float musicVolume = 1.0f;
-    private string? audioError;
-    private bool showAudioError;
     private bool showGraphicsOptions;
     private bool taaEnabled;
     private bool bloomEnabled;
+    private bool ssaoEnabled;
     private float bloomStrength;
     private bool performanceOverlay;
     private float fieldOfView;
@@ -43,6 +42,8 @@ internal sealed class ViewerSettingsUiController
 
     public bool TaaEnabled => taaEnabled;
     public bool BloomEnabled => bloomEnabled;
+    public bool SsaoSupported { get; set; }
+    public bool SsaoEnabled => SsaoSupported && ssaoEnabled;
     public float BloomStrength => bloomStrength;
     public bool PerformanceOverlay => performanceOverlay;
     public float LookAheadDistance => lookAheadDistance;
@@ -77,7 +78,7 @@ internal sealed class ViewerSettingsUiController
             appliedAudioOptions = audioOptionsStore.Load();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) {
-            ShowAudioError($"Could not load audio settings: {ex.Message}");
+            logger.LogWarning(ex, "Could not load audio settings");
         }
 
         RestoreAudioOptions();
@@ -85,6 +86,7 @@ internal sealed class ViewerSettingsUiController
         var settings = graphicsOptionsStore.Load();
         taaEnabled = settings.TaaEnabled;
         bloomEnabled = settings.BloomEnabled;
+        ssaoEnabled = settings.SsaoEnabled;
         bloomStrength = settings.BloomStrength;
         performanceOverlay = settings.PerformanceOverlay;
         fieldOfView = settings.FieldOfView;
@@ -102,12 +104,6 @@ internal sealed class ViewerSettingsUiController
         appliedGraphicsOptions = settings;
     }
 
-    public void ShowAudioError(string error)
-    {
-        logger.LogWarning("Audio: {AudioError}", error);
-        audioError = error;
-        showAudioError = true;
-    }
 
     public void CloseScreenWindows(Action<float> applyFieldOfView)
     {
@@ -152,6 +148,13 @@ internal sealed class ViewerSettingsUiController
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref taaEnabled);
                 ImGui.Checkbox("Bloom", ref bloomEnabled);
+                ImGui.BeginDisabled(!SsaoSupported);
+                var displayedSsao = SsaoEnabled;
+                if (ImGui.Checkbox("SSAO", ref displayedSsao))
+                    ssaoEnabled = displayedSsao;
+                ImGui.EndDisabled();
+                if (!SsaoSupported)
+                    ImGui.TextDisabled("SSAO requires GPU support for its Vulkan storage images.");
                 ImGui.SliderFloat("Bloom Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.Checkbox("Performance Overlay", ref performanceOverlay);
                 if (ImGui.SliderFloat("FOV", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
@@ -195,8 +198,6 @@ internal sealed class ViewerSettingsUiController
                 CancelGraphicsOptionsEdit(applyFieldOfView);
         }
 
-        UiMessages.DrawError("Audio error", ref showAudioError, audioError ?? string.Empty);
-
         if (showAudioOptions) {
             var wasOpen = showAudioOptions;
             if (ImGui.Begin("Audio Options", ref showAudioOptions, ImGuiWindowFlags.AlwaysAutoResize)) {
@@ -211,7 +212,7 @@ internal sealed class ViewerSettingsUiController
                         showAudioOptions = false;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                        ShowAudioError($"Could not save audio settings: {ex.Message}");
+                        logger.LogWarning(ex, "Could not save audio settings");
                     }
                 }
                 ImGui.SameLine();
@@ -236,6 +237,7 @@ internal sealed class ViewerSettingsUiController
     {
         taaEnabled = appliedGraphicsOptions.TaaEnabled;
         bloomEnabled = appliedGraphicsOptions.BloomEnabled;
+        ssaoEnabled = appliedGraphicsOptions.SsaoEnabled;
         bloomStrength = appliedGraphicsOptions.BloomStrength;
         performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
         fieldOfView = appliedGraphicsOptions.FieldOfView;
@@ -275,6 +277,7 @@ internal sealed class ViewerSettingsUiController
     private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
         TaaEnabled = taaEnabled,
         BloomEnabled = bloomEnabled,
+        SsaoEnabled = ssaoEnabled,
         BloomStrength = bloomStrength,
         PerformanceOverlay = performanceOverlay,
         FieldOfView = fieldOfView,

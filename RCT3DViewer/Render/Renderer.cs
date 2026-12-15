@@ -94,6 +94,10 @@ internal sealed class Renderer : IDisposable
         logger.LogInformation("Initializing graphics subsystems via Silk.NET Vulkan");
 
         renderResources.Initialize();
+        var ssaoSupported = renderResources.DeviceContext!.SupportsSsao;
+        ui.SetSsaoSupport(ssaoSupported);
+        if (!ssaoSupported)
+            logger.LogInformation("SSAO is unavailable on the selected Vulkan device: required storage image support is missing.");
         inputController.Initialize();
         activeScreen = menuScreen;
 

@@ -9,6 +9,7 @@ internal sealed class DeferredPassResources : IDisposable
         (primaryRead * 2 + historyWrite) * 2 + (historyValid ? 0 : 1);
 
     public ComputePassResources Composite { get; }
+    public SsaoPassResources? Ssao { get; }
     public ComputePassResources SkyTransmit { get; }
     public ComputePassResources SkyMultiscatter { get; }
     public ComputePassResources SkyView { get; }
@@ -26,6 +27,7 @@ internal sealed class DeferredPassResources : IDisposable
     public DeferredPassResources(VulkanDeviceContext context, RenderPass swapchainRenderPass, DeferredRenderTargets targets, SkyRenderTargets skyTargets, UniformBufferResources uniformBuffers)
     {
         ComputePassResources? composite = null;
+        SsaoPassResources? ssao = null;
         ComputePassResources? skyTransmit = null;
         ComputePassResources? skyMultiscatter = null;
         ComputePassResources? skyView = null;
@@ -57,37 +59,28 @@ internal sealed class DeferredPassResources : IDisposable
                 new[] { skyTargets.SkyIrradianceView },
                 new[] { new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General } });
 
+            // Disabled frames bind an already readable image; neither shader samples this slot when SSAO is off.
+            var ssaoView = targets.AlbedoView;
+            if (targets.Ssao is { } ssaoTargets) {
+                ssao = new SsaoPassResources(context, targets, uniformBuffers.DescriptorSetLayout);
+                ssaoView = ssaoTargets.VisibilityView;
+            }
+
+            ImageView[] compositeInputs = [
+                targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.DepthView,
+                skyTargets.SkyTransmitView, skyTargets.SkyViewView, skyTargets.SkyIrradianceView,
+                targets.ShadowTargets!.CascadeDepthView, targets.WaterStagingView,
+            ];
+            ImageLayout[] compositeLayouts = [
+                ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.General, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.ShaderReadOnlyOptimal,
+            ];
+            var primaryZero = targets.Primary(0).View;
             composite = new ComputePassResources(context, "post/composite", uniformBuffers.DescriptorSetLayout,
-                new[] {
-                    new[] {
-                        targets.AlbedoView,
-                        targets.NormalsView,
-                        targets.SpecularView,
-                        targets.DepthView,
-                        skyTargets.SkyTransmitView,
-                        skyTargets.SkyViewView,
-                        skyTargets.SkyIrradianceView,
-                        targets.ShadowTargets!.CascadeDepthView,
-                        targets.WaterStagingView,
-                    },
-                },
-                new[] {
-                    targets.Primary(0).View,
-                },
-                new[] {
-                    new[] {
-                        ImageLayout.ShaderReadOnlyOptimal,
-                        ImageLayout.ShaderReadOnlyOptimal,
-                        ImageLayout.ShaderReadOnlyOptimal,
-                        ImageLayout.DepthStencilReadOnlyOptimal,
-                        ImageLayout.ShaderReadOnlyOptimal,
-                        ImageLayout.ShaderReadOnlyOptimal,
-                        ImageLayout.General,
-                        ImageLayout.DepthStencilReadOnlyOptimal,
-                        ImageLayout.ShaderReadOnlyOptimal,
-                    },
-                },
-                useComparisonSampler: true);
+                [[.. compositeInputs, targets.AlbedoView], [.. compositeInputs, ssaoView]],
+                [primaryZero, primaryZero], [compositeLayouts, compositeLayouts], useComparisonSampler: true);
 
             var primaryInputs = new[] { new[] { targets.Primary(0).View }, new[] { targets.Primary(1).View } };
             var primaryOutputs = new[] { targets.Primary(1).View, targets.Primary(0).View };
@@ -143,15 +136,16 @@ internal sealed class DeferredPassResources : IDisposable
             }
             tonemap = new ComputePassResources(context, "post/tonemap", uniformBuffers.DescriptorSetLayout, primaryInputs, primaryOutputs);
             
+            ImageView[] DebugInputs(int primary, ImageView ao) =>
+                [targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.Primary(primary).View, ao];
             debug = new ComputePassResources(context, "post/debug", uniformBuffers.DescriptorSetLayout,
-                new[] {
-                    new[] { targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.Primary(0).View },
-                    new[] { targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.Primary(1).View }
-                }, primaryOutputs);
+                [DebugInputs(0, targets.AlbedoView), DebugInputs(1, targets.AlbedoView), DebugInputs(0, ssaoView), DebugInputs(1, ssaoView)],
+                [primaryOutputs[0], primaryOutputs[1], primaryOutputs[0], primaryOutputs[1]]);
 
             final = new FullscreenPassResources(context, swapchainRenderPass, "post/final", uniformBuffers.DescriptorSetLayout, primaryInputs);
 
             Composite = composite;
+            Ssao = ssao;
             SkyTransmit = skyTransmit;
             SkyMultiscatter = skyMultiscatter;
             SkyView = skyView;
@@ -167,6 +161,7 @@ internal sealed class DeferredPassResources : IDisposable
         }
         catch {
             composite?.Dispose();
+            ssao?.Dispose();
             skyTransmit?.Dispose();
             skyMultiscatter?.Dispose();
             skyView?.Dispose();
@@ -194,6 +189,7 @@ internal sealed class DeferredPassResources : IDisposable
         TaaSharpen.Dispose();
         TaaResolve.Dispose();
         Composite.Dispose();
+        Ssao?.Dispose();
         SkyIrradiance.Dispose();
         SkyView.Dispose();
         SkyMultiscatter.Dispose();

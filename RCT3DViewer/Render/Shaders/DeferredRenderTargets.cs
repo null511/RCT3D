@@ -31,6 +31,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public Framebuffer WaterFramebuffer { get; private set; }
     public ShadowRenderTargets? ShadowTargets { get; private set; }
     public BloomRenderTargets? Bloom { get; private set; }
+    public SsaoRenderTargets? Ssao { get; private set; }
 
 
     public DeferredRenderTargets(VulkanDeviceContext context)
@@ -120,6 +121,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private void CreateImages()
     {
         Bloom = new BloomRenderTargets(_context, Extent);
+        if (_context.SupportsSsao)
+            Ssao = new SsaoRenderTargets(_context, Extent);
         var albedo = CreateColorImage(Format.R8G8B8A8Srgb);
         AlbedoView = albedo.View;
 
@@ -283,10 +286,9 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
                 SrcSubpass = Vk.SubpassExternal,
                 DstSubpass = 0,
                 SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit,
+                DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
                 SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
                 DstAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
-                DependencyFlags = DependencyFlags.ByRegionBit
             },
             GBufferToShaderDependency()
         };
@@ -331,19 +333,17 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
                 SrcSubpass = Vk.SubpassExternal,
                 DstSubpass = 0,
                 SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit,
+                DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
                 SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
-                DstAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentReadBit,
-                DependencyFlags = DependencyFlags.ByRegionBit
+                DstAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
             },
             new SubpassDependency {
                 SrcSubpass = 0,
                 DstSubpass = Vk.SubpassExternal,
-                SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit,
+                SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.LateFragmentTestsBit,
                 DstStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit,
-                SrcAccessMask = AccessFlags.ColorAttachmentWriteBit,
+                SrcAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
                 DstAccessMask = AccessFlags.ShaderReadBit,
-                DependencyFlags = DependencyFlags.ByRegionBit
             }
         };
 
@@ -431,11 +431,10 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private static SubpassDependency GBufferToShaderDependency() => new() {
         SrcSubpass = 0,
         DstSubpass = Vk.SubpassExternal,
-        SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.LateFragmentTestsBit,
+        SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
         DstStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit,
         SrcAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
         DstAccessMask = AccessFlags.ShaderReadBit,
-        DependencyFlags = DependencyFlags.ByRegionBit
     };
 
     private static void Check(Result result, string operation)
@@ -480,6 +479,8 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
         Bloom?.Dispose();
         Bloom = null;
+        Ssao?.Dispose();
+        Ssao = null;
         foreach (var (_, _, view) in _colorImages)
             if (view.Handle != 0) vk.DestroyImageView(device, view, null);
 

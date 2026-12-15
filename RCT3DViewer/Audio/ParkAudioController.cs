@@ -4,7 +4,7 @@ using RCT3D.Render;
 using RCT3D.Render.Park;
 using RCT3D.Render.UI;
 using RCT3D.Simulation;
-using System.Collections.Concurrent;
+using Serilog;
 using System.Numerics;
 
 namespace RCT3D.Audio;
@@ -21,7 +21,6 @@ internal sealed class ParkAudioController : IDisposable
     private readonly Dictionary<ushort, MusicState> musicStates = new();
     private readonly HashSet<string> activeSources = new();
     private readonly HashSet<string> reportedFailures = new();
-    private readonly ConcurrentQueue<string> errors = new();
 
     private AudioEngine? engine;
     private long generation = -1;
@@ -42,18 +41,17 @@ internal sealed class ParkAudioController : IDisposable
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException or NotSupportedException or BadImageFormatException) {
             disabled = true;
-            ui.ShowAudioError($"Audio playback is unavailable: {ex.Message}");
+            Log.Warning(ex, "Audio playback is unavailable");
         }
     }
 
     public void Update(CameraManager camera, ParkSceneController scene, FramePerformanceStatistics? statistics)
     {
-        while (errors.TryDequeue(out var error)) ui.ShowAudioError(error);
         if (disabled || engine is null) return;
         if (engine.WorkerFailure is { } failure) {
             disabled = true;
             if (statistics is not null) statistics.AudioWorker = new TimingStatistics(0, null, null);
-            ui.ShowAudioError($"Audio playback stopped: {failure.Message}");
+            Log.Warning(failure, "Audio playback stopped");
             return;
         }
         if (Volatile.Read(ref workerStopped)) {
@@ -102,7 +100,7 @@ internal sealed class ParkAudioController : IDisposable
             UpdateCore(frame);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or NotSupportedException) {
-            errors.Enqueue($"Audio playback stopped: {ex.Message}");
+            Log.Warning(ex, "Audio playback stopped");
             Volatile.Write(ref workerStopped, true);
             engine!.StopAll();
         }
@@ -299,7 +297,7 @@ internal sealed class ParkAudioController : IDisposable
 
     private void ReportOnce(string key, string error)
     {
-        if (reportedFailures.Add(key)) errors.Enqueue(error);
+        if (reportedFailures.Add(key)) Log.Warning("{AudioFailure}", error);
     }
 
     private void Reset()

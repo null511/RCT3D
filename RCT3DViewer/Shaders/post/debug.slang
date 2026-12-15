@@ -8,7 +8,8 @@ import lib.octohedral;
 [[vk::binding(1, 1)]] Texture2D<float4> defer_normals;
 [[vk::binding(2, 1)]] Texture2D<float4> defer_specular;
 [[vk::binding(3, 1)]] Texture2D<float4> primaryInput;
-[[vk::binding(5, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
+[[vk::binding(4, 1)]] Texture2D<float> ssaoVisibility;
+[[vk::binding(6, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> primaryOutput;
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -41,6 +42,11 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         case DebugView.SpecularEmission:
             float emission = frac(specularMap.a);
             color = float3(emission, emission, emission);
+            break;
+        case DebugView.Ssao:
+            color = 1.0;
+            if (sceneUniforms.ssaoEnabled != 0)
+                color = ssaoVisibility.Load(int3(globalPos, 0));
             break;
     }
 
