@@ -136,6 +136,8 @@ MSBuild .\RCT3DViewer\RCT3D-Viewer.csproj /restore /p:Configuration=Release /p:B
 
 Both release jobs use `packaging/archive-release.py` to validate the published files, collect license notices, and build the platform archive without modifying the publish directory. The script uses Python's standard library and runs on the target operating system.
 
+The Ubuntu job installs `nlohmann-json3-dev` for the `libopenrct2` build. It supplies headers only and is not required to run the extracted viewer.
+
 In GitHub Actions, manually run **Package release** against the desired ref with a numeric version such as `0.1.0`. Leave `build_only` enabled (the default) to download and inspect the `release-assets` artifact without creating a tag or draft. After validating both archives, run with `build_only` disabled and a version whose tag (`v0.1.0`, for example) and release do not already exist. Both builds must pass before the workflow creates a draft with the binary archives, matching source archives, and `SHA256SUMS`. The repository must allow the release job's `GITHUB_TOKEN` to create the tag and draft.
 
 Before publishing the draft, verify the checksums, launch and load a park from both extracted archives, and record the OpenRCT2 data version used. Review applicable licenses, redistribution rights, and corresponding-source obligations. Nothing publishes automatically. If drafting fails after the tag or draft was created, inspect the partial state; remove only that draft and tag before retrying the same version, or use a new version. The workflow never overwrites existing releases or tags.
