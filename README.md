@@ -189,6 +189,16 @@ Only matching models are rendered; unmatched accessories are skipped. Asset warn
 
 Wall scenery models are discovered once at application startup under `RCT3DViewer\Assets\scenery_wall\<edition>.<object-name>`. For example, `scenery_wall\rct2.wfw1` maps to the OpenRCT2 object ID `rct2.scenery_wall.wfw1`. Each supported directory can contain `flat.glb`, `diagonal.glb`, or both; available variants share external textures rather than using textures from the GLBs. The optional `color.png` supplies albedo and opacity, and `mask.png` uses red, green, and blue for the primary, secondary, and tertiary OpenRCT2 palette colors. Missing color maps use white, and missing masks use black (no recolouring).
 
+The optional `scenery_wall\redirect.json` remaps wall object IDs to directly loaded wall assets without duplicating models or textures. For example:
+
+```json
+{
+  "rct1.roman_column_wall": "rct2.wc3"
+}
+```
+
+This makes `rct1.scenery_wall.roman_column_wall` reuse `rct2.scenery_wall.wc3`. Keys and values accept either `<edition>.<name>` or `<edition>.scenery_wall.<name>`, with case-sensitive identifiers. A valid redirect overrides the source's own asset directory. Redirects do not chain: targets always refer to directly loaded assets, independently of mapping order. An unavailable target logs a warning and leaves the original source lookup unchanged. Invalid JSON, invalid identifiers, non-string targets, duplicate normalized sources, and hash collisions report errors. Park-boundary assets cannot be targeted. Restart the application after editing redirects. Redirected walls retain their native placement and recolouring and use the target's available variants; missing variants are not substituted. The supplied `rct2.wc3` asset currently provides only `flat.glb`, so sloped Roman-column walls remain unsupported.
+
 Optional unpacked PBR textures are `normal.png`, `occlusion.png`, `height.png`, `roughness.png`, `metalness.png`, `sss.png`, and `emission.png`. All present wall textures must have matching dimensions. Normal is tangent-space XYZ in RGB; the scalar maps use their red channel. They are packed into the same renderer maps used by pre-packed materials: normal X/Y, occlusion and height in normal RGBA, and roughness, metalness, SSS and emission in specular RGBA. Missing maps default to neutral normal XY (128, 128), occlusion 255, height 0, roughness 255, metalness 0, SSS 0, and emission 0. Emission is capped at 254 to match the renderer's encoding. Height is loaded but currently has no visual effect. Wall directories use these separate maps, not `_n` or `_s` companions.
 
 Models retain their authored scale and centered edge origin: Y is up, X spans one three-unit tile edge, and Z is thickness. The diagonal variant must rise along local +X; it is rotated 180 degrees around Y when needed to reverse its rise. Walls are placed inside their owning tile with a shared 0.0625-world-unit inset from the tile edge. Missing models are skipped and logged when requested by a park, once per asset and variant; a different variant is not substituted. Invalid models or textures report an asset-loading error.

@@ -6,10 +6,12 @@ namespace RCT3D.Render.Rides.Supports.Builders;
 
 internal sealed class MetalBoxedSupportMeshBuilder : IRideSupportMeshBuilder
 {
-    private const float FootingHalfWidth = 0.20f;
+    private const float FootingHalfWidth = 0.30f;
     private const float FootingHalfHeight = 0.24f;
-    private const float ColumnHalfWidth = 0.10f;
+
+    private const float ColumnHalfWidth = 0.20f;
     private const float ColumnTopThickness = 0.08f;
+
     private const float SupportSurfaceOffset = -0.2f;
 
     private static readonly TrackRailSpecularData supportSpecular = new(150, 190);

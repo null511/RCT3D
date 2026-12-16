@@ -169,6 +169,8 @@ internal static class TrackCenterlineGeometry
 
         var isUpTransition = pieceType is RctTrackElementType.LeftBankToUp25
             or RctTrackElementType.RightBankToUp25
+            or RctTrackElementType.LeftBankToLeftQuarterTurn3TilesUp25
+            or RctTrackElementType.RightBankToRightQuarterTurn3TilesUp25
             or RctTrackElementType.Up25ToLeftBank
             or RctTrackElementType.Up25ToRightBank
             or RctTrackElementType.DiagLeftBankToUp25

@@ -1,0 +1,11 @@
+{
+  "cars": [
+    {
+      "model": "InvertedCoasterTrain.glb",
+      "seats": [
+        { "position": [  0.3, -0.6,  0.2 ] },
+        { "position": [ -0.3, -0.6,  0.2 ] }
+      ]
+    }
+  ]
+}

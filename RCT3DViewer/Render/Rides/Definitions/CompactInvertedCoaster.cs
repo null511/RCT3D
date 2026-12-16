@@ -14,43 +14,46 @@ internal sealed class CompactInvertedCoaster : RideDefinition
     public CompactInvertedCoaster() : base(RctRideType.CompactInvertedCoaster)
     {
         SmoothMovement = true;
-        CenterlineHeightOffset = 3.0f;
-        //Vehicles.LocalOffset = -0.5f;
+        CenterlineHeightOffset = 2.5f;
 
         SupportStyle = RideSupportStyle.MetalTubesInverted;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 0.8f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)
     {
-        const float railSeparation = 0.42f;
-        const float railCenterY = 0.12f;
-        const float railRadius = 0.05f;
+        const float railHalfSeparation = 0.6f;
+        const float railCenterY = 0f;
+        const float railRadius = 0.075f;
+
+        const float spineRadius = 0.175f;
 
         var part = new TrackPart {
             BraceInterval = 0.6f,
         };
 
         // left
-        part.AppendRailPart.Circle(-railSeparation, railCenterY, railRadius, 5, shape => {
+        part.AppendRailPart.Circle(-railHalfSeparation, railCenterY, railRadius, 5, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = paintSpecular;
         });
 
         // right
-        part.AppendRailPart.Circle( railSeparation, railCenterY, railRadius, 5, shape => {
+        part.AppendRailPart.Circle( railHalfSeparation, railCenterY, railRadius, 5, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = paintSpecular;
         });
 
         // center
-        part.AppendRailPart.Circle(0f, railCenterY + 0.32f, 0.18f, 6, shape => {
+        part.AppendRailPart.Circle(0f, railCenterY + 0.40f, spineRadius, 6, shape => {
             shape.Swatch = TrackRailSwatch.Main;
             shape.Specular = paintSpecular;
         });
 
-        var braceWidth = railSeparation + 0.08f;
+        var braceWidth = railHalfSeparation + 0.08f;
 
         // left
         part.AppendBracePart.Cylinder(

@@ -124,6 +124,8 @@ internal sealed class TrackPieceBuilderCatalog
             RctTrackElementType.BankedRightQuarterTurn5Tiles,
             RctTrackElementType.FlatToLeftBank,
             RctTrackElementType.FlatToRightBank,
+            RctTrackElementType.LeftBankToLeftQuarterTurn3TilesUp25,
+            RctTrackElementType.RightBankToRightQuarterTurn3TilesUp25,
             RctTrackElementType.LeftBankedQuarterTurn3TileDown25,
             RctTrackElementType.LeftBankedQuarterTurn3Tiles,
             RctTrackElementType.LeftBankedQuarterTurn3TileUp25,
