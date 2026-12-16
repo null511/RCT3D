@@ -74,6 +74,7 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
 
     public RenderRegionIndexRange? Terrain { get; set; }
     public RenderRegionIndexRange? Water { get; set; }
+    public RenderRegionIndexRange? TrackWater { get; set; }
     public RenderRegionIndexRange? Paths { get; set; }
     public RenderRegionIndexRange? PathSurfaces { get; set; }
     public RenderRegionIndexRange? PathSupports { get; set; }

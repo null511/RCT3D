@@ -50,9 +50,10 @@ VertexStageOutput vertexMain(VertexInput input)
 }
 
 [shader("fragment")]
-float4 fragmentMain(VertexStageOutput input) : SV_Target
+float4 fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFrontFace) : SV_Target
 {
     float3 normal = normalize(input.normal);
+    if (!isFrontFace) normal = -normal;
 
     // shadow
     float3 sunDir = normalize(sceneUniforms.sunDirection.xyz);

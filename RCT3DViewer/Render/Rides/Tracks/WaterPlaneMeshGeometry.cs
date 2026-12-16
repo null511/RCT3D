@@ -40,12 +40,12 @@ internal sealed class WaterPlaneMeshGeometry
                 var nextStation = checked(current + (uint)profile.Length);
 
                 indices.Add(current);
-                indices.Add(nextStation);
                 indices.Add(nextStation + 1);
+                indices.Add(nextStation);
 
                 indices.Add(current);
-                indices.Add(nextStation + 1);
                 indices.Add(current + 1);
+                indices.Add(nextStation + 1);
             }
         }
     }

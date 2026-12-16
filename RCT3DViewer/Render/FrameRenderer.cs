@@ -663,32 +663,48 @@ internal sealed unsafe class FrameRenderer(
         Vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
 
-        if (waterMesh is { Indices.Length: > 0 } && geometry.WaterGraphicsResources is { IndexCount: > 0 } waterResources) {
-            visibleWaterRegions.Clear();
-
-            foreach (var region in parkRegions) {
-                if (region.CameraVisible && region.Water.HasValue)
-                    visibleWaterRegions.Add(region);
-            }
-
-            waterRegionDepthComparer.CameraPosition = cameraPosition;
-            visibleWaterRegions.Sort(waterRegionDepthComparer);
-
+        if (waterMesh is not null && geometry.WaterGraphicsResources is { } waterResources
+            && (waterResources.IndexCount > 0 || waterResources.TrackIndexCount > 0)) {
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, waterResources.Pipeline);
 
             var waterDescriptorSets = stackalloc DescriptorSet[2];
             waterDescriptorSets[0] = uniformDescriptorSet;
             waterDescriptorSets[1] = waterResources.SkyDescriptorSet;
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, waterResources.PipelineLayout, 0, 2, waterDescriptorSets, 0, null);
-            
-            var waterVertexBuffer = waterResources.VertexBuffer;
-            Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in waterVertexBuffer, in offset);
-            Vk.CmdBindIndexBuffer(commandBuffer, waterResources.IndexBuffer, 0, IndexType.Uint32);
 
-            foreach (var region in visibleWaterRegions) {
-                var range = region.Water!.Value;
-                Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
-                Profile.CountDraw(RendererWorkCategory.Other, range.IndexCount);
+            // Terrain water cannot visibly overlap itself or appear in front of track water.
+            if (waterResources.IndexCount > 0) {
+                var waterVertexBuffer = waterResources.VertexBuffer;
+                Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in waterVertexBuffer, in offset);
+                Vk.CmdBindIndexBuffer(commandBuffer, waterResources.IndexBuffer, 0, IndexType.Uint32);
+
+                foreach (var region in parkRegions) {
+                    if (region.CameraVisible && region.Water is { } range) {
+                        Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
+                        Profile.CountDraw(RendererWorkCategory.Other, range.IndexCount);
+                    }
+                }
+            }
+
+            if (waterResources.TrackIndexCount > 0) {
+                visibleWaterRegions.Clear();
+                foreach (var region in parkRegions) {
+                    if (region.CameraVisible && region.RidesInRange && region.TrackWater.HasValue)
+                        visibleWaterRegions.Add(region);
+                }
+
+                waterRegionDepthComparer.CameraPosition = cameraPosition;
+                visibleWaterRegions.Sort(waterRegionDepthComparer);
+
+                var trackWaterVertexBuffer = waterResources.TrackVertexBuffer;
+                Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in trackWaterVertexBuffer, in offset);
+                Vk.CmdBindIndexBuffer(commandBuffer, waterResources.TrackIndexBuffer, 0, IndexType.Uint32);
+
+                foreach (var region in visibleWaterRegions) {
+                    var range = region.TrackWater!.Value;
+                    Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
+                    Profile.CountDraw(RendererWorkCategory.Other, range.IndexCount);
+                }
             }
         }
 
@@ -1246,8 +1262,8 @@ internal sealed unsafe class FrameRenderer(
 
         public int Compare(ParkRenderRegion? left, ParkRenderRegion? right)
         {
-            var leftCenter = left!.Water!.Value.Bounds.Center;
-            var rightCenter = right!.Water!.Value.Bounds.Center;
+            var leftCenter = left!.TrackWater!.Value.Bounds.Center;
+            var rightCenter = right!.TrackWater!.Value.Bounds.Center;
             return Vector3.DistanceSquared(CameraPosition, rightCenter)
                 .CompareTo(Vector3.DistanceSquared(CameraPosition, leftCenter));
         }

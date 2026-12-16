@@ -23,6 +23,7 @@ internal sealed class ParkGeometryResources : IDisposable
     private PathSurfaceMaterials? pathSurfaceMaterials;
     private PathSurfaceMeshData? pathSurfaceMesh;
     private WaterMeshData? waterMesh;
+    private WaterMeshData? trackWaterMesh;
 
     public TerrainMaterialLibrary TerrainMaterials { get; }
     public PathMaterialLibrary PathMaterials { get; }
@@ -162,6 +163,12 @@ internal sealed class ParkGeometryResources : IDisposable
         })
     ];
 
+    public void UploadTrackWater(WaterMeshData mesh)
+    {
+        trackWaterMesh = mesh;
+        WaterGraphicsResources!.UploadTrackMesh(mesh);
+    }
+
     public void ClearParkMeshes()
     {
         try {
@@ -179,6 +186,7 @@ internal sealed class ParkGeometryResources : IDisposable
         }
         finally {
             waterMesh = null;
+            trackWaterMesh = null;
         }
     }
 
@@ -291,6 +299,8 @@ internal sealed class ParkGeometryResources : IDisposable
 
             if (waterMesh is { } mesh)
                 waterResources.UploadMesh(mesh);
+            if (trackWaterMesh is { } trackMesh)
+                waterResources.UploadTrackMesh(trackMesh);
 
             return waterResources;
         }
@@ -383,6 +393,7 @@ internal sealed class ParkGeometryResources : IDisposable
         finally {
             WaterGraphicsResources = null;
             waterMesh = null;
+            trackWaterMesh = null;
             TrackGraphicsResources = null;
             VehiclePathGraphicsResources = null;
             RideViewpointBuffer = null;

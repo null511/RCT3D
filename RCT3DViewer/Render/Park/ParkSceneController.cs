@@ -73,6 +73,7 @@ internal sealed class ParkSceneController(
     public TerrainMeshData? TerrainMesh { get; private set; }
     public PathMeshData? PathMesh { get; private set; }
     public WaterMeshData? WaterMesh { get; private set; }
+    public WaterMeshData? TrackWaterMesh { get; private set; }
     public Vector4 WaterColour { get; private set; }
     public TrackMeshData? TrackMesh { get; private set; }
     public RideSupportMeshData? RideSupportMesh { get; private set; }
@@ -162,10 +163,9 @@ internal sealed class ParkSceneController(
                 var pathMeshBuilder = new PathMeshBuilder(pathMaterials, pathSurfaceMaterials);
                 task.Complete();
 
-                task = progress.BeginTask(ParkLoadPhase.Scene, 6, taskCount, "Preparing terrain height and water...");
+                task = progress.BeginTask(ParkLoadPhase.Scene, 6, taskCount, "Preparing terrain height...");
                 var centerHeight = occupancy.GetTerrainHeight(snapshot.Width / 2, snapshot.Height / 2,
                     (snapshot.Width % 2) * 0.5f, (snapshot.Height % 2) * 0.5f);
-                var water = WaterMeshData.Combine(terrain.Water, tracks.Water);
                 task.Complete();
 
                 task = progress.BeginTask(ParkLoadPhase.Scene, 7, taskCount, "Generating paths...");
@@ -215,7 +215,7 @@ internal sealed class ParkSceneController(
                     .Concat(stalls.Models).ToArray();
                 task.Complete();
 
-                return (Terrain: terrain, CenterHeight: centerHeight, Water: water,
+                return (Terrain: terrain, CenterHeight: centerHeight,
                     PathSurfaceMaterials: pathSurfaceMaterials, Paths: paths, Navigation: navigation,
                     PathAccessories: pathAccessories, Trees: trees, SmallScenery: smallScenery, Walls: walls, Tracks: tracks,
                     Vehicles: vehicleModels, RideEntrances: rideEntrances, RideEntranceModels: rideEntranceModels);
@@ -223,7 +223,7 @@ internal sealed class ParkSceneController(
 
             return new ParkLoadResult(
                 parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
-                meshData.Terrain.Terrain, meshData.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
+                meshData.Terrain.Terrain, meshData.Terrain.Water, meshData.Tracks.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
                 meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.SmallScenery, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
                 meshData.Tracks.Centerlines, snapshot.PaletteData, snapshot.WaterColour, meshData.Vehicles);
         }
@@ -242,6 +242,7 @@ internal sealed class ParkSceneController(
         };
         steps.AddRange(geometry.GetUploadSteps(result.Terrain, result.Paths, result.Water, result.Tracks,
             result.RideSupports, result.RideEntrances, result.PathSurfaceMaterials, targets));
+        steps.Add(new("Uploading track water...", () => geometry.UploadTrackWater(result.TrackWater)));
         steps.Add(new("Uploading native vehicle debug paths...", () => {
             vehiclePathMesh = VehiclePathDebugRenderer.Build(simulation.VehiclePathSamples.Span);
             geometry.CreateVehiclePathGraphicsResources(targets);
@@ -283,6 +284,7 @@ internal sealed class ParkSceneController(
                 PathMesh = result.Paths;
                 Navigation = result.Navigation;
                 WaterMesh = result.Water;
+                TrackWaterMesh = result.TrackWater;
                 WaterColour = new Vector4(result.WaterColour.Red / 255.0f, result.WaterColour.Green / 255.0f,
                     result.WaterColour.Blue / 255.0f, 1.0f);
                 TrackMesh = result.Tracks;
@@ -371,6 +373,7 @@ internal sealed class ParkSceneController(
         TerrainMesh = null;
         PathMesh = null;
         WaterMesh = null;
+        TrackWaterMesh = null;
         WaterColour = default;
         TrackMesh = null;
         RideSupportMesh = null;
@@ -432,6 +435,15 @@ internal sealed class ParkSceneController(
                 if (range.IsEmpty) continue;
                 var region = GetOrCreateRenderRegion(range.Region);
                 region.Water = range;
+                region.IncludeStaticBounds(range.Bounds);
+            }
+        }
+
+        if (TrackWaterMesh is { } trackWater) {
+            foreach (var range in trackWater.Regions) {
+                if (range.IsEmpty) continue;
+                var region = GetOrCreateRenderRegion(range.Region);
+                region.TrackWater = range;
                 region.IncludeStaticBounds(range.Bounds);
             }
         }
@@ -727,7 +739,7 @@ internal sealed class ParkSceneController(
     }
 
     private sealed record ParkLoadResult(
-        string ParkPath, int Width, int Height, float CenterHeight, TerrainMeshData Terrain, WaterMeshData Water, PathMeshData Paths,
+        string ParkPath, int Width, int Height, float CenterHeight, TerrainMeshData Terrain, WaterMeshData Water, WaterMeshData TrackWater, PathMeshData Paths,
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
         RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, SmallSceneryBatch[] SmallScenery, WallModelBatch[] Walls,
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,

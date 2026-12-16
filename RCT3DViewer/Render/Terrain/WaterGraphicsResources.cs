@@ -10,10 +10,8 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     private readonly RenderPass pipelineRenderPass = renderPass;
     private readonly DescriptorSetLayout pipelineUniformLayout = uniformDescriptorSetLayout;
 
-    private Buffer _vertexBuffer;
-    private DeviceMemory _vertexBufferMemory;
-    private Buffer _indexBuffer;
-    private DeviceMemory _indexBufferMemory;
+    private WaterMeshBuffers waterMesh;
+    private WaterMeshBuffers trackWaterMesh;
     private DescriptorSetLayout _skyDescriptorSetLayout;
     private DescriptorPool _skyDescriptorPool;
     private Sampler _skySampler;
@@ -23,10 +21,21 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
     public DescriptorSet SkyDescriptorSet { get; private set; }
-    public Buffer VertexBuffer => _vertexBuffer;
-    public Buffer IndexBuffer => _indexBuffer;
-    public uint IndexCount { get; private set; }
+    public Buffer VertexBuffer => waterMesh.VertexBuffer;
+    public Buffer IndexBuffer => waterMesh.IndexBuffer;
+    public uint IndexCount => waterMesh.IndexCount;
+    public Buffer TrackVertexBuffer => trackWaterMesh.VertexBuffer;
+    public Buffer TrackIndexBuffer => trackWaterMesh.IndexBuffer;
+    public uint TrackIndexCount => trackWaterMesh.IndexCount;
 
+    private struct WaterMeshBuffers
+    {
+        public Buffer VertexBuffer;
+        public DeviceMemory VertexMemory;
+        public Buffer IndexBuffer;
+        public DeviceMemory IndexMemory;
+        public uint IndexCount;
+    }
 
     public void CreatePipeline()
     {
@@ -398,10 +407,14 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         vk.UpdateDescriptorSets(device, 1, &shadowSamplerWrite, 0, null);
     }
 
-    public void UploadMesh(WaterMeshData mesh)
+    public void UploadMesh(WaterMeshData mesh) => UploadMesh(mesh, ref waterMesh);
+
+    public void UploadTrackMesh(WaterMeshData mesh) => UploadMesh(mesh, ref trackWaterMesh);
+
+    private void UploadMesh(WaterMeshData mesh, ref WaterMeshBuffers destination)
     {
         if (mesh.Vertices.Length == 0 || mesh.Indices.Length == 0) {
-            ClearMesh();
+            DestroyMeshBuffers(ref destination);
             return;
         }
 
@@ -437,12 +450,14 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             throw;
         }
 
-        DestroyMeshBuffers();
-        _vertexBuffer = vertexBuffer;
-        _vertexBufferMemory = vertexMemory;
-        _indexBuffer = indexBuffer;
-        _indexBufferMemory = indexMemory;
-        IndexCount = (uint)mesh.Indices.Length;
+        DestroyMeshBuffers(ref destination);
+        destination = new WaterMeshBuffers {
+            VertexBuffer = vertexBuffer,
+            VertexMemory = vertexMemory,
+            IndexBuffer = indexBuffer,
+            IndexMemory = indexMemory,
+            IndexCount = checked((uint)mesh.Indices.Length)
+        };
     }
 
     private ShaderModule CreateShaderModule(byte[] code)
@@ -504,19 +519,20 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
     private void DestroyMeshBuffers()
     {
-        DestroyBuffer(_vertexBuffer, _vertexBufferMemory);
-        DestroyBuffer(_indexBuffer, _indexBufferMemory);
+        DestroyMeshBuffers(ref waterMesh);
+        DestroyMeshBuffers(ref trackWaterMesh);
+    }
 
-        _vertexBuffer = default;
-        _vertexBufferMemory = default;
-        _indexBuffer = default;
-        _indexBufferMemory = default;
+    private void DestroyMeshBuffers(ref WaterMeshBuffers mesh)
+    {
+        DestroyBuffer(mesh.VertexBuffer, mesh.VertexMemory);
+        DestroyBuffer(mesh.IndexBuffer, mesh.IndexMemory);
+        mesh = default;
     }
 
     public void ClearMesh()
     {
         DestroyMeshBuffers();
-        IndexCount = 0;
     }
 
     private void DestroyBuffer(Buffer buffer, DeviceMemory memory)
@@ -564,6 +580,5 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         _skySampler = default;
         _shadowSampler = default;
         _skyDescriptorSetLayout = default;
-        IndexCount = 0;
     }
 }
