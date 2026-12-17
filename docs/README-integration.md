@@ -10,7 +10,7 @@ Runtime prerequisites
 Runtime loader behavior
 - The viewer loads the platform-specific adapter next to its executable. A stock OpenRCT2 library is not a substitute for the viewer adapter.
 - The viewer loads the packaged OpenAL Soft native library for Windows x64 or Linux x64 and uses the default audio output device. Audio errors are reported without requiring the standalone OpenRCT2 audio configuration. Original audio comes from the user's configured installations and is not written to a disk cache.
-- Optional RCT2/OpenRCT2 UI sprites are extracted by the user into the local application data `RCT3DViewer\\ui-sprites` directory, never bundled with a release. Re-run extraction after viewer updates to include new icons such as the g1 View toolbar sprite. See the README for extraction and fallback details.
+- Optional RCT2/OpenRCT2 UI sprites are extracted by the user into the local application data `RCT3DViewer\\ui-sprites` directory, never bundled with a release. Re-run extraction after viewer updates to include new icons such as the g1 View toolbar sprite. See [UI sprite extraction](../AssetExtractor/README.md#park-ui-sprites) and the [renderer's fallback behavior](../RCT3DViewer/Render/README.md#debugging-in-park).
 - The adapter uses the user's normal OpenRCT2 configuration for game paths, localization, and other settings. Its config is shared with the user's OpenRCT2 installation and may be updated by OpenRCT2. The default ImGui font may not include every configured language's glyphs.
 - Autosaves are disabled during viewer simulation ticks, regardless of the configured autosave frequency. This does not prevent other kinds of park-data writes, such as crash diagnostics.
 

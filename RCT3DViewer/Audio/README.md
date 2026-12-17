@@ -1,6 +1,8 @@
 # Viewer-owned positional audio
 
-This internal component has no simulation, interop, UI, or filesystem-asset dependency and is not wired into the viewer yet. Callers must own and dispose an `AudioEngine`; it uses a dedicated OpenAL thread and a default playback device. `Create` throws when the native library or playback device is unavailable. Runtime decode/playback failures remove the affected source and are available through `TryDequeueError` (the newest 128 errors are retained). No exception is silently substituted for successful initialization.
+`ParkAudioController` uses `AudioEngine` to play ride music and looping vehicle friction and lift effects using assets from the configured game installations. Playback follows the active camera. Music track selection and timing are independent of the original game. Crowd sounds, rider screams, weather, and one-shot ride effects are not included. Missing or unsupported tracks are skipped for the current playlist; if every track fails, the playlist stops retrying until the park is reloaded or the ride's music selection changes.
+
+The engine itself has no simulation, interop, UI, or filesystem-asset dependency. Callers own and dispose it. It uses a dedicated OpenAL thread and a default playback device. `Create` throws when the native library or playback device is unavailable. Runtime decode/playback failures remove the affected source and are available through `TryDequeueError` (the newest 128 errors are retained).
 
 ## API
 
