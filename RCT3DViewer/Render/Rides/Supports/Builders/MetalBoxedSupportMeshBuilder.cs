@@ -19,6 +19,7 @@ internal sealed class MetalBoxedSupportMeshBuilder : IRideSupportMeshBuilder
 
     public TrackSupportPlacementMode PlacementMode => TrackSupportPlacementMode.TrackBased;
 
+
     public void AddSupport(
         RctTrackElementData track,
         TrackSupportPlacement placement,

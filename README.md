@@ -134,7 +134,7 @@ MSBuild .\RCT3DViewer\RCT3D-Viewer.csproj /restore /p:Configuration=Release /p:B
 
 ## Prepare a draft release
 
-Both release jobs use `packaging/archive-release.py` to validate the published files, collect license notices, and build the platform archive without modifying the publish directory. The script uses Python's standard library and runs on the target operating system.
+Both release jobs use `packaging/archive-release.py` to validate the published files, including vehicle definitions under `Assets/vehicle/<vehicle>/data.json`, collect license notices, and build the platform archive without modifying the publish directory. The script uses Python's standard library and runs on the target operating system.
 
 The Ubuntu job installs `nlohmann-json3-dev` for the `libopenrct2` build. It supplies headers only and is not required to run the extracted viewer. The OpenRCT2 fork's `libopenrct2` target also needs `OpenRCT2/src` on its private include path: the viewer adapter uses UI string IDs without building the GUI. If you change that target in the fork, publish the fork commit and update the submodule pin before running the release workflow.
 

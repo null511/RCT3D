@@ -39,9 +39,9 @@ def verify_publish(publish, app, adapter):
         for framework in frameworks
     ):
         raise ValueError(f'Expected an external Microsoft.NETCore.App 10 framework in {config}')
-    for path in (publish / 'Assets', publish / 'Rides' / 'Vehicles'):
-        if not path.is_dir() or not any(item.is_file() for item in path.rglob('*')):
-            raise ValueError(f'Missing or empty publish directory: {path}')
+    vehicles = publish / 'Assets' / 'vehicle'
+    if not any(path.is_file() and path.stat().st_size for path in vehicles.glob('*/data.json')):
+        raise ValueError(f'Expected at least one non-empty vehicle definition matching {vehicles / "*" / "data.json"}')
 
     shaders = VIEWER / 'Shaders'
     sources = sorted(shaders.rglob('*.slang'))
