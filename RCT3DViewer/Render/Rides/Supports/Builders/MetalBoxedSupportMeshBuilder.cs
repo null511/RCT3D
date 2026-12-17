@@ -9,7 +9,7 @@ internal sealed class MetalBoxedSupportMeshBuilder : IRideSupportMeshBuilder
     private const float FootingHalfWidth = 0.30f;
     private const float FootingHalfHeight = 0.24f;
 
-    private const float ColumnHalfWidth = 0.20f;
+    private const float ColumnHalfWidth = 0.18f;
     private const float ColumnTopThickness = 0.08f;
 
     private const float SupportSurfaceOffset = -0.2f;
