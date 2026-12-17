@@ -1,9 +1,10 @@
 RCT3DViewer release dependency information
 ========================================
 
-OpenRCT2 and its viewer adapter are GPL-3.0 licensed. The matching parent
-repository and OpenRCT2 source archives accompany each release, including build
-and packaging instructions. OpenRCT2-GPL-3.0.txt contains its license.
+OpenRCT2 and its viewer adapter are GPL-3.0 licensed. Each release includes a
+combined source archive with the viewer, the matching OpenRCT2 fork in its
+OpenRCT2/ directory, and build and packaging instructions.
+OpenRCT2-GPL-3.0.txt contains the OpenRCT2 license.
 The viewer repository's top-level LICENSE.txt is included as
 RCT3DViewer-GPL-3.0.txt.
 

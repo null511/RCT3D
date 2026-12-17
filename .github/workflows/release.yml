@@ -11,7 +11,7 @@ on:
       build_only:
         description: 'Build and validate archives without creating a tag or draft release'
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Validate new release identity
         id: identity
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@v7
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           BUILD_ONLY: ${{ inputs.build_only }}
@@ -62,15 +62,15 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.commit }}
           submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+      - uses: microsoft/setup-msbuild@v2
       - name: Build only the base OpenRCT2 adapter
         shell: pwsh
         run: |
@@ -86,7 +86,7 @@ jobs:
       - name: Validate and create Windows ZIP
         shell: pwsh
         run: python packaging/archive-release.py artifacts/publish artifacts/release $env:RELEASE_VERSION windows-x64
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-binaries
           path: artifacts/release/RCT3DViewer-${{ needs.prepare.outputs.version }}-windows-x64.zip
@@ -100,12 +100,12 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.commit }}
           submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Install native build and runtime prerequisites
@@ -124,7 +124,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Linux publish failed.' }
       - name: Validate and create Linux tarball
         run: python3 packaging/archive-release.py artifacts/publish artifacts/release "$RELEASE_VERSION" linux-x64
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-binaries
           path: artifacts/release/RCT3DViewer-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz
@@ -138,26 +138,33 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.commit }}
           submodules: recursive
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@v4
         with:
           pattern: '*-x64-binaries'
           path: artifacts/release
           merge-multiple: true
-      - name: Include exact matching source archives and checksums
+      - name: Create combined source archive and CI checksums
+        shell: bash
         run: |
           test -s "artifacts/release/RCT3DViewer-$RELEASE_VERSION-windows-x64.zip"
           test -s "artifacts/release/RCT3DViewer-$RELEASE_VERSION-linux-x64.tar.gz"
-          git archive --format=tar.gz --prefix="RCT3DViewer-$RELEASE_VERSION/" -o "artifacts/release/RCT3DViewer-$RELEASE_VERSION-source.tar.gz" HEAD
-          git -C OpenRCT2 archive --format=tar.gz --prefix="OpenRCT2-$RELEASE_VERSION/" -o "$GITHUB_WORKSPACE/artifacts/release/OpenRCT2-$RELEASE_VERSION-source.tar.gz" HEAD
+          source_dir="RCT3DViewer-$RELEASE_VERSION"
+          staging=$(mktemp -d)
+          trap 'rm -rf -- "$staging"' EXIT
+          native_commit=$(git rev-parse HEAD:OpenRCT2)
+          git archive --format=tar --prefix="$source_dir/" HEAD | tar -xf - -C "$staging"
+          mkdir -p "$staging/$source_dir/OpenRCT2"
+          git -C OpenRCT2 archive --format=tar "$native_commit" | tar -xf - -C "$staging/$source_dir/OpenRCT2"
+          tar -czf "artifacts/release/$source_dir-source.tar.gz" -C "$staging" "$source_dir"
           cd artifacts/release
-          sha256sum "RCT3DViewer-$RELEASE_VERSION-windows-x64.zip" "RCT3DViewer-$RELEASE_VERSION-linux-x64.tar.gz" "RCT3DViewer-$RELEASE_VERSION-source.tar.gz" "OpenRCT2-$RELEASE_VERSION-source.tar.gz" > SHA256SUMS
+          sha256sum "$source_dir-windows-x64.zip" "$source_dir-linux-x64.tar.gz" "$source_dir-source.tar.gz" > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         with:
           name: release-assets
           path: artifacts/release/
@@ -174,7 +181,7 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@v4
         with:
           name: release-assets
           path: artifacts/release
@@ -182,7 +189,7 @@ jobs:
         working-directory: artifacts/release
         run: sha256sum -c SHA256SUMS
       - name: Create new tag and draft release
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
@@ -200,8 +207,12 @@ jobs:
             }
             const directory = 'artifacts/release';
             const version = process.env.RELEASE_VERSION;
-            const expected = [`RCT3DViewer-${version}-windows-x64.zip`, `RCT3DViewer-${version}-linux-x64.tar.gz`, `RCT3DViewer-${version}-source.tar.gz`, `OpenRCT2-${version}-source.tar.gz`, 'SHA256SUMS'];
-            if (fs.readdirSync(directory).sort().join('\n') !== [...expected].sort().join('\n')) {
+            const windowsAsset = `RCT3DViewer-${version}-windows-x64.zip`;
+            const linuxAsset = `RCT3DViewer-${version}-linux-x64.tar.gz`;
+            const sourceAsset = `RCT3DViewer-${version}-source.tar.gz`;
+            const releaseAssets = [windowsAsset, linuxAsset, sourceAsset];
+            const expected = [...releaseAssets, 'SHA256SUMS'];
+            if (fs.readdirSync(directory).sort().join('\n') !== expected.sort().join('\n')) {
               throw new Error('Unexpected release asset set.');
             }
             for (const name of expected) {
@@ -211,12 +222,31 @@ jobs:
             try {
               await github.rest.git.createRef({...context.repo, ref: `refs/tags/${tag}`, sha: process.env.RELEASE_COMMIT});
               mutated = true;
+              const docsUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/blob/${process.env.RELEASE_COMMIT}`;
               const {data: release} = await github.rest.repos.createRelease({
                 ...context.repo, tag_name: tag, target_commitish: process.env.RELEASE_COMMIT,
-                name: `RCT3DViewer ${tag}`, draft: true, prerelease: false,
-                body: `Commit: ${process.env.RELEASE_COMMIT}\n\nPortable Windows x64 ZIP and Ubuntu 24.04 x64 tar.gz. The viewer adapter is included. Install the x64 .NET 10 Runtime separately. Vulkan drivers and data from existing OpenRCT2 and RCT1/RCT2 installations are required.\n\nBefore publishing: manually verify both archives, confirm viewer/asset redistribution rights, and review bundled dependency notices and corresponding-source obligations. Source archives include the parent project and the exact native fork separately; extract the native archive into OpenRCT2 when rebuilding. See README for data configuration and recovery.`
+                name: `RCT-3D ${tag}`, draft: true, prerelease: false,
+                body: [
+                  '## Choose one download',
+                  '',
+                  `- **Windows (64-bit):** Download \`${windowsAsset}\`, extract the ZIP, and run \`RCT3D-Viewer.exe\` from the extracted folder.`,
+                  `- **Linux (Ubuntu 24.04, 64-bit):** Download \`${linuxAsset}\`, extract it with \`tar -xzf ${linuxAsset}\`, and run \`./RCT3D-Viewer\` from the extracted folder. See the [Ubuntu runtime prerequisites](${docsUrl}/docs/README-integration.md).`,
+                  '',
+                  'Keep the extracted files together. These are portable builds; there is no installer.',
+                  '',
+                  '## Requirements and first launch',
+                  '',
+                  '- Install the [x64 .NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). The .NET SDK is not needed to run the viewer.',
+                  '- Use a GPU with a Vulkan-capable driver.',
+                  '- Have a compatible full OpenRCT2 installation and an existing RollerCoaster Tycoon 2 (RCT2) installation. Have RollerCoaster Tycoon 1 (RCT1) installed as well if you want to use its parks or assets. The download includes the viewer adapter, not the OpenRCT2 application or any original game data.',
+                  `- In the viewer, open **Configuration**, set \`OPENRCT2_DATA\` to your OpenRCT2 data folder (the one containing \`object\`, not the executable), and click **Apply**. Then choose **Load Park**. See [data path setup](${docsUrl}/README.md#configure-data-paths) for details.`,
+                  '',
+                  '## Source code',
+                  '',
+                  `To build from source, download \`${sourceAsset}\`. It includes the viewer, build and packaging scripts, and the matching OpenRCT2 fork. You do not need it to run either binary build.`
+                ].join('\n')
               });
-              for (const name of expected) {
+              for (const name of releaseAssets) {
                 await github.rest.repos.uploadReleaseAsset({
                   ...context.repo, release_id: release.id, name, data: fs.readFileSync(path.join(directory, name))
                 });
