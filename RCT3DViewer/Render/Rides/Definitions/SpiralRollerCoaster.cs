@@ -18,7 +18,7 @@ internal class SpiralRollerCoaster : RideDefinition
 
         SupportStyle = RideSupportStyle.MetalFork;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalTubes };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

@@ -16,6 +16,7 @@ internal sealed class InvertedRollerCoaster : RideDefinition
         CenterlineHeightOffset = 2.0f;
 
         SupportStyle = RideSupportStyle.MetalBoxed;
+        SupportAttachment = new(ProfileOffset: new(0f, 1.60f), ColumnLateralOffset: 1.4f, OffsetByTurn: true);
 
         StationBuilder = new DefaultTrackStationBuilder();
     }

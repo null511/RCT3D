@@ -21,7 +21,7 @@ internal sealed class MiniHelicopters : RideDefinition
         SupportTrackOffset = RailCenterY - 2f * RailRadius;
         SupportStyle = RideSupportStyle.MetalStick;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

@@ -14,7 +14,7 @@ internal sealed class SteelWildMouse : RideDefinition
 
         SupportStyle = RideSupportStyle.MetalTubes;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

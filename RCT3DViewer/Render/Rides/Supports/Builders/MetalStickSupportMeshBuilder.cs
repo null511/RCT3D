@@ -22,9 +22,10 @@ internal sealed class MetalStickSupportMeshBuilder : IRideSupportMeshBuilder
         TrackRgba8 color,
         float trackHeightOffset)
     {
-        var worldX = anchor.Position.X;
-        var worldZ = anchor.Position.Z;
-        var groundHeight = GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ);
+        var worldX = anchor.ColumnPosition.X;
+        var worldZ = anchor.ColumnPosition.Z;
+        var groundHeight = anchor.SupportBaseHeight
+            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ);
 
         var topHeight = anchor.Position.Y
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
@@ -34,6 +35,7 @@ internal sealed class MetalStickSupportMeshBuilder : IRideSupportMeshBuilder
 
         var center = new Vector3(worldX, (groundHeight + topHeight) * 0.5f, worldZ);
         geometry.AddVerticalTube(center, groundHeight, topHeight, ColumnHalfWidth, 5, color, supportSpecular);
+        geometry.AddSupportConnector(anchor, topHeight, ColumnHalfWidth, color, supportSpecular);
     }
 
     private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)

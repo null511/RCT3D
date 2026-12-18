@@ -29,10 +29,11 @@ internal sealed class MetalBoxedSupportMeshBuilder : IRideSupportMeshBuilder
         TrackRgba8 color,
         float trackHeightOffset)
     {
-        var worldX = anchor.Position.X;
-        var worldZ = anchor.Position.Z;
+        var worldX = anchor.ColumnPosition.X;
+        var worldZ = anchor.ColumnPosition.Z;
 
-        var groundHeight = GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
+        var groundHeight = anchor.SupportBaseHeight
+            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
 
         var topHeight = anchor.Position.Y
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
@@ -41,6 +42,7 @@ internal sealed class MetalBoxedSupportMeshBuilder : IRideSupportMeshBuilder
         if (topHeight <= groundHeight + FootingHalfHeight * 2.0f) return;
 
         AddSupportColumn(geometry, new Vector3(worldX, groundHeight, worldZ), topHeight, color);
+        geometry.AddSupportConnector(anchor, topHeight, ColumnHalfWidth, color, supportSpecular);
     }
 
     private static void AddSupportColumn(

@@ -75,7 +75,7 @@ internal static class TrackCenterlinePoseResolver
         return true;
     }
 
-    private static bool TrySample(TrackCenterlinePath path, float progress, out Vector3 position, out TrackCenterlineFrame frame)
+    internal static bool TrySample(TrackCenterlinePath path, float progress, out Vector3 position, out TrackCenterlineFrame frame)
     {
         position = default;
         frame = default;

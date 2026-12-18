@@ -84,6 +84,15 @@ internal sealed class RideSupportMeshGeometry
         AddFace(westBottom, southBottom, northBottom, eastBottom, -yAxis, color, specular);
     }
 
+    public void AddSupportConnector(TrackSupportAnchor anchor, float topHeight, float halfWidth, TrackRgba8 color, TrackRailSpecularData specular)
+    {
+        var start = new Vector3(anchor.ColumnPosition.X, topHeight, anchor.ColumnPosition.Z);
+        var end = new Vector3(anchor.Position.X, topHeight, anchor.Position.Z);
+        if (Vector3.DistanceSquared(start, end) <= float.Epsilon) return;
+
+        AddBeam(start, end, Vector3.UnitY, halfWidth, halfWidth, color, specular);
+    }
+
     public void AddVerticalTube(
         Vector3 center,
         float bottomHeight,

@@ -222,21 +222,28 @@ internal sealed class TrackMeshBuilder
                 }
 
                 foreach (ref readonly var stationTrack in pieceSpan) {
-                    if (!isVisible || !stationTrack.Part.IsStationPlatform()) continue;
+                    if (!isVisible || !stationTrack.Part.IsStationPlatform() || stationTrack.IsRidePlatformBase != 0) continue;
+                    if (configuration.StationBuilder is not { } stationBuilder) continue;
 
-                    configuration.StationBuilder?.AddStationTile(
+                    var supportColor = GetPaletteColor(stationTrack.SupportPaletteIndex, palette);
+                    stationBuilder.AddStationTile(
                         stationTrack.Part,
                         stationTrack.TileX,
                         stationTrack.TileY,
                         stationTrack.Direction,
                         stationTrack.BaseHeight,
                         geometry,
-                        GetPaletteColor(stationTrack.SupportPaletteIndex, palette),
+                        supportColor,
                         entranceSideOpenings.GetValueOrDefault((
                             stationTrack.RideId,
                             stationTrack.TileX,
                             stationTrack.TileY,
                             stationTrack.BaseHeight)));
+                    if (configuration.StationSupportMeshBuilder is { } stationSupportBuilder) {
+                        var surfaceIndex = checked(stationTrack.TileY * mapWidth + stationTrack.TileX);
+                        stationBuilder.AddStationSupports(stationTrack, stationSupportBuilder, supportGeometry,
+                            surfaces[surfaceIndex], occupancy, supportColor);
+                    }
                 }
 
                 var centerlines = pieceGeometry.EndCenterlineCapture();
@@ -276,13 +283,18 @@ internal sealed class TrackMeshBuilder
 
                 if (isVisible && hasSupportPlacements && configuration.SupportMeshBuilder is { } supportMeshBuilder) {
                     if (centerlines.Length == 0) {
-                        skippedSupportCount += pieceSpan.Length;
+                        foreach (ref readonly var supportTrack in pieceSpan) {
+                            if (!supportTrack.Part.IsStationPlatform()) skippedSupportCount++;
+                        }
                         continue;
                     }
 
                     var placements = new List<TrackSupportPlacement>();
 
                     foreach (ref readonly var supportTrack in pieceSpan) {
+                        if (supportTrack.Part.IsStationPlatform()) continue;
+
+                        var attachment = configuration.GetSupportAttachment(supportTrack);
                         if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
                             placements.Clear();
                             var centerlineLength = TryGetCenterlineForSequence(supportTrack.Sequence, centerlines, out var centerline)
@@ -293,8 +305,9 @@ internal sealed class TrackMeshBuilder
                             }
 
                             foreach (var progress in TrackBasedSupportProgressMap.GetProgresses(supportTrack)) {
-                                var lateralOffset = supportMeshBuilder.GetTrackLateralOffset(
-                                    supportTrack, centerline.Points, progress);
+                                var turn = attachment.OffsetByTurn
+                                    ? TrackCenterlineGeometry.GetHorizontalTurnDirection(centerline.Points, progress) : 0;
+                                var lateralOffset = attachment.ColumnLateralOffset * (turn < 0 ? -1.0f : 1.0f);
                                 placements.Add(TrackSupportPlacement.OnTrack(lateralOffset, trackProgress: progress));
                             }
                         }
@@ -313,24 +326,49 @@ internal sealed class TrackMeshBuilder
                                 continue;
                             }
 
+                            if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
+                                var profileOffset = Vector3.Zero;
+                                if (attachment.ProfileOffset is { } localOffset) {
+                                    if (!TryGetCenterlineForSequence(supportTrack.Sequence, centerlines, out var path)
+                                        || !TrackCenterlinePoseResolver.TrySample(path, placement.TrackProgress, out _, out var frame)) {
+                                        skippedSupportCount++;
+                                        continue;
+                                    }
+                                    profileOffset = frame.Side * localOffset.X + frame.Up * localOffset.Y;
+                                }
+
+                                var position = anchor.Position + profileOffset + Vector3.UnitY * attachment.WorldHeightOffset;
+                                var columnPosition = anchor.ColumnPosition + profileOffset + Vector3.UnitY * attachment.WorldHeightOffset;
+                                var tileX = Math.Clamp((int)MathF.Floor(columnPosition.X / WorldUnits.TileSize), 0, mapWidth - 1);
+                                var tileY = Math.Clamp((int)MathF.Floor(columnPosition.Z / WorldUnits.TileSize), 0, mapHeight - 1);
+                                anchor = anchor with { Position = position, ColumnPosition = columnPosition, SurfaceTileX = tileX, SurfaceTileY = tileY };
+                            }
+
                             var surfaceIndex = checked(anchor.SurfaceTileY * mapWidth + anchor.SurfaceTileX);
                             var surface = surfaces[surfaceIndex];
                             var trackBaseHeight = supportTrack.BaseHeight * WorldUnits.HeightPerBaseUnit;
-                            if (IsSurfaceLevelWithTrackBase(surface, trackBaseHeight)) continue;
+                            if ((supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TileBased || attachment.ProfileOffset is null)
+                                && IsSurfaceLevelWithTrackBase(surface, trackBaseHeight)) continue;
 
                             var supportBottom = GetLowestSurfaceCornerHeight(surface);
-                            var supportTop = supportMeshBuilder.GetSupportTopHeight(
-                                supportTrack, placement, anchor, trackHeightOffset);
-                            var hasObstacleIntersection = occupancy.TryGetHighestIntersection(
+                            var supportTop = supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased
+                                ? anchor.Position.Y + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f + trackHeightOffset
+                                : trackBaseHeight + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f;
+                            if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
+                                var u = anchor.ColumnPosition.X / WorldUnits.TileSize - anchor.SurfaceTileX;
+                                var v = anchor.ColumnPosition.Z / WorldUnits.TileSize - anchor.SurfaceTileY;
+                                var terrainHeight = occupancy.GetTerrainHeight(anchor.SurfaceTileX, anchor.SurfaceTileY, u, v);
+                                if (!occupancy.TryResolveTrackSupportBase(
+                                    anchor.SurfaceTileX, anchor.SurfaceTileY, anchor.ColumnPosition, supportBottom, terrainHeight,
+                                    supportTop, supportTrack, out var sceneryBaseHeight))
+                                    continue;
+                                anchor = anchor with { SupportBaseHeight = sceneryBaseHeight };
+                            }
+                            else if (occupancy.TryGetHighestIntersection(
                                 anchor.SurfaceTileX, anchor.SurfaceTileY, supportBottom, supportTop,
-                                supportTrack, out var highestObstacleTop);
-                            if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased
-                                && hasObstacleIntersection)
-                                continue;
-
-                            if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TileBased
-                                && hasObstacleIntersection)
+                                supportTrack, out var highestObstacleTop)) {
                                 anchor = anchor with { SupportBaseHeight = highestObstacleTop };
+                            }
 
                             supportMeshBuilder.AddSupport(supportTrack, placement, anchor, supportGeometry, surface, supportColor, trackHeightOffset);
                         }
@@ -388,7 +426,7 @@ internal sealed class TrackMeshBuilder
 
         var surfaceTileX = Math.Clamp((int)MathF.Floor(supportPosition.X / WorldUnits.TileSize), 0, mapWidth - 1);
         var surfaceTileY = Math.Clamp((int)MathF.Floor(supportPosition.Z / WorldUnits.TileSize), 0, mapHeight - 1);
-        anchor = new TrackSupportAnchor(position, tangent, surfaceTileX, surfaceTileY);
+        anchor = new TrackSupportAnchor(position, tangent, surfaceTileX, surfaceTileY) { ColumnPosition = supportPosition };
         return true;
     }
 

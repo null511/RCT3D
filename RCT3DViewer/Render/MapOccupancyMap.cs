@@ -36,7 +36,7 @@ internal sealed class MapOccupancyMap
         Add(obstacle.TileX, obstacle.TileY,
             obstacle.BaseHeight * WorldUnits.HeightPerBaseUnit,
             obstacle.ClearanceHeight * WorldUnits.HeightPerBaseUnit,
-            null, false, false, 0, 0, 0, 0);
+            null, false, false, 0, 0, 0, 0, obstacle: obstacle);
 
     public void AddTrack(in RctTrackElementData track)
     {
@@ -220,6 +220,74 @@ internal sealed class MapOccupancyMap
         return !float.IsNegativeInfinity(highestObjectTop);
     }
 
+    public bool TryResolveTrackSupportBase(
+        int tileX, int tileY, Vector3 columnPosition, float supportBottom, float terrainHeight, float supportTop,
+        in RctTrackElementData hostTrack, out float? sceneryBaseHeight)
+    {
+        sceneryBaseHeight = null;
+        if (!occupiedByTile.TryGetValue((tileX, tileY), out var occupiedObjects))
+            return true;
+
+        var u = columnPosition.X / WorldUnits.TileSize - tileX;
+        var v = columnPosition.Z / WorldUnits.TileSize - tileY;
+        var bottom = terrainHeight;
+        foreach (var item in occupiedObjects) {
+            if (item.Obstacle is not { } obstacle || !CanSupportColumn(obstacle, u, v))
+                continue;
+
+            var height = obstacle.SupportZ * WorldUnits.NativeUnit;
+            if (height > bottom && height < supportTop) {
+                bottom = height;
+                sceneryBaseHeight = height;
+            }
+        }
+
+        bottom = sceneryBaseHeight ?? supportBottom;
+        foreach (var item in occupiedObjects) {
+            if (item.TrackElement is { } track && track.Equals(hostTrack))
+                continue;
+
+            if (item.Obstacle is { } obstacle) {
+                if (obstacle.Kind == RctObstacleKind.Wall
+                    || (obstacle.Kind == RctObstacleKind.SmallScenery
+                        && (obstacle.SceneryFlags & RctSceneryFlags.OccupiesFullTile) == 0))
+                    continue;
+
+                if (sceneryBaseHeight.HasValue && CanSupportColumn(obstacle, u, v)
+                    && obstacle.SupportZ * WorldUnits.NativeUnit <= bottom)
+                    continue;
+            }
+
+            if (item.TopHeight < bottom || item.BottomHeight > supportTop
+                || (sceneryBaseHeight.HasValue && item.TopHeight == bottom))
+                continue;
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool CanSupportColumn(in RctTileObstacleData obstacle, float u, float v)
+    {
+        if ((obstacle.SceneryFlags & RctSceneryFlags.AllowSupportsAbove) == 0
+            || (obstacle.Kind == RctObstacleKind.SmallScenery
+                && (obstacle.SceneryFlags & RctSceneryFlags.OccupiesFullTile) == 0))
+            return false;
+
+        var quadrant = u >= 0.5f ? (v < 0.5f ? 2 : 1) : (v < 0.5f ? 4 : 8);
+        if ((obstacle.OccupiedQuadrants & quadrant) == 0)
+            return false;
+
+        // OpenRCT2's centre-only segment is approximated by the nearest of its 4, 16 and 28 unit support positions.
+        if (obstacle.Kind == RctObstacleKind.SmallScenery
+            && (obstacle.SceneryFlags & RctSceneryFlags.VOffsetCentre) == 0)
+            return u >= 10.0f / 32.0f && u <= 22.0f / 32.0f
+                && v >= 10.0f / 32.0f && v <= 22.0f / 32.0f;
+
+        return true;
+    }
+
     private void Add(
         int tileX,
         int tileY,
@@ -232,7 +300,8 @@ internal sealed class MapOccupancyMap
         byte tunnelSideMask,
         byte connectionSideMask,
         ushort rideId,
-        RctTilePathData? pathElement = null)
+        RctTilePathData? pathElement = null,
+        RctTileObstacleData? obstacle = null)
     {
         if ((uint)tileX >= (uint)Width || (uint)tileY >= (uint)Height)
             throw new ArgumentOutOfRangeException(nameof(tileX));
@@ -246,7 +315,8 @@ internal sealed class MapOccupancyMap
         }
 
         occupiedObjects.Add(new OccupiedObject(
-            bottomHeight, topHeight, trackElement, pathElement, isRoute, isTrack, direction, tunnelSideMask, connectionSideMask, rideId));
+            bottomHeight, topHeight, trackElement, pathElement, isRoute, isTrack, direction, tunnelSideMask, connectionSideMask, rideId,
+            obstacle));
     }
 
     private IEnumerable<RouteTileOccupancy> EnumerateRouteTiles()
@@ -274,7 +344,8 @@ internal sealed class MapOccupancyMap
         byte Direction,
         byte TunnelSideMask,
         byte ConnectionSideMask,
-        ushort RideId);
+        ushort RideId,
+        RctTileObstacleData? Obstacle);
 }
 
 internal readonly record struct RouteTileOccupancy(

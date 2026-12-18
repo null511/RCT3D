@@ -20,6 +20,7 @@ internal sealed class MineRide : RideDefinition
 
         StationBuilder = new DefaultTrackStationBuilder {
             PlatformHeight = 0.5f,
+            SupportStyle = RideSupportStyle.MetalTubes,
         };
     }
 

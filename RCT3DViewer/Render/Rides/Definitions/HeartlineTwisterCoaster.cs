@@ -1,4 +1,5 @@
 ﻿using RCT3D.Interop.Models;
+using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
 
@@ -12,7 +13,7 @@ internal class HeartlineTwisterCoaster : RideDefinition
 
         // TODO: support type = mine ride
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalTubes };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

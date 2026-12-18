@@ -20,7 +20,7 @@ internal sealed class Steeplechase : RideDefinition
         SupportStyle = RideSupportStyle.MetalStick;
         SupportTrackOffset = -0.2f;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

@@ -22,6 +22,7 @@ internal static class RideSupportMeshBuilders
         RideSupportStyle.MetalTubesInverted => new MetalTubesInvertedSupportMeshBuilder(),
         RideSupportStyle.WoodenTruss => new WoodenTrussSupportMeshBuilder(),
         RideSupportStyle.MetalStick => new MetalStickSupportMeshBuilder(),
-        _ => null,
+        RideSupportStyle.None => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(style), style, "Unknown ride support style."),
     };
 }

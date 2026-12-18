@@ -21,7 +21,7 @@ internal class AlpineCoaster : RideDefinition
         SupportStyle = RideSupportStyle.MetalFork;
         SupportTrackOffset = -0.2f;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

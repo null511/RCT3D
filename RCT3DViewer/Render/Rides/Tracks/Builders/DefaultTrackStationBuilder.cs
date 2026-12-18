@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Rides.Supports;
 using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks.Builders;
@@ -24,7 +25,52 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
 
     public float PlatformHeight {get; set;} = 0.5f;
     public bool HasBase {get; set;} = true;
+    public bool RenderPlatform { get; set; } = true;
+    public RideSupportStyle? SupportStyle { get; set; }
 
+    public void AddStationSupports(
+        RctTrackElementData track,
+        IRideSupportMeshBuilder supportBuilder,
+        RideSupportMeshGeometry geometry,
+        RctTileSurfaceData surface,
+        MapOccupancyMap occupancy,
+        TrackRgba8 supportColor)
+    {
+        var topHeight = track.BaseHeight * WorldUnits.HeightPerBaseUnit;
+        var lowestCorner = Math.Min(Math.Min(surface.NorthCornerHeight, surface.EastCornerHeight),
+            Math.Min(surface.SouthCornerHeight, surface.WestCornerHeight));
+        var supportBottom = surface.BaseZ * WorldUnits.HeightPerBaseUnit + lowestCorner * 1.5f;
+        var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
+        var center = new Vector3((track.TileX + 0.5f) * WorldUnits.TileSize, topHeight,
+            (track.TileY + 0.5f) * WorldUnits.TileSize);
+
+        if (supportBuilder.PlacementMode == TrackSupportPlacementMode.TileBased) {
+            var anchor = new TrackSupportAnchor(center, direction, track.TileX, track.TileY) { ColumnPosition = center };
+            if (occupancy.TryGetHighestIntersection(track.TileX, track.TileY, supportBottom, topHeight, track, out var obstacleTop))
+                anchor = anchor with { SupportBaseHeight = obstacleTop };
+            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f);
+            return;
+        }
+
+        var side = Vector3.Cross(Vector3.UnitY, direction);
+        var offset = WorldUnits.TileSize * 0.375f;
+        foreach (var sign in new[] { -1f, 1f }) {
+            var position = center + side * (sign * offset);
+            var u = position.X / WorldUnits.TileSize - track.TileX;
+            var v = position.Z / WorldUnits.TileSize - track.TileY;
+            var terrainHeight = occupancy.GetTerrainHeight(track.TileX, track.TileY, u, v);
+            if (terrainHeight >= topHeight
+                || !occupancy.TryResolveTrackSupportBase(track.TileX, track.TileY, position, supportBottom,
+                    terrainHeight, topHeight, track, out var supportBase))
+                continue;
+
+            var anchor = new TrackSupportAnchor(position, direction, track.TileX, track.TileY) {
+                ColumnPosition = position,
+                SupportBaseHeight = supportBase,
+            };
+            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f);
+        }
+    }
 
     public void AddStationTile(
         RctTrackElementType trackType,
@@ -36,7 +82,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
         TrackRgba8 supportColor,
         StationSideOpenings sideOpenings)
     {
-        if (!trackType.IsStationPlatform()) return;
+        if (!RenderPlatform || !trackType.IsStationPlatform()) return;
 
         var forward = TrackCenterlineGeometry.GetDirection(direction);
         var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, forward));

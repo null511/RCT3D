@@ -29,6 +29,7 @@ internal abstract class RideDefinition(RctRideType rideType)
     /// The offset from the support-top to the track-bottom.
     /// </summary>
     protected float SupportTrackOffset = 0.0f;
+    protected TrackSupportAttachment SupportAttachment;
 
     protected bool HasSupportPlacement = false;
     protected IDirectTrackMeshBuilder? DirectMeshBuilder;
@@ -56,8 +57,12 @@ internal abstract class RideDefinition(RctRideType rideType)
 
         return new TrackRideConfiguration(rideType, partGenerators, SupportStyle, CenterlineHeightOffset, CenterlineVerticalOffset, SupportTrackOffset,
             HasSupportPlacement ? GetSupportPlacements : null, SmoothMovement, StationBuilder, TrackBankAngleDegrees,
-            PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track).WaterPlane : null, DirectMeshBuilder);
+            PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track).WaterPlane : null, DirectMeshBuilder) {
+            GetSupportAttachment = GetSupportAttachment,
+        };
     }
+
+    protected virtual TrackSupportAttachment GetSupportAttachment(RctTrackElementData track) => SupportAttachment;
 
     protected virtual TrackPart GetTrackShape(RctTrackElementData track) =>
         throw new InvalidOperationException("Swept-track rides must define their track shape.");

@@ -30,9 +30,10 @@ internal sealed class MetalTubesSupportMeshBuilder : IRideSupportMeshBuilder
         TrackRgba8 color,
         float trackHeightOffset)
     {
-        var worldX = anchor.Position.X;
-        var worldZ = anchor.Position.Z;
-        var groundHeight = GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
+        var worldX = anchor.ColumnPosition.X;
+        var worldZ = anchor.ColumnPosition.Z;
+        var groundHeight = anchor.SupportBaseHeight
+            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
         var topHeight = anchor.Position.Y
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
             + trackHeightOffset;
@@ -65,6 +66,7 @@ internal sealed class MetalTubesSupportMeshBuilder : IRideSupportMeshBuilder
             PillarSideCount,
             color,
             supportSpecular);
+        geometry.AddSupportConnector(anchor, topHeight, PillarRadius, color, supportSpecular);
     }
 
     private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)

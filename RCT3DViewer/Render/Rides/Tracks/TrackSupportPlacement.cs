@@ -22,11 +22,18 @@ internal readonly record struct TrackSupportPlacement(
         new(0.5f, 0.5f, lateralOffset, heightExtra, trackProgress);
 }
 
+internal readonly record struct TrackSupportAttachment(
+    Vector2? ProfileOffset = null,
+    float WorldHeightOffset = 0.0f,
+    float ColumnLateralOffset = 0.0f,
+    bool OffsetByTurn = false);
+
 internal readonly record struct TrackSupportAnchor(
     Vector3 Position,
     Vector3 Tangent,
     int SurfaceTileX,
     int SurfaceTileY)
 {
+    public Vector3 ColumnPosition { get; init; }
     public float? SupportBaseHeight { get; init; }
 }

@@ -17,6 +17,7 @@ internal sealed class CompactInvertedCoaster : RideDefinition
         CenterlineHeightOffset = 2.5f;
 
         SupportStyle = RideSupportStyle.MetalTubesInverted;
+        SupportAttachment = new(WorldHeightOffset: 0.7f, ColumnLateralOffset: 1.4f, OffsetByTurn: true);
 
         StationBuilder = new DefaultTrackStationBuilder {
             PlatformHeight = 0.8f,

@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
 using System.Numerics;
@@ -21,6 +22,7 @@ internal sealed class MineTrainCoaster : RideDefinition
 
         StationBuilder = new DefaultTrackStationBuilder {
             PlatformHeight = 0.5f,
+            SupportStyle = RideSupportStyle.MetalBoxed,
         };
     }
 

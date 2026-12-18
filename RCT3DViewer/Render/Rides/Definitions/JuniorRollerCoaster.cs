@@ -15,7 +15,7 @@ internal sealed class JuniorRollerCoaster : RideDefinition
 
         SupportStyle = RideSupportStyle.MetalFork;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)

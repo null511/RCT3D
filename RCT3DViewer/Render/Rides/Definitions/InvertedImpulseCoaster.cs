@@ -17,6 +17,7 @@ internal sealed class InvertedImpulseCoaster : RideDefinition
         //Vehicles.LocalOffset = -0.5f;
 
         SupportStyle = RideSupportStyle.MetalTubesInverted;
+        SupportAttachment = new(WorldHeightOffset: 1.38f, ColumnLateralOffset: 1.4f, OffsetByTurn: true);
 
         StationBuilder = new DefaultTrackStationBuilder();
     }

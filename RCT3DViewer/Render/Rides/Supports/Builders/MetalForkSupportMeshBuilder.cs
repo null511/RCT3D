@@ -35,9 +35,10 @@ internal sealed class MetalForkSupportMeshBuilder : IRideSupportMeshBuilder
             : Vector3.Normalize(trackDirection);
 
         var lateralDirection = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, trackDirection));
-        var center = new Vector3(anchor.Position.X, 0f, anchor.Position.Z);
+        var center = new Vector3(anchor.ColumnPosition.X, 0f, anchor.ColumnPosition.Z);
 
-        var groundHeight = GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, center.X, center.Z) + SupportSurfaceOffset;
+        var groundHeight = anchor.SupportBaseHeight
+            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, center.X, center.Z) + SupportSurfaceOffset;
         var topHeight = anchor.Position.Y
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
             + trackHeightOffset;
@@ -47,6 +48,7 @@ internal sealed class MetalForkSupportMeshBuilder : IRideSupportMeshBuilder
         center.Y = groundHeight;
         var beamEnd = new Vector3(center.X, topHeight, center.Z);
         geometry.AddBeam(center, beamEnd, lateralDirection, BeamHalfWidth, BeamHalfWidth, color, supportSpecular);
+        geometry.AddSupportConnector(anchor, topHeight, BeamHalfWidth, color, supportSpecular);
 
         var forkTop = center + Vector3.UnitY * ForkBaseRise;
         var leftFoot = center - lateralDirection * ForkHalfSpan;

@@ -17,6 +17,7 @@ internal class ClassicMiniRollerCoaster : RideDefinition
 
         StationBuilder = new DefaultTrackStationBuilder {
             PlatformHeight = 0.75f,
+            SupportStyle = RideSupportStyle.MetalBoxed,
         };
     }
 

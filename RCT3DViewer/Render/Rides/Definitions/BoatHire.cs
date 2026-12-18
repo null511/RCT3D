@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
 using RCT3D.Render.Terrain;
@@ -17,6 +18,7 @@ internal sealed class BoatHire : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder {
             HasBase = false,
             PlatformHeight = 0.25f,
+            SupportStyle = RideSupportStyle.None,
         };
     }
 

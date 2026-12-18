@@ -18,29 +18,12 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
     private const float PillarTopOffset = 0.08f;
 
     private const float SupportSurfaceOffset = -0.2f;
-    private const float SupportLateralOffset = 1.4f;
-    private const float TrackTopOffset = 1.38f;
 
     private static readonly TrackRailSpecularData supportSpecular = new(150, 190);
     private static readonly TrackRailSpecularData concreteSpecular = new(220, 0);
     private static readonly TrackRgba8 color_footing = new(160, 160, 160, 255);
 
     public TrackSupportPlacementMode PlacementMode => TrackSupportPlacementMode.TrackBased;
-
-    public float GetTrackLateralOffset(in RctTrackElementData track, ReadOnlySpan<Vector3> centerlinePoints, float progress)
-    {
-        var turnDirection = TrackCenterlineGeometry.GetHorizontalTurnDirection(centerlinePoints, progress);
-        return SupportLateralOffset * (turnDirection < 0 ? -1.0f : 1.0f);
-    }
-
-    public float GetSupportTopHeight(
-        in RctTrackElementData track,
-        TrackSupportPlacement placement,
-        TrackSupportAnchor anchor,
-        float trackHeightOffset) => anchor.Position.Y
-            + TrackTopOffset
-            + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
-            + trackHeightOffset;
 
     public void AddSupport(
         RctTrackElementData track,
@@ -51,14 +34,12 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
         TrackRgba8 color,
         float trackHeightOffset)
     {
-        var supportPosition = anchor.Position
-            + TrackCenterlineGeometry.GetTrackLeftDirection(anchor.Tangent, track.Direction) * placement.TrackLateralOffset;
-        var worldX = supportPosition.X;
-        var worldZ = supportPosition.Z;
-        var groundHeight = GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
+        var worldX = anchor.ColumnPosition.X;
+        var worldZ = anchor.ColumnPosition.Z;
+        var groundHeight = anchor.SupportBaseHeight
+            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
 
         var topHeight = anchor.Position.Y
-            + TrackTopOffset
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
             + trackHeightOffset;
 
@@ -93,17 +74,7 @@ internal sealed class MetalTubesInvertedSupportMeshBuilder : IRideSupportMeshBui
             color,
             supportSpecular);
 
-        var connectorStart = new Vector3(worldX, topHeight, worldZ);
-        var connectorEnd = new Vector3(anchor.Position.X, topHeight, anchor.Position.Z);
-
-        geometry.AddBeam(
-            connectorStart,
-            connectorEnd,
-            Vector3.UnitY,
-            PillarRadius,
-            PillarRadius,
-            color,
-            supportSpecular);
+        geometry.AddSupportConnector(anchor, topHeight, PillarRadius, color, supportSpecular);
     }
 
     private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)

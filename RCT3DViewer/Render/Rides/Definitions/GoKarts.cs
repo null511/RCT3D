@@ -1,6 +1,7 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
+using RCT3D.Render.Rides.Tracks.Builders;
 using System.Numerics;
 
 namespace RCT3D.Render.Rides.Definitions;
@@ -12,6 +13,7 @@ internal sealed class GoKarts : RideDefinition
         CenterlineHeightOffset = 0.1f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
+        StationBuilder = new DefaultTrackStationBuilder { RenderPlatform = false };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track)
