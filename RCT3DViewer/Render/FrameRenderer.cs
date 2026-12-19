@@ -11,6 +11,7 @@ using RCT3D.Render.UI;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using System.Numerics;
+using Buffer = Silk.NET.Vulkan.Buffer;
 
 namespace RCT3D.Render;
 
@@ -28,9 +29,12 @@ internal sealed unsafe class FrameRenderer(
 
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
+    private readonly List<RenderRegionModelBatch> visibleTranslucentScenery = new();
+    private readonly TranslucentSceneryDepthComparer translucentSceneryDepthComparer = new();
     private readonly Dictionary<RenderRegionCoordinate, ParkRenderRegion> regionsByCoordinate = new();
     private readonly RegionQuadtree regionQuadtree = new();
     private DrawIndexedIndirectCommand[] sceneryCommands = [];
+    private DrawIndexedIndirectCommand[] shadowRegionCommands = [];
     private readonly bool[] primaryInitialized = new bool[2];
     private readonly bool[] taaHistoryInitialized = new bool[2];
 
@@ -653,14 +657,45 @@ internal sealed unsafe class FrameRenderer(
             Profile.SetShadowTime(shadowsStart);
         }
 
+        primaryReadIndex = 0;
+        var compositeOutput = deferredTargets.Primary(primaryReadIndex).Image;
+        BeginPostWrite(commandBuffer, compositeOutput, primaryInitialized[primaryReadIndex], PrimaryReaderStages);
+        deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
+        EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
+        primaryInitialized[primaryReadIndex] = true;
+
+        // Keep opaque depth paired with G-buffer vehicle motion for TAA; the forward pass writes its own copy.
+        RecordImageBarrier(commandBuffer, deferredTargets.DepthImage, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.TransferSrcOptimal,
+            PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+            AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
+            PipelineStageFlags.TransferBit, AccessFlags.TransferReadBit, deferredTargets.DepthAspects);
+        RecordImageBarrier(commandBuffer, deferredTargets.ForwardDepthImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+            PipelineStageFlags.TransferBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+            AccessFlags.TransferWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
+            PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit, deferredTargets.DepthAspects);
+        var depthCopy = new ImageCopy {
+            SrcSubresource = new ImageSubresourceLayers(ImageAspectFlags.DepthBit, 0, 0, 1),
+            DstSubresource = new ImageSubresourceLayers(ImageAspectFlags.DepthBit, 0, 0, 1),
+            Extent = new Extent3D(extent.Width, extent.Height, 1),
+        };
+        Vk.CmdCopyImage(commandBuffer, deferredTargets.DepthImage, ImageLayout.TransferSrcOptimal,
+            deferredTargets.ForwardDepthImage, ImageLayout.TransferDstOptimal, 1, &depthCopy);
+        RecordImageBarrier(commandBuffer, deferredTargets.DepthImage, ImageLayout.TransferSrcOptimal, ImageLayout.DepthStencilReadOnlyOptimal,
+            PipelineStageFlags.TransferBit, AccessFlags.TransferReadBit,
+            PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit, AccessFlags.ShaderReadBit, deferredTargets.DepthAspects);
+        RecordImageBarrier(commandBuffer, deferredTargets.ForwardDepthImage, ImageLayout.TransferDstOptimal, ImageLayout.DepthStencilAttachmentOptimal,
+            PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit,
+            PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+            AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit, deferredTargets.DepthAspects);
+
         mainGeometryStart = Profile.Timestamp();
         RenderPassBeginInfo waterRenderPassInfo = new() {
             SType = StructureType.RenderPassBeginInfo,
             RenderPass = deferredTargets.WaterRenderPass,
             Framebuffer = deferredTargets.WaterFramebuffer,
             RenderArea = new Rect2D(new Offset2D(0, 0), extent),
-            ClearValueCount = 1,
-            PClearValues = clearValues
+            ClearValueCount = 0,
+            PClearValues = null
         };
 
         Vk.CmdBeginRenderPass(commandBuffer, in waterRenderPassInfo, SubpassContents.Inline);
@@ -714,16 +749,30 @@ internal sealed unsafe class FrameRenderer(
             }
         }
 
+        visibleTranslucentScenery.Clear();
+        foreach (var region in parkRegions) {
+            if (region.CameraVisible && region.SceneryInRange)
+                visibleTranslucentScenery.AddRange(region.TranslucentScenery);
+        }
+        if (visibleTranslucentScenery.Count > 0) {
+            translucentSceneryDepthComparer.CameraPosition = cameraPosition;
+            visibleTranslucentScenery.Sort(translucentSceneryDepthComparer);
+            var skySet = geometry.WaterGraphicsResources!.SkyDescriptorSet;
+            var pipelineLayout = visibleTranslucentScenery[0].Resources.PipelineLayout;
+            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 1, in skySet, 0, null);
+            var translucentDescriptorsBound = false;
+            foreach (var batch in visibleTranslucentScenery) {
+                batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled);
+                if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
+                    Profile.CountDraw(RendererWorkCategory.Scenery, batch.Resources.IndexCount, batch.Batch.InstanceCount);
+                    Profile.CountSceneryBindings(batch.Resources);
+                    Profile.CountSceneryApiCommands(1);
+                }
+            }
+        }
         Vk.CmdEndRenderPass(commandBuffer);
 
         Profile.AddMainGeometryTime(mainGeometryStart);
-        primaryReadIndex = 0;
-        var compositeOutput = deferredTargets.Primary(primaryReadIndex).Image;
-        BeginPostWrite(commandBuffer, compositeOutput, primaryInitialized[primaryReadIndex], PrimaryReaderStages);
-        deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
-        EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
-        primaryInitialized[primaryReadIndex] = true;
-
         if (ui.TaaEnabled)
             RecordTaa(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources);
 
@@ -983,20 +1032,25 @@ internal sealed unsafe class FrameRenderer(
         Vk.CmdPushConstants(commandBuffer, shadowResources.PipelineLayout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
             sizeof(uint), sizeof(uint), &cascadeIndex);
 
+        // Six structural categories and path surfaces each emit at most one command per region.
+        geometry.ShadowRegionIndirectBuffer?.BeginPass(currentFrame, checked(parkRegions.Length * 7), cascade);
+        if (geometry.ShadowRegionIndirectBuffer is not null && shadowRegionCommands.Length < parkRegions.Length)
+            Array.Resize(ref shadowRegionCommands, parkRegions.Length);
+
         if (terrainMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.TerrainGraphicsResources is { IndexCount: > 0 } terrainResources)
             DrawShadowTerrain(commandBuffer, currentFrame, cascade, shadowResources.TerrainPipeline,
                 terrainResources.VertexBuffer, terrainResources.IndexBuffer, parkRegions);
 
         if (trackMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.TrackGraphicsResources is { IndexCount: > 0 } trackResources)
-            DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, trackResources.VertexBuffer, trackResources.IndexBuffer,
+            DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.TrackPipeline, trackResources.VertexBuffer, trackResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.Tracks);
 
         if (rideSupportMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.RideSupportGraphicsResources is { IndexCount: > 0 } supportResources)
-            DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, supportResources.VertexBuffer, supportResources.IndexBuffer,
+            DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.TrackPipeline, supportResources.VertexBuffer, supportResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.RideSupports);
 
         if (rideEntranceExitMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && geometry.RideEntranceGraphicsResources is { IndexCount: > 0 } entranceResources)
-            DrawShadowRegions(commandBuffer, shadowResources.TrackPipeline, entranceResources.VertexBuffer, entranceResources.IndexBuffer,
+            DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.TrackPipeline, entranceResources.VertexBuffer, entranceResources.IndexBuffer,
                 parkRegions, ShadowRegionCategory.RideEntrances);
 
         foreach (var (_, meshes) in models.VehicleGraphicsResources)
@@ -1044,6 +1098,11 @@ internal sealed unsafe class FrameRenderer(
                     DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout, modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
             }
             Profile.EndSceneryType(typeStart);
+
+            foreach (var modelResources in models.TranslucentSceneryGraphicsResources)
+                DrawShadowModels(commandBuffer, shadowResources.ModelPipeline, shadowResources.PipelineLayout,
+                    modelResources, regionsByCoordinate, (uint)cascade, ShadowRegionCategory.Scenery);
+
             if (models.VegetationGraphicsResources is { } vegetation) {
                 typeStart = Profile.BeginSceneryType(SceneryProfileType.Vegetation);
                 var apiCommands = vegetation.Draw(commandBuffer, currentFrame, parkRegions, Profile, uniformDescriptorSet,
@@ -1062,17 +1121,17 @@ internal sealed unsafe class FrameRenderer(
                 sizeof(uint), sizeof(uint), &cascadeIndex);
 
             if (pathMesh is { Vertices.Length: > 0, Indices.Length: > 0 } && pathAtlas.IndexCount > 0)
-                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, pathAtlas.VertexBuffer, pathAtlas.IndexBuffer,
+                DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.PathStructurePipeline, pathAtlas.VertexBuffer, pathAtlas.IndexBuffer,
                     parkRegions, ShadowRegionCategory.Paths);
 
             if (pathMesh.Supports is { Vertices.Length: > 0, Indices.Length: > 0 }
                 && geometry.PathSupportGraphicsResources is { IndexCount: > 0 } pathSupportResources)
-                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, pathSupportResources.VertexBuffer, pathSupportResources.IndexBuffer,
+                DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.PathStructurePipeline, pathSupportResources.VertexBuffer, pathSupportResources.IndexBuffer,
                     parkRegions, ShadowRegionCategory.PathSupports);
 
             if (pathMesh.Railings is { Vertices.Length: > 0, Indices.Length: > 0 }
                 && geometry.PathRailingGraphicsResources is { IndexCount: > 0 } railingResources)
-                DrawShadowRegions(commandBuffer, shadowResources.PathStructurePipeline, railingResources.VertexBuffer, railingResources.IndexBuffer,
+                DrawShadowRegions(commandBuffer, currentFrame, cascade, shadowResources.PathStructurePipeline, railingResources.VertexBuffer, railingResources.IndexBuffer,
                     parkRegions, ShadowRegionCategory.PathRailings);
         }
 
@@ -1080,13 +1139,24 @@ internal sealed unsafe class FrameRenderer(
             && pathsWithSurfaces.Surfaces is { Vertices.Length: > 0, Indices.Length: > 0 }
             && geometry.PathSurfaceGraphicsResources is { IndexCount: > 0 } surfaceResources) {
             surfaceResources.BindShadow(commandBuffer, uniformDescriptorSet, cascadeIndex);
+            var indirect = geometry.ShadowRegionIndirectBuffer;
+            var count = 0;
             foreach (var region in parkRegions) {
                 if (region.PathSurfaces is { } range && region.ShadowVisible) {
-                    surfaceResources.DrawRange(commandBuffer, range.FirstIndex, range.IndexCount);
+                    if (indirect is null)
+                        surfaceResources.DrawRange(commandBuffer, range.FirstIndex, range.IndexCount);
+                    else if (range.IndexCount != 0) {
+                        if (range.FirstIndex > surfaceResources.IndexCount || range.IndexCount > surfaceResources.IndexCount - range.FirstIndex)
+                            throw new ArgumentOutOfRangeException(nameof(range));
+                        shadowRegionCommands[count++] = new DrawIndexedIndirectCommand {
+                            IndexCount = range.IndexCount, InstanceCount = 1, FirstIndex = range.FirstIndex
+                        };
+                    }
                     if (range.IndexCount != 0)
                         Profile.CountDraw(RendererWorkCategory.Paths, range.IndexCount);
                 }
             }
+            indirect?.AppendAndDraw(commandBuffer, currentFrame, shadowRegionCommands.AsSpan(0, count), cascade);
         }
 
         if (ui.ShowPeeps) drawPeepShadows(commandBuffer, uniformDescriptorSet, cascade);
@@ -1116,7 +1186,7 @@ internal sealed unsafe class FrameRenderer(
         Profile.SetShadowTerrainSubmission(cascade, apiCommands, indirect is not null);
     }
 
-    private void DrawShadowRegions(CommandBuffer commandBuffer, Pipeline pipeline, Silk.NET.Vulkan.Buffer vertexBuffer, Silk.NET.Vulkan.Buffer indexBuffer,
+    private void DrawShadowRegions(CommandBuffer commandBuffer, uint currentFrame, int cascade, Pipeline pipeline, Buffer vertexBuffer, Buffer indexBuffer,
         ParkRenderRegion[] regions, ShadowRegionCategory category)
     {
         Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
@@ -1124,12 +1194,20 @@ internal sealed unsafe class FrameRenderer(
         Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertexBuffer, in offset);
         Vk.CmdBindIndexBuffer(commandBuffer, indexBuffer, 0, IndexType.Uint32);
 
+        var indirect = geometry.ShadowRegionIndirectBuffer;
+        var count = 0;
         foreach (var region in regions) {
             if (region.ShadowVisible && IsShadowCategoryInRange(region, category) && GetShadowRange(region, category) is { } range) {
-                Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
+                if (indirect is null)
+                    Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
+                else if (range.IndexCount != 0)
+                    shadowRegionCommands[count++] = new DrawIndexedIndirectCommand {
+                        IndexCount = range.IndexCount, InstanceCount = 1, FirstIndex = range.FirstIndex
+                    };
                 Profile.CountDraw(GetProfileCategory(category), range.IndexCount);
             }
         }
+        indirect?.AppendAndDraw(commandBuffer, currentFrame, shadowRegionCommands.AsSpan(0, count), cascade);
     }
 
     private void PrepareSceneryIndirect(IndexedIndirectBuffer indirect, uint currentFrame, int cascade = -1)
@@ -1276,9 +1354,19 @@ internal sealed unsafe class FrameRenderer(
         }
     }
 
+    private sealed class TranslucentSceneryDepthComparer : IComparer<RenderRegionModelBatch>
+    {
+        public Vector3 CameraPosition { get; set; }
+
+        public int Compare(RenderRegionModelBatch left, RenderRegionModelBatch right) =>
+            Vector3.DistanceSquared(CameraPosition, right.Batch.Bounds.Center)
+                .CompareTo(Vector3.DistanceSquared(CameraPosition, left.Batch.Bounds.Center));
+    }
+
     private static (Matrix4x4[] ViewProjections, Matrix4x4[] Projections, Vector4 Splits) CreateShadowViewProjections(CameraManager camera, float aspect,
         Vector3 sunDirection, float shadowRadius, uint shadowResolution)
     {
+        const float nearestCascadeDistance = 10.0f;
         const float splitLambda = 0.5f;
         var nearDistance = CameraManager.NearPlane;
         var farDistance = MathF.Min(CameraManager.FarPlane, shadowRadius);
@@ -1303,9 +1391,9 @@ internal sealed unsafe class FrameRenderer(
         var projections = new Matrix4x4[ShadowRenderTargets.CascadeCount];
         var previousSplit = nearDistance;
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {
-            var fraction = (cascade + 1.0f) / ShadowRenderTargets.CascadeCount;
-            var logarithmicSplit = nearDistance * MathF.Pow(farDistance / nearDistance, fraction);
-            var uniformSplit = nearDistance + (farDistance - nearDistance) * fraction;
+            var fraction = cascade / (ShadowRenderTargets.CascadeCount - 1.0f);
+            var logarithmicSplit = nearestCascadeDistance * MathF.Pow(farDistance / nearestCascadeDistance, fraction);
+            var uniformSplit = nearestCascadeDistance + (farDistance - nearestCascadeDistance) * fraction;
             var split = splitLambda * logarithmicSplit + (1.0f - splitLambda) * uniformSplit;
             splitValues[cascade] = split;
 
@@ -1325,37 +1413,28 @@ internal sealed unsafe class FrameRenderer(
 
     private static (Matrix4x4 ViewProjection, Matrix4x4 Projection) CreateCascadeViewProjection(Vector3[] corners, Vector3 sunDirection, float shadowRadius, uint shadowResolution)
     {
-        var center = Vector3.Zero;
-        foreach (var corner in corners)
-            center += corner;
-        center /= corners.Length;
-
-        var radius = 0.0f;
-        foreach (var corner in corners)
-            radius = MathF.Max(radius, Vector3.Distance(center, corner));
-        radius = MathF.Ceiling(radius * 16.0f) / 16.0f;
-
         var up = MathF.Abs(Vector3.Dot(sunDirection, Vector3.UnitY)) > 0.98f ? Vector3.UnitZ : Vector3.UnitY;
-        var lightPosition = center + sunDirection * (radius + shadowRadius);
-        var lightView = Matrix4x4.CreateLookAt(lightPosition, center, up);
-        var extent = radius * 2.0f;
-        var texelSize = extent / shadowResolution;
-        var nearPlane = 0.01f;
-        var farPlane = (radius + shadowRadius) * 2.0f;
-        var lightProjection = Matrix4x4.CreateOrthographic(extent, extent, nearPlane, farPlane);
-        lightProjection.M22 *= -1.0f;
-        var viewProjection = lightView * Matrix4x4.CreateScale(-1.0f, 1.0f, 1.0f) * lightProjection;
-        var centerClip = Vector4.Transform(new Vector4(center, 1.0f), viewProjection);
-        var centerNdc = new Vector2(centerClip.X, centerClip.Y) / centerClip.W;
-        var texelNdcSize = 2.0f / shadowResolution;
-        var snappedNdc = new Vector2(
-            MathF.Round(centerNdc.X / texelNdcSize) * texelNdcSize,
-            MathF.Round(centerNdc.Y / texelNdcSize) * texelNdcSize);
-        viewProjection.M41 += snappedNdc.X - centerNdc.X;
-        viewProjection.M42 += snappedNdc.Y - centerNdc.Y;
-        lightProjection.M41 += snappedNdc.X - centerNdc.X;
-        lightProjection.M42 += snappedNdc.Y - centerNdc.Y;
-        return (viewProjection, lightProjection);
+        var lightView = Matrix4x4.CreateLookAt(Vector3.Zero, -sunDirection, up)
+            * Matrix4x4.CreateScale(-1.0f, 1.0f, 1.0f);
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        foreach (var corner in corners) {
+            var lightCorner = Vector3.Transform(corner, lightView);
+            min = Vector3.Min(min, lightCorner);
+            max = Vector3.Max(max, lightCorner);
+        }
+
+        var texelSize = new Vector2(max.X - min.X, max.Y - min.Y) / shadowResolution;
+        var left = MathF.Floor(min.X / texelSize.X) * texelSize.X;
+        var right = MathF.Ceiling(max.X / texelSize.X) * texelSize.X;
+        var bottom = MathF.Floor(min.Y / texelSize.Y) * texelSize.Y;
+        var top = MathF.Ceiling(max.Y / texelSize.Y) * texelSize.Y;
+        // Light-view forward is -Z; retain depth padding for off-screen shadow casters.
+        var nearPlane = -max.Z - shadowRadius;
+        var farPlane = -min.Z + shadowRadius;
+        var lightProjection = Matrix4x4.CreateOrthographicOffCenter(left, right, bottom, top, nearPlane, farPlane);
+        lightProjection *= Matrix4x4.CreateScale(1.0f, -1.0f, 1.0f);
+        return (lightView * lightProjection, lightProjection);
     }
 
     private void RecordImageBarrier(CommandBuffer commandBuffer, Image image, ImageLayout oldLayout, ImageLayout newLayout,

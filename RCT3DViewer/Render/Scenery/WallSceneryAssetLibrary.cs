@@ -131,9 +131,11 @@ internal sealed class WallSceneryAssetLibrary
         var flatPath = Path.Combine(directory, "flat.glb");
         var diagonalPath = Path.Combine(directory, "diagonal.glb");
         var loader = new SharpGltfModelLoader();
+        var metadata = SceneryRenderMetadata.Load(directory);
 
         return new WallAssetDefinition(
             directory,
+            metadata,
             File.Exists(flatPath) ? LoadModel(loader, flatPath, textures) : null,
             File.Exists(diagonalPath) ? LoadModel(loader, diagonalPath, textures) : null);
     }
@@ -167,4 +169,4 @@ internal sealed class WallSceneryAssetLibrary
     }
 }
 
-internal sealed record WallAssetDefinition(string Directory, ImportedModelData? Flat, ImportedModelData? Diagonal);
+internal sealed record WallAssetDefinition(string Directory, SceneryRenderMetadata Metadata, ImportedModelData? Flat, ImportedModelData? Diagonal);

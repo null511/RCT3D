@@ -8,7 +8,7 @@ namespace RCT3D.Render.Scenery;
 
 internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
 {
-    private readonly Dictionary<ImportedModelMesh, PathAccessoryMeshBuilder.BatchBuilder> batchesByMesh = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ImportedModelMesh, Dictionary<SceneryRenderLayer, PathAccessoryMeshBuilder.BatchBuilder>> batchesByMesh = new(ReferenceEqualityComparer.Instance);
 
     public WallModelBatch[] Build(ReadOnlySpan<RctWallSceneryData> walls, ReadOnlySpan<RctPaletteEntry> palette, int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
@@ -71,9 +71,13 @@ internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
                 ToColor(palette[wall.TertiaryPaletteIndex]));
 
             foreach (var mesh in model.Meshes) {
-                if (!batchesByMesh.TryGetValue(mesh, out var batch)) {
+                if (!batchesByMesh.TryGetValue(mesh, out var batchesByLayer)) {
+                    batchesByLayer = new Dictionary<SceneryRenderLayer, PathAccessoryMeshBuilder.BatchBuilder>();
+                    batchesByMesh.Add(mesh, batchesByLayer);
+                }
+                if (!batchesByLayer.TryGetValue(definition.Metadata.Layer, out var batch)) {
                     batch = new PathAccessoryMeshBuilder.BatchBuilder(mesh);
-                    batchesByMesh.Add(mesh, batch);
+                    batchesByLayer.Add(definition.Metadata.Layer, batch);
                 }
 
                 batch.AddInstance(region, transform, colors.Item1, colors.Item2, colors.Item3);
@@ -82,11 +86,13 @@ internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
 
         reportProgress?.Invoke(completedItems, walls.Length);
 
-        return batchesByMesh.Values
-            .Where(batch => batch.Mesh.Vertices.Length > 0 && batch.Mesh.Indices.Length > 0)
+        return batchesByMesh.SelectMany(meshBatches => meshBatches.Value.Select(layerBatch => (
+                Mesh: meshBatches.Key, Layer: layerBatch.Key, Builder: layerBatch.Value)))
+            .Where(batch => batch.Builder.Mesh.Vertices.Length > 0 && batch.Builder.Mesh.Indices.Length > 0)
             .Select(batch => new WallModelBatch(
                 batch.Mesh,
-                batch.Regions.Select(region => new ModelRegionBatch(
+                batch.Layer,
+                batch.Builder.Regions.Select(region => new ModelRegionBatch(
                     region.Key,
                     region.Value.Bounds,
                     region.Value.Instances.ToArray())).ToArray()))
@@ -97,4 +103,4 @@ internal sealed class WallSceneryMeshBuilder(WallSceneryAssetLibrary assets)
         new(color.Red / 255.0f, color.Green / 255.0f, color.Blue / 255.0f, 1.0f);
 }
 
-internal sealed record WallModelBatch(ImportedModelMesh Mesh, ModelRegionBatch[] Regions);
+internal sealed record WallModelBatch(ImportedModelMesh Mesh, SceneryRenderLayer Layer, ModelRegionBatch[] Regions);

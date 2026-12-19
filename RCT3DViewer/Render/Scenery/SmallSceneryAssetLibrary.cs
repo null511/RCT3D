@@ -27,7 +27,8 @@ internal sealed class SmallSceneryAssetLibrary(IReadOnlyDictionary<uint, SmallSc
 
             var objectId = $"{directoryName[..separator]}.scenery_small.{directoryName[(separator + 1)..]}";
             var hash = TerrainMaterialLibrary.HashObjectId(objectId);
-            if (!models.TryAdd(hash, new SmallSceneryModelDefinition(objectId, directory, modelPath)))
+            var metadata = SceneryRenderMetadata.Load(directory);
+            if (!models.TryAdd(hash, new SmallSceneryModelDefinition(objectId, directory, modelPath, metadata)))
                 throw new InvalidDataException($"Small scenery object identifier hash collision or duplicate: '{objectId}'.");
         }
 
@@ -62,4 +63,4 @@ internal sealed class SmallSceneryAssetLibrary(IReadOnlyDictionary<uint, SmallSc
     }
 }
 
-internal sealed record SmallSceneryModelDefinition(string ObjectId, string Directory, string ModelPath);
+internal sealed record SmallSceneryModelDefinition(string ObjectId, string Directory, string ModelPath, SceneryRenderMetadata Metadata);

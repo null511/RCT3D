@@ -21,6 +21,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
     public DescriptorSet SkyDescriptorSet { get; private set; }
+    public DescriptorSetLayout SkyDescriptorSetLayout => _skyDescriptorSetLayout;
     public Buffer VertexBuffer => waterMesh.VertexBuffer;
     public Buffer IndexBuffer => waterMesh.IndexBuffer;
     public uint IndexCount => waterMesh.IndexCount;
@@ -146,7 +147,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             PipelineDepthStencilStateCreateInfo depthStencil = new() {
                 SType = StructureType.PipelineDepthStencilStateCreateInfo,
                 DepthTestEnable = true,
-                DepthWriteEnable = false,
+                DepthWriteEnable = true,
                 DepthCompareOp = CompareOp.Less,
                 MinDepthBounds = 0.0f,
                 MaxDepthBounds = 1.0f
@@ -155,11 +156,11 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             PipelineColorBlendAttachmentState colorBlendAttachment = new() {
                 ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
                 BlendEnable = true,
-                SrcColorBlendFactor = BlendFactor.SrcAlpha,
-                DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
+                SrcColorBlendFactor = BlendFactor.One,
+                DstColorBlendFactor = BlendFactor.Src1Color,
                 ColorBlendOp = BlendOp.Add,
                 SrcAlphaBlendFactor = BlendFactor.One,
-                DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
+                DstAlphaBlendFactor = BlendFactor.One,
                 AlphaBlendOp = BlendOp.Add
             };
 

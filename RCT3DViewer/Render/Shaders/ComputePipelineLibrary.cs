@@ -19,7 +19,7 @@ internal sealed class ComputePipelineLibrary : IDisposable
                 Add(context, uniformLayout, "post/ssao_evaluate", 2, 1);
                 Add(context, uniformLayout, "post/ssao_denoise", 1, 1);
             }
-            Add(context, uniformLayout, "post/composite", 10, 1, true);
+            Add(context, uniformLayout, "post/composite", 9, 1, true);
             Add(context, uniformLayout, "post/taa_resolve", 4, 2);
             Add(context, uniformLayout, "post/taa_sharpen", 1, 1);
             Add(context, uniformLayout, "post/bloom_down", 1, 1);

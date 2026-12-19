@@ -81,6 +81,16 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         DeviceContext.DeferredPasses = deferredPasses;
         modelTextureHeap = new ModelTextureHeap(DeviceContext, CommandPool);
         InitializeModelPipelines(deferredPasses.GBufferRenderPass, sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
+        var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
+            sharedUniformBuffers.DescriptorSetLayout, null, null);
+        try {
+            waterPipeline.CreatePipeline();
+            DeviceContext.WaterPipeline = waterPipeline;
+        }
+        catch {
+            waterPipeline.Dispose();
+            throw;
+        }
         DeviceContext.TerrainPipelines = new TerrainPipelineLibrary(DeviceContext, deferredPasses.GBufferRenderPass,
             sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
         shadowPass = new ShadowRenderTargets(DeviceContext, deferredPasses.DepthFormat);
@@ -94,16 +104,6 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
                 shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout);
         DeviceContext.PeepPipeline = new PeepBillboardRenderer(DeviceContext, deferredPasses.GBufferRenderPass, shadowPass.RenderPass,
             sharedUniformBuffers.DescriptorSetLayout, CommandPool, MaxFramesInFlight, true);
-        var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
-            sharedUniformBuffers.DescriptorSetLayout, null, null);
-        try {
-            waterPipeline.CreatePipeline();
-            DeviceContext.WaterPipeline = waterPipeline;
-        }
-        catch {
-            waterPipeline.Dispose();
-            throw;
-        }
         computePipelines = new ComputePipelineLibrary(DeviceContext, sharedUniformBuffers.DescriptorSetLayout);
         DeviceContext.ComputePipelines = computePipelines;
         finalPipeline = new FullscreenPassResources(DeviceContext, RenderPass, "post/final", sharedUniformBuffers.DescriptorSetLayout, 1);
@@ -251,13 +251,13 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
             ImGuiRenderer?.Dispose();
             ImGuiRenderer = null;
             DeviceContext?.PeepPipeline?.Dispose();
-            DeviceContext?.WaterPipeline?.Dispose();
             DeviceContext?.PathSurfacePipeline?.Dispose();
             shadowPipelines?.Dispose();
             shadowPipelines = null;
             shadowPass?.Dispose();
             shadowPass = null;
             DeviceContext?.TerrainPipelines?.Dispose();
+            DeviceContext?.WaterPipeline?.Dispose();
             DeviceContext?.VehiclePipeline?.Dispose();
             DeviceContext?.ModelPipeline?.Dispose();
             if (DeviceContext is not null) {

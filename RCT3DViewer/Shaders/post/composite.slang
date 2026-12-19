@@ -24,11 +24,10 @@ import lib.shadow;
 [[vk::binding(5, 1)]] Texture2D<float4> sky_view;
 [[vk::binding(6, 1)]] Texture2D<float4> texSkyIrradiance;
 [[vk::binding(7, 1)]] Texture2DArray<float> shadowDepth;
-[[vk::binding(8, 1)]] Texture2D<float4> waterStaging;
-[[vk::binding(9, 1)]] Texture2D<float> ssaoVisibility;
-[[vk::binding(10, 1)]] SamplerState linearSampler;
-[[vk::binding(11, 1)]] SamplerComparisonState linearShadowSampler;
-[[vk::binding(12, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+[[vk::binding(8, 1)]] Texture2D<float> ssaoVisibility;
+[[vk::binding(9, 1)]] SamplerState linearSampler;
+[[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
+[[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -61,9 +60,10 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         float3 sunDir = normalize(sceneUniforms.sunDirection.xyz);
         float shadowVisibility = 1.0;
+        int cascade = -1;
 
         if (sceneUniforms.shadowMappingEnabled != 0) {
-            int cascade = getShadowCascade(-viewPosition.z);
+            cascade = getShadowCascade(-viewPosition.z);
 
             if (cascade >= 0) {
                 float3 shadowPos = worldPosition + geoNormal * 0.02;
@@ -149,6 +149,15 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         // TODO: why does this exist?
         if (normalsMap.x < 0.0)
             color = albedo;
+
+        if (sceneUniforms.debugView == DebugView.ShadowCascade && cascade >= 0) {
+            switch (cascade) {
+                case 0: color *= float3(1.0, 0.4, 0.4); break;
+                case 1: color *= float3(0.4, 1.0, 0.4); break;
+                case 2: color *= float3(0.4, 0.4, 1.0); break;
+                case 3: color *= float3(1.0, 1.0, 0.4); break;
+            }
+        }
     }
     else {
         float3 localViewDir = normalize(worldPosition - cameraUniforms.cameraPosition.xyz);
@@ -166,13 +175,6 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         // Add atmosphere
         color += getValFromSkyLUT(sky_view, linearSampler, localViewDir, localSunDir);
-    }
-
-    float4 water = waterStaging.Load(pos);
-
-    if (water.a > 0.0) {
-        color *= srgbToLinear(sceneUniforms.waterColour.rgb);
-        color = color * (1.0 - water.a) + water.rgb;
     }
 
     sceneOutput[globalPos] = float4(color, 1.0);

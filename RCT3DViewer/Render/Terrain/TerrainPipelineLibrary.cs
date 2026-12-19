@@ -23,6 +23,11 @@ internal sealed class TerrainPipelineLibrary : IDisposable
                     useInstances: true, shaderNameOverride: Path.Combine("object", "vegetation"), createWireframePipeline: true,
                     sharedModelMaterialDescriptorSetLayout: modelTextures.DescriptorSetLayout,
                     sharedModelSamplerDescriptorSetLayout: modelTextures.SamplerDescriptorSetLayout, useVegetationInstanceData: true));
+            Add("scenery_translucent", new TerrainGraphicsResources(context, context.DeferredPasses.WaterRenderPass, uniforms, materials,
+                useInstances: true, shaderNameOverride: Path.Combine("object", "scenery_translucent"), createWireframePipeline: true,
+                colorAttachmentCount: 1, sharedModelMaterialDescriptorSetLayout: modelTextures.DescriptorSetLayout,
+                sharedModelSamplerDescriptorSetLayout: modelTextures.SamplerDescriptorSetLayout,
+                forwardLightingLayout: context.WaterPipeline!.SkyDescriptorSetLayout));
         }
         catch {
             Dispose();

@@ -31,12 +31,14 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
 
     public ModelGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout,
         ImportedModelMaterial material, ModelTextureHeap textureHeap, bool isVehicle = false, bool createWireframePipeline = false,
-        int instanceBufferCount = 1)
+        int instanceBufferCount = 1, bool isTranslucent = false)
     {
         _context = context;
         _textureHeap = textureHeap;
-        _sharedPipeline = (isVehicle ? context.VehiclePipeline : context.ModelPipeline)
-            ?? throw new InvalidOperationException("Shared model pipeline is not initialized.");
+        _sharedPipeline = isTranslucent ? context.TerrainPipelines?.Get("scenery_translucent")
+            : (isVehicle ? context.VehiclePipeline : context.ModelPipeline);
+        if (_sharedPipeline is null)
+            throw new InvalidOperationException("Shared model pipeline is not initialized.");
         _usesRecolourMask = material.RecolourMaskTexture is not null;
 
         var packedMaterial = ModelMaterialLibrary.FromImportedMaterial(material);
@@ -48,13 +50,14 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
             uniformDescriptorSetLayout,
             MaterialTextureArrayData.FromModel(packedMaterial),
             useInstances: true,
-            shaderNameOverride: Path.Combine("object", isVehicle ? "vehicle" : "model"),
+            shaderNameOverride: Path.Combine("object", isTranslucent ? "scenery_translucent" : isVehicle ? "vehicle" : "model"),
             createWireframePipeline: createWireframePipeline,
-            colorAttachmentCount: 4u,
+            colorAttachmentCount: isTranslucent ? 1u : 4u,
             sharedModelMaterialDescriptorSetLayout: textureHeap.DescriptorSetLayout,
             sharedModelSamplerDescriptorSetLayout: textureHeap.SamplerDescriptorSetLayout,
             instanceBufferCount: instanceBufferCount,
-            useVehicleMotion: isVehicle);
+            useVehicleMotion: isVehicle,
+            forwardLightingLayout: isTranslucent ? context.WaterPipeline!.SkyDescriptorSetLayout : default);
     }
 
     public void CreatePipeline()

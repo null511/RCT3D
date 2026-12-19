@@ -42,12 +42,18 @@ Use `Assets/scenery_wall/<edition>.<name>/flat.glb` and/or `diagonal.glb` with s
 
 Optional `Assets/scenery_wall/redirect.json` maps IDs to directly loaded assets: `{ "rct1.roman_column_wall": "rct2.wc3" }` redirects to `rct2.scenery_wall.wc3`. Short and full case-sensitive IDs are supported. Redirects override the source asset, do not chain or target park boundaries, and retain native placement and recolouring. Unavailable targets warn and preserve the original lookup. Malformed entries, duplicate normalized sources, and hash collisions report errors. Restart after changing redirects. The supplied `rct2.wc3` only has a flat variant.
 
-`Assets/scenery_wall/park_boundary/` is optional and follows the same layout. Fence placement follows the native boundary mask, including entrance gaps, and belongs to the unowned tile. Heights follow edge endpoints without pitching posts. Missing requested variants log once per park. Walls and boundaries use scenery distance, region culling, wireframe, and shadows. Reload after external ownership changes.
+`Assets/scenery_wall/park_boundary/` is optional and follows the same layout. Fence placement follows the native boundary mask, including entrance gaps, and belongs to the unowned tile. Heights follow edge endpoints without pitching posts. Missing requested variants log once per park. Walls and boundaries use scenery distance, region culling, and wireframe. Reload after external ownership changes.
 
 ## Stall and small scenery models
 
 - **Stalls:** Use `Assets/ride/<edition>.<name>.glb` (`rct1.toilets.glb` maps to `rct1.ride.toilets`). Center the origin at base height, Y up, with the front facing +Z; the viewer rotates the model to the stall direction. Different objects need different filenames. Unmatched and multi-tile stalls use blue placeholders, with unmatched object hashes logged. Legacy descriptors do not get automatic aliases.
 - **Small scenery:** Use `Assets/scenery_small/<edition>.<name>/mesh.glb` plus optional unpacked maps. `rct2.brbase` maps to `rct2.scenery_small.brbase`. Assets are indexed at startup but loaded only when used. Full, half, and three-quarter tiles place the origin at tile center; quarter-tile objects use the quadrant center. Models rotate by native direction at native base height. Author shape-specific offsets into the model; sprite-painting offsets are not applied. Missing models warn. Large-scenery model placement is not implemented.
+
+## Scenery render layers
+
+Wall, park-boundary, and small-scenery folders may contain `data.json`, for example `{ "layer": "translucent" }`. The layer applies to the whole asset, including all meshes and wall variants. Supported values are `solid`, `cutout`, and `translucent`; missing metadata or layer defaults to `solid`. Currently `solid` and `cutout` both use the existing alpha-cutout visible and shadow shaders. Invalid metadata reports its path. Wall redirects use the target asset's layer; restart after changing metadata.
+
+Translucent scenery uses color-map alpha as opacity and the recoloured albedo as transmission tint. It is forward-rendered after water, depth-tests and writes depth, and casts cutout shadows using the existing alpha threshold. The renderer assumes scenery is not underwater and the camera is above water. Translucent batches are sorted approximately, so overlaps and intersections can show ordering artifacts. Dual-source blending support is required.
 
 ## Path surface textures
 

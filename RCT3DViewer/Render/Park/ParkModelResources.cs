@@ -14,6 +14,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     private readonly List<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> treeSceneryGraphicsResources = new();
     private readonly List<ModelGraphicsResources> smallSceneryGraphicsResources = new();
     private readonly List<ModelGraphicsResources> wallGraphicsResources = new();
+    private readonly List<ModelGraphicsResources> translucentSceneryGraphicsResources = new();
     private readonly List<ModelGraphicsResources> rideEntranceModelResources = new();
     private readonly List<ModelGraphicsResources> pendingVehicleMeshes = new();
 
@@ -27,6 +28,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     public IReadOnlyList<(TreeSceneryBatch Batch, ModelGraphicsResources Resources)> TreeSceneryGraphicsResources => treeSceneryGraphicsResources;
     public IReadOnlyList<ModelGraphicsResources> SmallSceneryGraphicsResources => smallSceneryGraphicsResources;
     public IReadOnlyList<ModelGraphicsResources> WallGraphicsResources => wallGraphicsResources;
+    public IReadOnlyList<ModelGraphicsResources> TranslucentSceneryGraphicsResources => translucentSceneryGraphicsResources;
     public IReadOnlyList<ModelGraphicsResources> RideEntranceModelResources => rideEntranceModelResources;
     public VegetationGraphicsResources? VegetationGraphicsResources { get; private set; }
 
@@ -142,12 +144,18 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
         }
 
         foreach (var batch in smallScenery)
-            yield return new("Uploading small scenery models...", () =>
-                AddModel(smallSceneryGraphicsResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true));
+            yield return new("Uploading small scenery models...", () => {
+                var translucent = batch.Layer == SceneryRenderLayer.Translucent;
+                AddModel(translucent ? translucentSceneryGraphicsResources : smallSceneryGraphicsResources,
+                    batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true, isTranslucent: translucent);
+            });
 
         foreach (var batch in walls)
-            yield return new("Uploading walls and boundary fences...", () =>
-                AddModel(wallGraphicsResources, batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true));
+            yield return new("Uploading walls and boundary fences...", () => {
+                var translucent = batch.Layer == SceneryRenderLayer.Translucent;
+                AddModel(translucent ? translucentSceneryGraphicsResources : wallGraphicsResources,
+                    batch.Mesh, batch.Mesh.Material, batch.Regions, createWireframePipeline: true, isTranslucent: translucent);
+            });
     }
 
     private void AddModel<T>(List<(T Batch, ModelGraphicsResources Resources)> collection, T batch,
@@ -171,10 +179,10 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     }
 
     private void AddModel(List<ModelGraphicsResources> collection, ImportedModelMesh mesh,
-        ImportedModelMaterial material, ModelRegionBatch[] regions, bool createWireframePipeline)
+        ImportedModelMaterial material, ModelRegionBatch[] regions, bool createWireframePipeline, bool isTranslucent = false)
     {
-        var modelResources = CreateModel(mesh, material, regions, createWireframePipeline);
-        
+        var modelResources = CreateModel(mesh, material, regions, createWireframePipeline, isTranslucent);
+
         try {
             collection.Add(modelResources);
         }
@@ -191,11 +199,13 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
     }
 
     private ModelGraphicsResources CreateModel(ImportedModelMesh mesh, ImportedModelMaterial material,
-        ModelRegionBatch[] regions, bool createWireframePipeline)
+        ModelRegionBatch[] regions, bool createWireframePipeline, bool isTranslucent = false)
     {
-        var modelResources = new ModelGraphicsResources(shared.DeviceContext!, targets.DeferredTargets!.GBufferRenderPass,
-            targets.UniformBufferResources!.DescriptorSetLayout, material, ModelTextureHeap!, createWireframePipeline: createWireframePipeline);
-        
+        var renderPass = isTranslucent ? targets.DeferredTargets!.WaterRenderPass : targets.DeferredTargets!.GBufferRenderPass;
+        var modelResources = new ModelGraphicsResources(shared.DeviceContext!, renderPass,
+            targets.UniformBufferResources!.DescriptorSetLayout, material, ModelTextureHeap!,
+            createWireframePipeline: createWireframePipeline, isTranslucent: isTranslucent);
+
         try {
             modelResources.CreatePipeline();
             modelResources.CreateTextureResources(shared.CommandPool);
@@ -231,6 +241,8 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
 
     private void DisposeWalls() => DisposeModels(wallGraphicsResources);
 
+    private void DisposeTranslucentScenery() => DisposeModels(translucentSceneryGraphicsResources);
+
     private void DisposeRideEntranceModels() => DisposeModels(rideEntranceModelResources);
 
     public void ClearParkModels(VehicleRenderer vehicleRenderer)
@@ -240,6 +252,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
             .Run(DisposeTreeScenery)
             .Run(DisposeSmallScenery)
             .Run(DisposeWalls)
+            .Run(DisposeTranslucentScenery)
             .Run(DisposeRideEntranceModels)
             .Run(DisposeVehicleResources)
             .Run(vehicleRenderer.Clear));
@@ -257,6 +270,7 @@ internal sealed class ParkModelResources(VulkanRenderResources shared, ParkRende
             .Run(DisposeTreeScenery)
             .Run(DisposeSmallScenery)
             .Run(DisposeWalls)
+            .Run(DisposeTranslucentScenery)
             .Run(DisposeRideEntranceModels)
             .Run(DisposeVehicleResources));
     }

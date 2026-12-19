@@ -9,7 +9,7 @@ namespace RCT3D.Render.Scenery;
 internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
 {
     private const float OpenRCT2UnitToWorld = WorldUnits.TileSize / 32.0f;
-    private readonly Dictionary<ImportedModelMesh, PathAccessoryMeshBuilder.BatchBuilder> batchesByMesh = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ImportedModelMesh, Dictionary<SceneryRenderLayer, PathAccessoryMeshBuilder.BatchBuilder>> batchesByMesh = new(ReferenceEqualityComparer.Instance);
 
     public SmallSceneryBatch[] Build(ReadOnlySpan<RctSmallSceneryData> scenery, ReadOnlySpan<RctPaletteEntry> palette,
         int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
@@ -58,19 +58,24 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
 
             foreach (var mesh in model.Meshes) {
                 if (mesh.Vertices.Length == 0 || mesh.Indices.Length == 0) continue;
-                if (!batchesByMesh.TryGetValue(mesh, out var batch)) {
+                if (!batchesByMesh.TryGetValue(mesh, out var batchesByLayer)) {
+                    batchesByLayer = new Dictionary<SceneryRenderLayer, PathAccessoryMeshBuilder.BatchBuilder>();
+                    batchesByMesh.Add(mesh, batchesByLayer);
+                }
+                if (!batchesByLayer.TryGetValue(definition.Metadata.Layer, out var batch)) {
                     batch = new PathAccessoryMeshBuilder.BatchBuilder(mesh);
-                    batchesByMesh.Add(mesh, batch);
+                    batchesByLayer.Add(definition.Metadata.Layer, batch);
                 }
                 batch.AddInstance(region, transform, colors.Item1, colors.Item2, colors.Item3);
             }
         }
 
         reportProgress?.Invoke(scenery.Length, scenery.Length);
-        return batchesByMesh.Values
-            .Where(batch => batch.Mesh.Vertices.Length > 0 && batch.Mesh.Indices.Length > 0)
-            .Select(batch => new SmallSceneryBatch(batch.Mesh,
-                batch.Regions.Select(region => new ModelRegionBatch(region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray()))
+        return batchesByMesh.SelectMany(meshBatches => meshBatches.Value.Select(layerBatch => (
+                Mesh: meshBatches.Key, Layer: layerBatch.Key, Builder: layerBatch.Value)))
+            .Where(batch => batch.Builder.Mesh.Vertices.Length > 0 && batch.Builder.Mesh.Indices.Length > 0)
+            .Select(batch => new SmallSceneryBatch(batch.Mesh, batch.Layer,
+                batch.Builder.Regions.Select(region => new ModelRegionBatch(region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray()))
             .ToArray();
     }
 
@@ -78,4 +83,4 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
         new(color.Red / 255.0f, color.Green / 255.0f, color.Blue / 255.0f, 1.0f);
 }
 
-internal sealed record SmallSceneryBatch(ImportedModelMesh Mesh, ModelRegionBatch[] Regions);
+internal sealed record SmallSceneryBatch(ImportedModelMesh Mesh, SceneryRenderLayer Layer, ModelRegionBatch[] Regions);

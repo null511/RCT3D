@@ -49,4 +49,5 @@ enum DebugView : uint {
 	SpecularEmission = 7,
 	Whiteworld = 8,
 	Ssao = 9,
+	ShadowCascade = 10,
 };

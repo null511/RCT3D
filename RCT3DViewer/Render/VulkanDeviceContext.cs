@@ -229,20 +229,25 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             Api.GetPhysicalDeviceFeatures(device, out var features);
             Api.GetPhysicalDeviceProperties(device, out var properties);
             var limits = properties.Limits;
-            if (features.ShaderSampledImageArrayDynamicIndexing &&
-                limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity &&
-                limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity &&
-                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 5 &&
-                limits.MaxPerStageDescriptorSamplers >= 1 && limits.MaxDescriptorSetSamplers >= 1 &&
+            Api.GetPhysicalDeviceFormatProperties(device, Format.R16G16B16A16Sfloat, out var hdrFormat);
+            var requiredHdrFeatures = FormatFeatureFlags.ColorAttachmentBit | FormatFeatureFlags.ColorAttachmentBlendBit |
+                FormatFeatureFlags.SampledImageBit | FormatFeatureFlags.SampledImageFilterLinearBit | FormatFeatureFlags.StorageImageBit;
+            if ((hdrFormat.OptimalTilingFeatures & requiredHdrFeatures) == requiredHdrFeatures &&
+                features.ShaderSampledImageArrayDynamicIndexing && features.DualSrcBlend &&
+                limits.MaxFragmentDualSrcAttachments >= 1 &&
+                limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity + 3 &&
+                limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity + 3 &&
+                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 11 &&
+                limits.MaxPerStageDescriptorSamplers >= 4 && limits.MaxDescriptorSetSamplers >= 4 &&
                 limits.MaxPerStageDescriptorUniformBuffers >= 4 && limits.MaxDescriptorSetUniformBuffers >= 4 &&
-                limits.MaxBoundDescriptorSets >= 3) {
+                limits.MaxBoundDescriptorSets >= 4) {
                 PhysicalDevice = device;
                 SupportsModelTextureIndexing = true;
                 return;
             }
         }
 
-        throw new NotSupportedException($"No Vulkan physical device supports the model texture layout: dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity} sampled images per stage and descriptor set, {ModelTextureDescriptorCapacity + 5} per-stage resources, one sampler, four uniform buffers, and three bound descriptor sets are required.");
+        throw new NotSupportedException($"No Vulkan physical device supports forward rendering: blendable, sampled and storage RGBA16F, dualSrcBlend with one dual-source attachment, dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity + 3} sampled images per stage and pipeline layout, {ModelTextureDescriptorCapacity + 11} per-stage resources, four samplers, four uniform buffers, and four bound descriptor sets are required.");
     }
 
     private void CreateLogicalDevice()
@@ -304,6 +309,7 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             SupportsPathTextureNonUniformIndexing = supportedVulkan12Features.ShaderSampledImageArrayNonUniformIndexing;
 
             PhysicalDeviceFeatures deviceFeatures = new() {
+                DualSrcBlend = true,
                 SamplerAnisotropy = supportedFeatures.SamplerAnisotropy,
                 FillModeNonSolid = supportedFeatures.FillModeNonSolid,
                 MultiDrawIndirect = SupportsMultiDrawIndirect,

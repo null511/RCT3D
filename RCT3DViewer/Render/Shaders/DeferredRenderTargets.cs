@@ -10,6 +10,9 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private Image _depthImage;
     private DeviceMemory _depthMemory;
     private ImageView _depthView;
+    private Image _forwardDepthImage;
+    private DeviceMemory _forwardDepthMemory;
+    private ImageView _forwardDepthView;
     private bool _disposed;
     private readonly bool ownsRenderPasses;
     private readonly (Image Image, ImageView View)[] _primary = new (Image, ImageView)[2];
@@ -22,7 +25,10 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public ImageView SpecularView { get; private set; }
     public ImageView VehicleMotionView { get; private set; }
     public ImageView DepthView => _depthView;
-    public ImageView WaterStagingView { get; private set; }
+    public Image DepthImage => _depthImage;
+    public Image ForwardDepthImage => _forwardDepthImage;
+    public ImageAspectFlags DepthAspects => DepthFormat == Format.D32Sfloat
+        ? ImageAspectFlags.DepthBit : ImageAspectFlags.DepthBit | ImageAspectFlags.StencilBit;
     public (Image Image, ImageView View) Primary(int index) => _primary[index];
     public (Image Image, ImageView View) TaaHistory(int index) => _taaHistory[index];
     public RenderPass GBufferRenderPass { get; private set; }
@@ -87,10 +93,10 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
         _context.Api.GetPhysicalDeviceFormatProperties(_context.PhysicalDevice, DepthFormat, out var depthProperties);
         var requiredDepthFeatures = FormatFeatureFlags.DepthStencilAttachmentBit | FormatFeatureFlags.SampledImageBit
-            | FormatFeatureFlags.SampledImageFilterLinearBit;
+            | FormatFeatureFlags.SampledImageFilterLinearBit | FormatFeatureFlags.TransferSrcBit | FormatFeatureFlags.TransferDstBit;
 
         if ((depthProperties.OptimalTilingFeatures & requiredDepthFeatures) != requiredDepthFeatures)
-            throw new NotSupportedException($"Depth format {DepthFormat} cannot be used as a linearly sampled attachment.");
+            throw new NotSupportedException($"Depth format {DepthFormat} cannot be used as a linearly sampled and copied depth attachment.");
     }
 
     private void ValidateColorFormat(Format format, bool requireStorage = false)
@@ -99,10 +105,10 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         var required = FormatFeatureFlags.ColorAttachmentBit | FormatFeatureFlags.SampledImageBit;
 
         if (requireStorage)
-            required |= FormatFeatureFlags.StorageImageBit | FormatFeatureFlags.SampledImageFilterLinearBit;
+            required |= FormatFeatureFlags.StorageImageBit | FormatFeatureFlags.SampledImageFilterLinearBit | FormatFeatureFlags.ColorAttachmentBlendBit;
 
         if ((properties.OptimalTilingFeatures & required) != required)
-            throw new NotSupportedException($"Deferred format {format} does not support all required attachment, sampled-image, and storage-image usages.");
+            throw new NotSupportedException($"Deferred format {format} does not support all required attachment, blending, sampled-image, and storage-image usages.");
     }
 
     private Format FindDepthFormat()
@@ -110,7 +116,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         foreach (var format in new[] { Format.D32Sfloat, Format.D32SfloatS8Uint, Format.D24UnormS8Uint }) {
             _context.Api.GetPhysicalDeviceFormatProperties(_context.PhysicalDevice, format, out var properties);
             var requiredFeatures = FormatFeatureFlags.DepthStencilAttachmentBit | FormatFeatureFlags.SampledImageBit
-                | FormatFeatureFlags.SampledImageFilterLinearBit;
+                | FormatFeatureFlags.SampledImageFilterLinearBit | FormatFeatureFlags.TransferSrcBit | FormatFeatureFlags.TransferDstBit;
             if ((properties.OptimalTilingFeatures & requiredFeatures) == requiredFeatures)
                 return format;
         }
@@ -142,9 +148,6 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
             _taaHistory[i] = (history.Image, history.View);
         }
 
-        var waterStaging = CreateColorImage(Format.R16G16B16A16Sfloat);
-        WaterStagingView = waterStaging.View;
-
         var imageInfo = new ImageCreateInfo {
             SType = StructureType.ImageCreateInfo,
             ImageType = ImageType.Type2D,
@@ -154,7 +157,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
             Format = DepthFormat,
             Tiling = ImageTiling.Optimal,
             InitialLayout = ImageLayout.Undefined,
-            Usage = ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.SampledBit,
+            Usage = ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.SampledBit | ImageUsageFlags.TransferSrcBit,
             Samples = SampleCountFlags.Count1Bit,
             SharingMode = SharingMode.Exclusive
         };
@@ -185,6 +188,21 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
 
         if (_context.Api.CreateImageView(_context.LogicalDevice, in depthViewInfo, null, out _depthView) != Result.Success)
             throw new Exception("Failed to create deferred depth image view.");
+
+        imageInfo.Usage = ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.TransferDstBit;
+        if (_context.Api.CreateImage(_context.LogicalDevice, in imageInfo, null, out _forwardDepthImage) != Result.Success)
+            throw new Exception("Failed to create forward depth image.");
+
+        _context.Api.GetImageMemoryRequirements(_context.LogicalDevice, _forwardDepthImage, out requirements);
+        allocationInfo.AllocationSize = requirements.Size;
+        allocationInfo.MemoryTypeIndex = _context.FindMemoryType(requirements.MemoryTypeBits, MemoryPropertyFlags.DeviceLocalBit);
+        if (_context.Api.AllocateMemory(_context.LogicalDevice, in allocationInfo, null, out _forwardDepthMemory) != Result.Success)
+            throw new Exception("Failed to allocate forward depth image memory.");
+        if (_context.Api.BindImageMemory(_context.LogicalDevice, _forwardDepthImage, _forwardDepthMemory, 0) != Result.Success)
+            throw new Exception("Failed to bind forward depth image memory.");
+        depthViewInfo.Image = _forwardDepthImage;
+        if (_context.Api.CreateImageView(_context.LogicalDevice, in depthViewInfo, null, out _forwardDepthView) != Result.Success)
+            throw new Exception("Failed to create forward depth image view.");
     }
 
     private (Image Image, DeviceMemory Memory, ImageView View) CreateColorImage(Format format, bool storage = false)
@@ -285,9 +303,9 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
             new SubpassDependency {
                 SrcSubpass = Vk.SubpassExternal,
                 DstSubpass = 0,
-                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.TransferBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
                 DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
+                SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.TransferReadBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
                 DstAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
             },
             GBufferToShaderDependency()
@@ -321,26 +339,26 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private void CreateWaterRenderPass()
     {
         var attachments = new[] {
-            ColorAttachment(Format.R16G16B16A16Sfloat, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal),
-            DepthAttachment(ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, AttachmentLoadOp.Load, AttachmentStoreOp.Store)
+            ColorAttachment(Format.R16G16B16A16Sfloat, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, AttachmentLoadOp.Load),
+            DepthAttachment(ImageLayout.DepthStencilAttachmentOptimal, ImageLayout.DepthStencilReadOnlyOptimal, AttachmentLoadOp.Load, AttachmentStoreOp.Store)
         };
 
         var colorReference = new AttachmentReference(0, ImageLayout.ColorAttachmentOptimal);
-        var depthReference = new AttachmentReference(1, ImageLayout.DepthStencilReadOnlyOptimal);
+        var depthReference = new AttachmentReference(1, ImageLayout.DepthStencilAttachmentOptimal);
 
         var dependencies = new[] {
             new SubpassDependency {
                 SrcSubpass = Vk.SubpassExternal,
                 DstSubpass = 0,
-                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.TransferBit,
                 DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
-                DstAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
+                SrcAccessMask = AccessFlags.ShaderWriteBit | AccessFlags.TransferWriteBit,
+                DstAccessMask = AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
             },
             new SubpassDependency {
                 SrcSubpass = 0,
                 DstSubpass = Vk.SubpassExternal,
-                SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.LateFragmentTestsBit,
+                SrcStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
                 DstStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit,
                 SrcAccessMask = AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
                 DstAccessMask = AccessFlags.ShaderReadBit,
@@ -374,7 +392,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     private void CreateFramebuffers()
     {
         GBufferFramebuffer = CreateFramebuffer(GBufferRenderPass, new[] { AlbedoView, NormalsView, SpecularView, VehicleMotionView, _depthView });
-        WaterFramebuffer = CreateFramebuffer(WaterRenderPass, new[] { WaterStagingView, _depthView });
+        WaterFramebuffer = CreateFramebuffer(WaterRenderPass, new[] { _primary[0].View, _forwardDepthView });
     }
 
     public void Resize(Extent2D extent)
@@ -490,6 +508,12 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         }
 
         _colorImages.Clear();
+        if (_forwardDepthView.Handle != 0) vk.DestroyImageView(device, _forwardDepthView, null);
+        if (_forwardDepthImage.Handle != 0) vk.DestroyImage(device, _forwardDepthImage, null);
+        if (_forwardDepthMemory.Handle != 0) vk.FreeMemory(device, _forwardDepthMemory, null);
+        _forwardDepthView = default;
+        _forwardDepthImage = default;
+        _forwardDepthMemory = default;
         if (_depthView.Handle != 0) vk.DestroyImageView(device, _depthView, null);
         if (_depthImage.Handle != 0) vk.DestroyImage(device, _depthImage, null);
         if (_depthMemory.Handle != 0) vk.FreeMemory(device, _depthMemory, null);
@@ -501,7 +525,6 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         NormalsView = default;
         SpecularView = default;
         VehicleMotionView = default;
-        WaterStagingView = default;
         Array.Clear(_primary);
         Array.Clear(_taaHistory);
     }

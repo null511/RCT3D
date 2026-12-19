@@ -14,6 +14,7 @@ internal sealed class BoundaryFenceMeshBuilder(WallSceneryAssetLibrary assets)
 
         var batches = new Dictionary<ImportedModelMesh, PathAccessoryMeshBuilder.BatchBuilder>(ReferenceEqualityComparer.Instance);
         var missingVariantsLogged = new HashSet<bool>();
+        var boundaryLayer = assets.ParkBoundary?.Metadata.Layer ?? SceneryRenderLayer.Solid;
 
         reportProgress?.Invoke(0, mapHeight);
         for (var y = 0; y < mapHeight; y++) {
@@ -71,6 +72,7 @@ internal sealed class BoundaryFenceMeshBuilder(WallSceneryAssetLibrary assets)
 
         return batches.Values.Select(batch => new WallModelBatch(
             batch.Mesh,
+            boundaryLayer,
             batch.Regions.Select(region => new ModelRegionBatch(
                 region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray())).ToArray();
     }

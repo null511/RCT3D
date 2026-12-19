@@ -484,6 +484,6 @@ internal sealed class ViewerUiController(
 
 
     private static readonly string[] DebugViewOptions = {
-        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld", "SSAO"
+        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld", "SSAO", "Shadow Cascade"
     };
 }

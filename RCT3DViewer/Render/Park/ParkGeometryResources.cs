@@ -33,6 +33,7 @@ internal sealed class ParkGeometryResources : IDisposable
     public SmallSceneryAssetLibrary SmallSceneryAssets { get; }
     public IndexedIndirectBuffer? TerrainIndirectBuffer { get; private set; }
     public IndexedIndirectBuffer? SceneryIndirectBuffer { get; private set; }
+    public IndexedIndirectBuffer? ShadowRegionIndirectBuffer { get; private set; }
     public RideViewpointBuffer? RideViewpointBuffer { get; private set; }
     public TerrainGraphicsResources? TerrainGraphicsResources { get; private set; }
     public TerrainGraphicsResources? PathGraphicsResources { get; private set; }
@@ -69,8 +70,10 @@ internal sealed class ParkGeometryResources : IDisposable
         try {
             var device = shared.DeviceContext!;
 
-            if (device.SupportsMultiDrawIndirect)
+            if (device.SupportsMultiDrawIndirect) {
                 TerrainIndirectBuffer = new IndexedIndirectBuffer(device);
+                ShadowRegionIndirectBuffer = new IndexedIndirectBuffer(device);
+            }
 
             if (device.SupportsMultiDrawIndirect && device.SupportsIndirectFirstInstance)
                 SceneryIndirectBuffer = new IndexedIndirectBuffer(device);
@@ -414,13 +417,15 @@ internal sealed class ParkGeometryResources : IDisposable
                 .Run(() => PathGraphicsResources?.Dispose())
                 .Run(() => TerrainGraphicsResources?.Dispose())
                 .Run(() => TerrainIndirectBuffer?.Dispose())
-                .Run(() => SceneryIndirectBuffer?.Dispose()));
+                .Run(() => SceneryIndirectBuffer?.Dispose())
+                .Run(() => ShadowRegionIndirectBuffer?.Dispose()));
         }
         finally {
             PathGraphicsResources = null;
             TerrainGraphicsResources = null;
             TerrainIndirectBuffer = null;
             SceneryIndirectBuffer = null;
+            ShadowRegionIndirectBuffer = null;
         }
     }
 

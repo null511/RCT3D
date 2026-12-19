@@ -69,13 +69,12 @@ internal sealed class DeferredPassResources : IDisposable
             ImageView[] compositeInputs = [
                 targets.AlbedoView, targets.NormalsView, targets.SpecularView, targets.DepthView,
                 skyTargets.SkyTransmitView, skyTargets.SkyViewView, skyTargets.SkyIrradianceView,
-                targets.ShadowTargets!.CascadeDepthView, targets.WaterStagingView,
+                targets.ShadowTargets!.CascadeDepthView,
             ];
             ImageLayout[] compositeLayouts = [
                 ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
                 ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
                 ImageLayout.General, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
-                ImageLayout.ShaderReadOnlyOptimal,
             ];
             var primaryZero = targets.Primary(0).View;
             composite = new ComputePassResources(context, "post/composite", uniformBuffers.DescriptorSetLayout,

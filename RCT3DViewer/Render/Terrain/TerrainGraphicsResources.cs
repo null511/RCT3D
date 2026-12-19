@@ -28,7 +28,8 @@ internal sealed unsafe class TerrainGraphicsResources(
     int instanceBufferCount = 1,
     bool useVehicleMotion = false,
     bool usePathStructureVertex = false,
-    bool useVegetationInstanceData = false) : IDisposable
+    bool useVegetationInstanceData = false,
+    DescriptorSetLayout forwardLightingLayout = default) : IDisposable
 {
     private readonly DescriptorSetLayout _sharedModelMaterialDescriptorSetLayout = sharedModelMaterialDescriptorSetLayout;
     private readonly DescriptorSetLayout _sharedModelSamplerDescriptorSetLayout = sharedModelSamplerDescriptorSetLayout;
@@ -36,7 +37,8 @@ internal sealed unsafe class TerrainGraphicsResources(
         renderPass.Handle, uniformDescriptorSetLayout.Handle, useInstances, shaderNameOverride, createWireframePipeline,
         colorAttachmentCount, useTrackVertexColor, sharedModelMaterialDescriptorSetLayout.Handle,
         sharedModelSamplerDescriptorSetLayout.Handle, topology, useVehicleMotion, usePathStructureVertex,
-        useVegetationInstanceData, !useTrackVertexColor && sharedModelMaterialDescriptorSetLayout.Handle == 0 && materials.NormalPixels is not null);
+        useVegetationInstanceData, !useTrackVertexColor && sharedModelMaterialDescriptorSetLayout.Handle == 0 && materials.NormalPixels is not null,
+        forwardLightingLayout.Handle);
     private readonly InstanceBufferResources[] _instanceBuffers = Enumerable.Range(0, instanceBufferCount)
         .Select(_ => new InstanceBufferResources()).ToArray();
 
@@ -62,7 +64,8 @@ internal sealed unsafe class TerrainGraphicsResources(
 
     private readonly record struct PipelineConfiguration(ulong RenderPass, ulong UniformLayout, bool Instances, string Shader,
         bool Wireframe, uint ColorAttachments, bool TrackVertex, ulong ModelLayout, ulong SamplerLayout,
-        PrimitiveTopology Topology, bool VehicleMotion, bool PathStructureVertex, bool VegetationInstance, bool NormalMaps);
+        PrimitiveTopology Topology, bool VehicleMotion, bool PathStructureVertex, bool VegetationInstance, bool NormalMaps,
+        ulong ForwardLightingLayout);
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -286,7 +289,21 @@ internal sealed unsafe class TerrainGraphicsResources(
             ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit,
             BlendEnable = false,
         }, checked((int)colorAttachmentCount)).ToArray();
-        
+        if (forwardLightingLayout.Handle != 0) {
+            if (colorBlendAttachments.Length != 1)
+                throw new InvalidOperationException("Forward scenery requires exactly one color attachment.");
+            colorBlendAttachments[0] = new PipelineColorBlendAttachmentState {
+                ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit,
+                BlendEnable = true,
+                SrcColorBlendFactor = BlendFactor.One,
+                DstColorBlendFactor = BlendFactor.Src1Color,
+                ColorBlendOp = BlendOp.Add,
+                SrcAlphaBlendFactor = BlendFactor.One,
+                DstAlphaBlendFactor = BlendFactor.Zero,
+                AlphaBlendOp = BlendOp.Add
+            };
+        }
+
         var colorBlending = new PipelineColorBlendStateCreateInfo {
             SType = StructureType.PipelineColorBlendStateCreateInfo,
             AttachmentCount = (uint)colorBlendAttachments.Length,
@@ -319,6 +336,8 @@ internal sealed unsafe class TerrainGraphicsResources(
 
         var descriptorLayouts = useTrackVertexColor
             ? new[] { uniformDescriptorSetLayout }
+            : forwardLightingLayout.Handle != 0
+                ? new[] { uniformDescriptorSetLayout, _sharedModelMaterialDescriptorSetLayout, _sharedModelSamplerDescriptorSetLayout, forwardLightingLayout }
             : _sharedModelMaterialDescriptorSetLayout.Handle != 0
                 ? new[] { uniformDescriptorSetLayout, _sharedModelMaterialDescriptorSetLayout, _sharedModelSamplerDescriptorSetLayout }
                 : new[] { uniformDescriptorSetLayout, _descriptorSetLayout };

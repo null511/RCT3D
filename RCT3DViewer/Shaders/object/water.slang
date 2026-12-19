@@ -49,8 +49,13 @@ VertexStageOutput vertexMain(VertexInput input)
     return output;
 }
 
+struct FragmentOutput {
+    [[vk::location(0), vk::index(0)]] float4 color : SV_Target0;
+    [[vk::location(0), vk::index(1)]] float4 transmission : SV_Target1;
+};
+
 [shader("fragment")]
-float4 fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFrontFace) : SV_Target
+FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFrontFace)
 {
     float3 normal = normalize(input.normal);
     if (!isFrontFace) normal = -normal;
@@ -109,5 +114,8 @@ float4 fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFrontFace) :
     color.rgb = reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
     color.a = fresnel_sky;
 
-    return color;
+    FragmentOutput output;
+    output.color = float4(color.rgb * color.a, 0.0);
+    output.transmission = float4(srgbToLinear(sceneUniforms.waterColour.rgb) * (1.0 - color.a), 1.0);
+    return output;
 }

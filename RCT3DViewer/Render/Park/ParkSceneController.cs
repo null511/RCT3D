@@ -572,6 +572,15 @@ internal sealed class ParkSceneController(
             }
         }
 
+        foreach (var modelResources in models.TranslucentSceneryGraphicsResources) {
+            foreach (var batch in modelResources.RegionBatches) {
+                if (batch.InstanceCount == 0) continue;
+                var region = GetOrCreateRenderRegion(batch.Region);
+                region.TranslucentScenery.Add(new RenderRegionModelBatch(modelResources, batch));
+                region.IncludeStaticBounds(batch.Bounds);
+            }
+        }
+
         RenderRegions = renderRegionsByCoordinate.Values.ToArray();
     }
 
