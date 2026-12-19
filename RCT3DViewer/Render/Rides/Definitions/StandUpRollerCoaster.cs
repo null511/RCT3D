@@ -16,8 +16,8 @@ internal sealed class StandUpRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return SchwarzkopfTrack.Build(track);
+        return SchwarzkopfTrack.Build(track, lod);
     }
 }

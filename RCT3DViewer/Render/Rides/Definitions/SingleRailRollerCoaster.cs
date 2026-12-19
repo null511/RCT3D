@@ -20,7 +20,7 @@ internal sealed class SingleRailRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float RailCenterY = 0f;
         const float RailHalfWidth = 0.08f;

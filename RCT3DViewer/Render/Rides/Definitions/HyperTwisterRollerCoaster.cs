@@ -11,7 +11,6 @@ internal sealed class HyperTwisterRollerCoaster : RideDefinition
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.75f;
-        //Vehicles.LocalOffset = 0.5f;
 
         SupportStyle = RideSupportStyle.MetalTubes;
         SupportTrackOffset = -0.5f;
@@ -19,8 +18,8 @@ internal sealed class HyperTwisterRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return BoxSpineTrack.Build(track);
+        return BoxSpineTrack.Build(track, lod);
     }
 }

@@ -22,7 +22,7 @@ internal sealed class BoatHire : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float centerY = TerrainMeshBuilder.WaterPlaneVerticalOffset;
         const float separation = 0.75f;

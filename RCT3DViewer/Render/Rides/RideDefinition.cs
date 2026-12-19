@@ -41,30 +41,30 @@ internal abstract class RideDefinition(RctRideType rideType)
 
     public TrackRideConfiguration Build()
     {
-        var trackShapesByType = new ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackPart>();
+        var trackShapesByType = new ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift, int Lod), TrackPart>();
 
-        TrackPart GetCachedTrackShape(RctTrackElementData track) {
+        TrackPart GetCachedTrackShape(RctTrackElementData track, int lod) {
             var trackData = track;
             return trackShapesByType.GetOrAdd(
-                (track.Part, track.HasChainLift),
-                _ => GetTrackShape(trackData));
+                (track.Part, track.HasChainLift, lod),
+                _ => GetTrackShape(trackData, lod));
         }
 
         IReadOnlyList<ITrackPartGenerator> partGenerators = DirectMeshBuilder is not null ? [] : new List<ITrackPartGenerator> {
-            new SweptRailProfileGenerator(track => GetCachedTrackShape(track).RailProfiles),
+            new SweptRailProfileGenerator((track, lod) => GetCachedTrackShape(track, lod).RailProfiles),
             new TrackBraceGenerator(GetCachedTrackShape),
         };
 
         return new TrackRideConfiguration(rideType, partGenerators, SupportStyle, CenterlineHeightOffset, CenterlineVerticalOffset, SupportTrackOffset,
             HasSupportPlacement ? GetSupportPlacements : null, SmoothMovement, StationBuilder, TrackBankAngleDegrees,
-            PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track).WaterPlane : null, DirectMeshBuilder) {
+            PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track, 0).WaterPlane : null, DirectMeshBuilder) {
             GetSupportAttachment = GetSupportAttachment,
         };
     }
 
     protected virtual TrackSupportAttachment GetSupportAttachment(RctTrackElementData track) => SupportAttachment;
 
-    protected virtual TrackPart GetTrackShape(RctTrackElementData track) =>
+    protected virtual TrackPart GetTrackShape(RctTrackElementData track, int lod) =>
         throw new InvalidOperationException("Swept-track rides must define their track shape.");
 
     protected virtual void GetSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements)

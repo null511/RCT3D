@@ -21,7 +21,7 @@ internal class SpiralRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalTubes };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float railSeparation = 0.42f;
         const float railRadius = 0.075f;

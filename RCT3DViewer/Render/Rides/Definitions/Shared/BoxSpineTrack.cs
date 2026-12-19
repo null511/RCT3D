@@ -19,20 +19,22 @@ internal static class BoxSpineTrack
     private const float BraceHalfThickness = 0.03f;
 
 
-    public static TrackPart Build(RctTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track, int lod)
     {
         var part = new TrackPart {
             BraceInterval = 0.8f,
         };
 
+        var railQuality = Math.Max(5 - lod, 3);
+
         // left
-        part.AppendRailPart.Circle(-RailSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle(-RailSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
         // right
-        part.AppendRailPart.Circle(RailSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle(RailSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
@@ -43,17 +45,19 @@ internal static class BoxSpineTrack
             shape.Specular = railSpecular;
         });
 
-        // brace
-        var builder = new BraceMeshBuilder();
+        if (lod < 2) {
+            // brace
+            var builder = new BraceMeshBuilder();
 
-        AppendBraceFace(builder, false);
-        AppendBraceFace(builder, true);
-        AppendBraceEdges(builder);
+            AppendBraceFace(builder, false);
+            AppendBraceFace(builder, true);
+            AppendBraceEdges(builder);
 
-        part.BraceParts.Add(builder.Build(shape => {
-            shape.Swatch = TrackRailSwatch.Main;
-            shape.Specular = railSpecular;
-        }));
+            part.BraceParts.Add(builder.Build(shape => {
+                shape.Swatch = TrackRailSwatch.Main;
+                shape.Specular = railSpecular;
+            }));
+        }
 
         return part;
     }

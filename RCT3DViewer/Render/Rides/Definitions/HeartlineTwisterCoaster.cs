@@ -16,7 +16,7 @@ internal class HeartlineTwisterCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalTubes };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         var part = new TrackPart();
 

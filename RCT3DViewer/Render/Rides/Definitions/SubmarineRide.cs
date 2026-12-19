@@ -19,8 +19,8 @@ internal sealed class SubmarineRide : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return SteelWildMouseTrack.Build(track);
+        return SteelWildMouseTrack.Build(track, lod);
     }
 }

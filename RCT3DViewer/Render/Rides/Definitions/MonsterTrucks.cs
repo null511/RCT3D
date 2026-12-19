@@ -17,7 +17,7 @@ internal sealed class MonsterTrucks : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder { RenderPlatform = false };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         return CarRideTrack.Build(track);
     }

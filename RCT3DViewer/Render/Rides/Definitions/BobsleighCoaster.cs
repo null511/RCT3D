@@ -23,7 +23,7 @@ internal sealed class BobsleighCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         return track.HasChainLift != 0 || track.Part.IsStationPlatform()
             ? GetTrackedRailParts(track.Part) : GetBeddedRailParts();

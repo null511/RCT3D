@@ -131,9 +131,14 @@ internal sealed class TrackMeshBuilder
                 piece.Key.OriginTileX, piece.Key.OriginTileY, piece.Key.OriginBaseHeight))
             .ToHashSet();
 
-        var geometry = new TrackMeshGeometry();
+        var lodGeometry = new TrackMeshGeometry[TrackLod.Count];
+        for (var lod = 0; lod < lodGeometry.Length; lod++)
+            lodGeometry[lod] = new TrackMeshGeometry();
+        var geometry = lodGeometry[0];
         var waterGeometry = new WaterPlaneMeshGeometry();
-        var supportGeometry = new RideSupportMeshGeometry();
+        var supportGeometry = new RideSupportMeshGeometry[TrackLod.Count];
+        for (var lod = 0; lod < supportGeometry.Length; lod++)
+            supportGeometry[lod] = new RideSupportMeshGeometry();
         var rideCenterlines = new List<TrackCenterlinePiece>();
         var piecesByRegion = new Dictionary<RenderRegionCoordinate, List<(TrackPieceKey Key, TrackRideConfiguration Configuration, List<RctTrackElementData> Elements)>>();
         var incompletePieceCount = 0;
@@ -180,19 +185,24 @@ internal sealed class TrackMeshBuilder
                 continue;
             }
 
-            geometry.BeginRegion(region);
+            foreach (var mesh in lodGeometry)
+                mesh.BeginRegion(region);
             waterGeometry.BeginRegion(region);
-            supportGeometry.BeginRegion(region);
+            foreach (var mesh in supportGeometry)
+                mesh.BeginRegion(region);
 
             foreach (ref readonly var platformTile in CollectionsMarshal.AsSpan(platformTiles)) {
                 var track = platformTile.Track;
                 var surfaceIndex = checked(track.TileY * mapWidth + track.TileX);
-                ridePlatformBuilder.AddTile(platformTile, geometry);
-                ridePlatformBuilder.AddWoodenTrussSupport(
-                    platformTile,
-                    supportGeometry,
-                    surfaces[surfaceIndex],
-                    GetPaletteColor(track.SupportPaletteIndex, palette));
+                foreach (var mesh in lodGeometry)
+                    ridePlatformBuilder.AddTile(platformTile, mesh);
+                for (var lod = 0; lod < supportGeometry.Length; lod++) {
+                    ridePlatformBuilder.AddWoodenTrussSupport(
+                        platformTile,
+                        supportGeometry[lod],
+                        surfaces[surfaceIndex],
+                        GetPaletteColor(track.SupportPaletteIndex, palette), lod);
+                }
             }
 
             foreach (var (key, configuration, piece) in regionPieces) {
@@ -200,8 +210,10 @@ internal sealed class TrackMeshBuilder
                 var pieceSpan = CollectionsMarshal.AsSpan(piece);
                 var isVisible = visibility.IsVisible(track);
                 if (configuration.DirectMeshBuilder is { } directBuilder) {
-                    if (isVisible)
-                        directBuilder.AddPiece(pieceSpan, pieceLocations, geometry, palette);
+                    if (isVisible) {
+                        foreach (var mesh in lodGeometry)
+                            directBuilder.AddPiece(pieceSpan, pieceLocations, mesh, palette);
+                    }
                     continue;
                 }
 
@@ -214,11 +226,27 @@ internal sealed class TrackMeshBuilder
                 pieceGeometry.BeginCenterlineCapture();
 
                 try {
-                    pieceBuilder.AddPiece(pieceSpan, pieceGeometry, configuration.PartGenerators, palette);
+                    pieceBuilder.AddPiece(pieceSpan, pieceGeometry, configuration.PartGenerators, palette, 0);
                 }
                 finally {
                     pieceGeometry.SetVerticalOffset(0.0f);
                     pieceGeometry.CenterlineVerticalOffset = 0.0f;
+                }
+
+                if (isVisible) {
+                    for (var lod = 1; lod < lodGeometry.Length; lod++) {
+                        var mesh = lodGeometry[lod];
+                        mesh.SetVerticalOffset(configuration.CenterlineHeightOffset);
+                        mesh.CenterlineVerticalOffset = configuration.CenterlineVerticalOffset;
+                        mesh.SetTrackBankAngleDegrees(configuration.TrackBankAngleDegrees);
+                        try {
+                            pieceBuilder.AddPiece(pieceSpan, mesh, configuration.PartGenerators, palette, lod);
+                        }
+                        finally {
+                            mesh.SetVerticalOffset(0.0f);
+                            mesh.CenterlineVerticalOffset = 0.0f;
+                        }
+                    }
                 }
 
                 foreach (ref readonly var stationTrack in pieceSpan) {
@@ -226,23 +254,27 @@ internal sealed class TrackMeshBuilder
                     if (configuration.StationBuilder is not { } stationBuilder) continue;
 
                     var supportColor = GetPaletteColor(stationTrack.SupportPaletteIndex, palette);
-                    stationBuilder.AddStationTile(
-                        stationTrack.Part,
-                        stationTrack.TileX,
-                        stationTrack.TileY,
-                        stationTrack.Direction,
-                        stationTrack.BaseHeight,
-                        geometry,
-                        supportColor,
-                        entranceSideOpenings.GetValueOrDefault((
-                            stationTrack.RideId,
+                    foreach (var mesh in lodGeometry) {
+                        stationBuilder.AddStationTile(
+                            stationTrack.Part,
                             stationTrack.TileX,
                             stationTrack.TileY,
-                            stationTrack.BaseHeight)));
+                            stationTrack.Direction,
+                            stationTrack.BaseHeight,
+                            mesh,
+                            supportColor,
+                            entranceSideOpenings.GetValueOrDefault((
+                                stationTrack.RideId,
+                                stationTrack.TileX,
+                                stationTrack.TileY,
+                                stationTrack.BaseHeight)));
+                    }
                     if (configuration.StationSupportMeshBuilder is { } stationSupportBuilder) {
                         var surfaceIndex = checked(stationTrack.TileY * mapWidth + stationTrack.TileX);
-                        stationBuilder.AddStationSupports(stationTrack, stationSupportBuilder, supportGeometry,
-                            surfaces[surfaceIndex], occupancy, supportColor);
+                        for (var lod = 0; lod < supportGeometry.Length; lod++) {
+                            stationBuilder.AddStationSupports(stationTrack, stationSupportBuilder, supportGeometry[lod],
+                                surfaces[surfaceIndex], occupancy, supportColor, lod);
+                        }
                     }
                 }
 
@@ -370,15 +402,18 @@ internal sealed class TrackMeshBuilder
                                 anchor = anchor with { SupportBaseHeight = highestObstacleTop };
                             }
 
-                            supportMeshBuilder.AddSupport(supportTrack, placement, anchor, supportGeometry, surface, supportColor, trackHeightOffset);
+                            for (var lod = 0; lod < supportGeometry.Length; lod++)
+                                supportMeshBuilder.AddSupport(supportTrack, placement, anchor, supportGeometry[lod], surface, supportColor, trackHeightOffset, lod);
                         }
                     }
                 }
             }
 
-            geometry.EndRegion();
+            foreach (var mesh in lodGeometry)
+                mesh.EndRegion();
             waterGeometry.EndRegion();
-            supportGeometry.EndRegion();
+            foreach (var mesh in supportGeometry)
+                mesh.EndRegion();
             reportProgress?.Invoke(++completedRegions, regionCount);
         }
 
@@ -388,7 +423,9 @@ internal sealed class TrackMeshBuilder
                 incompletePieceCount, skippedSupportCount, string.Join("; ", incompletePieceSamples));
 
         return new TrackMeshBuildData(
-            geometry.Build(), supportGeometry.Build(), waterGeometry.Build(), rideCenterlines.ToArray(),
+            TrackMeshData.CombineLods(lodGeometry.Select(mesh => mesh.Build()).ToArray()),
+            RideSupportMeshData.CombineLods(supportGeometry.Select(mesh => mesh.Build()).ToArray()),
+            waterGeometry.Build(), rideCenterlines.ToArray(),
             validTrackElements.ToArray(), validTrackElements.Where(track => visibility.IsVisible(track)).ToArray());
     }
 

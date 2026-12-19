@@ -7,10 +7,10 @@ internal sealed class MediumHalfLoopTrackPieceBuilder(RctTrackElementType pieceT
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Medium half-loop geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -50,9 +50,9 @@ internal sealed class MediumHalfLoopTrackPieceBuilder(RctTrackElementType pieceT
             start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start, end, startTangent, endTangent, controlLength,
-            tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+            tracks.Length * TrackLod.SubdivisionsPerTile(lod));
 
-        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, palette, lod,
             startTangent: startTangent,
             endTangent: endTangent,
             preferredSide: preferredSide);

@@ -18,8 +18,8 @@ internal class VerticalDropRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return BoxSpineTrack.Build(track);
+        return BoxSpineTrack.Build(track, lod);
     }
 }

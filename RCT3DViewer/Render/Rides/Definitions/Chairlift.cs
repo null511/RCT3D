@@ -16,27 +16,32 @@ internal sealed class Chairlift : RideDefinition
         //SmoothMovement = true;
         CenterlineHeightOffset = 2.6f;
 
-        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.WoodenTruss };
+        StationBuilder = new DefaultTrackStationBuilder {
+            SupportStyle = RideSupportStyle.WoodenTruss,
+        };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        const float RailHalfSeparation = 0.93f;
-        const float RailCenterY = 0f;
+        const float railHalfSeparation = 0.93f;
+        const float railCenterY = 0f;
+        const float railRadius = 0.02f;
 
         var part = new TrackPart();
 
-        if (track.Part != RctTrackElementType.EndStation) {
-            part.AppendRailPart.Circle(-RailHalfSeparation, RailCenterY, 0.02f, 4, shape => {
+        //if (track.Part != RctTrackElementType.EndStation) {
+            var quality = Math.Max(5 - lod, 3);
+
+            part.AppendRailPart.Circle(-railHalfSeparation, railCenterY, railRadius, quality, shape => {
                 shape.Color = RailColor;
                 shape.Specular = RailSpecular;
             });
 
-            part.AppendRailPart.Circle( RailHalfSeparation, RailCenterY, 0.02f, 4, shape => {
+            part.AppendRailPart.Circle( railHalfSeparation, railCenterY, railRadius, quality, shape => {
                 shape.Color = RailColor;
                 shape.Specular = RailSpecular;
             });
-        }
+        //}
 
         return part;
     }

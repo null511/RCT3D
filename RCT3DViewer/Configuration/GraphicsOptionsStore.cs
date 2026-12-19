@@ -89,6 +89,7 @@ internal sealed class GraphicsOptionsStore
         && float.IsFinite(settings.MipBias) && settings.MipBias is >= -2.0f and <= 0.0f
         && float.IsFinite(settings.BloomStrength) && settings.BloomStrength is >= 0.0f and <= 8.0f
         && float.IsFinite(settings.RidesRenderDistance) && settings.RidesRenderDistance is >= 0.0f and <= 400.0f
+        && float.IsFinite(settings.RideVehiclesRenderDistance) && settings.RideVehiclesRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SupportsRenderDistance) && settings.SupportsRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.SceneryRenderDistance) && settings.SceneryRenderDistance is >= 0.0f and <= 400.0f
         && float.IsFinite(settings.PeepsRenderDistance) && settings.PeepsRenderDistance is >= 0.0f and <= 400.0f

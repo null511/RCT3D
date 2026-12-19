@@ -23,7 +23,7 @@ internal class WoodenWildMouse : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float halfHeight = 0.07f;
         const float halfWidth = 0.14f;
@@ -115,13 +115,15 @@ internal class WoodenWildMouse : RideDefinition
             Specular = paintSpecular,
         });
 
-        part.AppendBracePart.Cylinder(
-            new Vector3(-railSeparation, -halfHeight, 0f),
-            new Vector3( railSeparation, -halfHeight, 0f),
-            0.06f, 4, shape => {
-                shape.Color = railColor;
-                shape.Specular = railSpecular;
-            });
+        if (lod < 2) {
+            part.AppendBracePart.Cylinder(
+                new Vector3(-railSeparation, -halfHeight, 0f),
+                new Vector3( railSeparation, -halfHeight, 0f),
+                0.06f, 4, shape => {
+                    shape.Color = railColor;
+                    shape.Specular = railSpecular;
+                });
+        }
 
         return part;
     }

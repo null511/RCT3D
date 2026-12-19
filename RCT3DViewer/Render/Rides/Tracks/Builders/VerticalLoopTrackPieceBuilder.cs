@@ -10,10 +10,10 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
     public override bool RequiresCompletePiece => true;
 
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Vertical loop geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -53,8 +53,8 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
         var loopStart = start + startTangent * SlopedSectionLength;
         var loopEnd = end - endTangent * SlopedSectionLength;
         var slopeSubdivisions = Math.Max(1, (int)MathF.Ceiling(
-            SlopedSectionLength / WorldUnits.TileSize * TrackCenterlineGeometry.CurveSubdivisionsPerTile));
-        var curveSubdivisions = Math.Max(4, tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile / 4);
+            SlopedSectionLength / WorldUnits.TileSize * TrackLod.SubdivisionsPerTile(lod)));
+        var curveSubdivisions = Math.Max(4, tracks.Length * TrackLod.SubdivisionsPerTile(lod) / 4);
         var loopCenter = (loopStart + loopEnd) * 0.5f;
         var lowerEntryAnchor = loopCenter
             + horizontalDirection * (totalWidth * 0.5f)
@@ -93,7 +93,7 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
         for (var i = 1; i <= slopeSubdivisions; i++)
             centerline.Add(Vector3.Lerp(loopEnd, end, i / (float)slopeSubdivisions));
 
-        TrackCenterlineGeometry.AddParts(first, geometry, centerline.ToArray(), partGenerators, palette,
+        TrackCenterlineGeometry.AddParts(first, geometry, centerline.ToArray(), partGenerators, palette, lod,
             startTangent: startTangent,
             endTangent: endTangent,
             preferredSide: preferredSide);

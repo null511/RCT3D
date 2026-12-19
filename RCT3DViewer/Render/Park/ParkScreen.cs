@@ -114,7 +114,7 @@ internal sealed class ParkScreen : IViewerScreen
             ui.LoadedParkName, extent.Width, extent.Height, shared.SwapchainResources!.PresentMode.ToString(),
             camera.Position, camera.Mode.ToString(), camera.CaptureView(), camera.FieldOfViewDegrees, scene.IsPaused, ui.TaaEnabled, ui.WireframeEnabled,
             ui.ShadowMappingEnabled, ui.ShadowResolution, ui.ShadowRadius,
-            ui.RidesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance, ui.PeepsRenderDistance, ui.ShowPeeps);
+            ui.RidesRenderDistance, ui.RideVehiclesRenderDistance, ui.SupportsRenderDistance, ui.SceneryRenderDistance, ui.PeepsRenderDistance, ui.ShowPeeps);
 
         ui.BuildFrameUi(deltaTime, activeFrameTimeMilliseconds, scene.GameTimeOfDayHours, scene.IsPaused, scene.ParkStatus, uiSprites,
             tileX, tileY, sections.Visible, sections.Total, frameRenderer.CameraVisibilityMetrics,

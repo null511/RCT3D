@@ -21,7 +21,7 @@ internal sealed class GhostTrain : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float platformHalfHeight = 0.08f;
         const float railSeparation = 0.40f;

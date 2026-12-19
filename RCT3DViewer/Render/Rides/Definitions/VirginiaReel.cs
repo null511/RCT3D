@@ -22,7 +22,7 @@ internal class VirginiaReel : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float baseHalfWidth = 0.90f;
         const float baseHalfHeight = 0.16f;

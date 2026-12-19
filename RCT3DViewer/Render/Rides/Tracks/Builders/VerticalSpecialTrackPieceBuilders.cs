@@ -7,10 +7,10 @@ internal sealed class VerticalSlopeTrackPieceBuilder(RctTrackElementType pieceTy
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Vertical slope geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 
@@ -45,9 +45,9 @@ internal sealed class VerticalSlopeTrackPieceBuilder(RctTrackElementType pieceTy
 
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start, end, startTangent, endTangent, Vector3.Distance(start, end) * 0.4f,
-            tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+            tracks.Length * TrackLod.SubdivisionsPerTile(lod));
 
-        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette, lod,
             startVertical, endVertical,
             startTangent: startTangent,
             endTangent: endTangent,
@@ -63,10 +63,10 @@ internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder
 
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Air-thrust top-cap geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 
@@ -105,9 +105,9 @@ internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder
             * (WorldUnits.TileSize / NativeTileSize) * (4f / 3f);
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start, end, startTangent, endTangent, controlLength,
-            Math.Max(tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile, 32));
+            Math.Max(tracks.Length * TrackLod.SubdivisionsPerTile(lod), TrackLod.MinimumSubdivisions(lod, 32)));
 
-        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette, lod,
             startVertical: true, endVertical: true,
             startTangent: startTangent,
             endTangent: endTangent,

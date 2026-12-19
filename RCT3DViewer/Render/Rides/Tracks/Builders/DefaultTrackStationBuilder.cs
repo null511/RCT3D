@@ -28,13 +28,12 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
     public bool RenderPlatform { get; set; } = true;
     public RideSupportStyle? SupportStyle { get; set; }
 
-    public void AddStationSupports(
-        RctTrackElementData track,
+    public void AddStationSupports(RctTrackElementData track,
         IRideSupportMeshBuilder supportBuilder,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
         MapOccupancyMap occupancy,
-        TrackRgba8 supportColor)
+        TrackRgba8 supportColor, int lod)
     {
         var topHeight = track.BaseHeight * WorldUnits.HeightPerBaseUnit;
         var lowestCorner = Math.Min(Math.Min(surface.NorthCornerHeight, surface.EastCornerHeight),
@@ -48,7 +47,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             var anchor = new TrackSupportAnchor(center, direction, track.TileX, track.TileY) { ColumnPosition = center };
             if (occupancy.TryGetHighestIntersection(track.TileX, track.TileY, supportBottom, topHeight, track, out var obstacleTop))
                 anchor = anchor with { SupportBaseHeight = obstacleTop };
-            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f);
+            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f, lod);
             return;
         }
 
@@ -68,7 +67,7 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
                 ColumnPosition = position,
                 SupportBaseHeight = supportBase,
             };
-            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f);
+            supportBuilder.AddSupport(track, TrackSupportPlacement.AtTile(), anchor, geometry, surface, supportColor, 0f, lod);
         }
     }
 

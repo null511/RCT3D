@@ -21,7 +21,7 @@ internal sealed class AirPoweredVerticalCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float railSeparation = 0.61f;
         const float railCenterY = 0.0f;

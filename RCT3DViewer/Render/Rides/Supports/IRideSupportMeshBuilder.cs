@@ -11,12 +11,11 @@ internal interface IRideSupportMeshBuilder
 
     void GetDefaultSupportPlacements(RctTrackElementData track, List<TrackSupportPlacement> placements) => placements.Clear();
 
-    void AddSupport(
-        RctTrackElementData track,
+    void AddSupport(RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
         TrackRgba8 color,
-        float trackHeightOffset);
+        float trackHeightOffset, int lod);
 }

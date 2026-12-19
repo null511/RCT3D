@@ -7,10 +7,10 @@ internal sealed class VerticalQuarterTurnTrackPieceBuilder(RctTrackElementType p
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Vertical quarter-turn geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -31,12 +31,12 @@ internal sealed class VerticalQuarterTurnTrackPieceBuilder(RctTrackElementType p
         var endSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, endDirection));
         var rollEnd = MathF.Atan2(Vector3.Dot(tangent, Vector3.Cross(startSide, endSide)),
             Vector3.Dot(startSide, endSide));
-        var subdivisions = Math.Max(tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile, 32);
+        var subdivisions = Math.Max(tracks.Length * TrackLod.SubdivisionsPerTile(lod), TrackLod.MinimumSubdivisions(lod, 32));
         var points = new Vector3[subdivisions + 1];
         for (var i = 0; i <= subdivisions; i++)
             points[i] = Vector3.Lerp(start, end, i / (float)subdivisions);
 
-        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette, lod,
             startVertical: true, endVertical: true,
             rollEnd: rollEnd, startTangent: tangent, endTangent: tangent, preferredSide: startSide,
             smoothRollTransition: true);

@@ -59,7 +59,7 @@ internal sealed class RideViewpointRenderer
 
         foreach (var region in activeRegions) {
             var renderRegion = renderRegions[region.Coordinate];
-            if (renderRegion.CameraVisible && renderRegion.RidesInRange)
+            if (renderRegion.CameraVisible && renderRegion.RideVehiclesInRange)
                 visibleVertices.AddRange(region.Vertices);
         }
 

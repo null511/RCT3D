@@ -17,31 +17,35 @@ internal class SteelWildMouseTrack
     private static readonly TrackRailSpecularData railSpecular = new(120, 40);
 
 
-    public static TrackPart Build(RctTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track, int lod)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,
         };
 
+        var railQuality = Math.Max(5 - lod, 3);
+
         // left
-        part.AppendRailPart.Circle(-RailHalfSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle(-RailHalfSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
         // right
-        part.AppendRailPart.Circle( RailHalfSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle( RailHalfSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
-        part.AppendBracePart.Box(
-            new Vector3(0f, RailCenterY - RailRadius, 0f),
-            new Vector3( RailHalfSeparation, BraceRadius, BraceRadius),
-            shape => {
-                shape.Swatch = TrackRailSwatch.Main;
-                shape.Specular = railSpecular;
-            });
+        if (lod < 2) {
+            part.AppendBracePart.Box(
+                new Vector3(0f, RailCenterY - RailRadius, 0f),
+                new Vector3( RailHalfSeparation, BraceRadius, BraceRadius),
+                shape => {
+                    shape.Swatch = TrackRailSwatch.Main;
+                    shape.Specular = railSpecular;
+                });
+        }
 
         return part;
     }

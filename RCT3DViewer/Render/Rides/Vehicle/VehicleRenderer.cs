@@ -188,7 +188,7 @@ internal sealed class VehicleRenderer
                         ColorTertiary = ModelInstance.PackUnorm4x8(new Vector4(tertiaryColor.Red / 255.0f, tertiaryColor.Green / 255.0f, tertiaryColor.Blue / 255.0f, 1.0f))
                     };
 
-                    if (owner.motionHistoryTaaEnabled && renderRegion is { CameraVisible: true, RidesInRange: true })
+                    if (owner.motionHistoryTaaEnabled && renderRegion is { CameraVisible: true, RideVehiclesInRange: true })
                         owner.StageSubmittedTransform(pose, transform);
                 }
             }

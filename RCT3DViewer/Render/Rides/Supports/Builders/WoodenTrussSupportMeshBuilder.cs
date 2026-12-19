@@ -26,14 +26,13 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
         placements.Add(TrackSupportPlacement.AtTile());
     }
 
-    public void AddSupport(
-        RctTrackElementData track,
+    public void AddSupport(RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
         TrackRgba8 color,
-        float trackHeightOffset)
+        float trackHeightOffset, int lod)
     {
         var tileX = track.TileX * WorldUnits.TileSize;
         var tileZ = track.TileY * WorldUnits.TileSize;
@@ -77,19 +76,19 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
 
         // alignment
         if (wholeSegmentUnits >= 1 && segmentBaseGameUnits % 4 >= 2) {
-            AddShortBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color);
+            AddShortBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color, lod);
             segmentBaseHeight += 2f * WorldUnits.HeightPerBaseUnit;
             wholeSegmentUnits -= 1;
         }
 
         while (wholeSegmentUnits >= 2) {
-            AddTallBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color);
+            AddTallBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color, lod);
             segmentBaseHeight += 4f * WorldUnits.HeightPerBaseUnit;
             wholeSegmentUnits -= 2;
         }
 
         if (wholeSegmentUnits >= 1) {
-            AddShortBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color);
+            AddShortBoxSegment(geometry, west, east, south, north, segmentBaseHeight, track.Direction, color, lod);
         }
     }
 
@@ -101,7 +100,8 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
         float north,
         float baseHeight,
         byte trackDirection,
-        TrackRgba8 color)
+        TrackRgba8 color,
+        int lod)
     {
         AddBoxSegment(geometry, west, east, south, north, baseHeight, 4f * WorldUnits.HeightPerBaseUnit, color);
 
@@ -112,13 +112,15 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
         var halfExtent = (east - west) * 0.5f;
         var leftOffset = leftDirection * halfExtent;
 
-        AddDiagonalBracePair(
-            geometry, center, trackVector, leftOffset, leftDirection, halfExtent,
-            baseHeight, topHeight, color);
+        if (lod < 2) {
+            AddDiagonalBracePair(
+                geometry, center, trackVector, leftOffset, leftDirection, halfExtent,
+                baseHeight, topHeight, color);
 
-        AddDiagonalBracePair(
-            geometry, center, trackVector, -leftOffset, leftDirection, halfExtent,
-            baseHeight, topHeight, color);
+            AddDiagonalBracePair(
+                geometry, center, trackVector, -leftOffset, leftDirection, halfExtent,
+                baseHeight, topHeight, color);
+        }
     }
 
     private static void AddDiagonalBracePair(
@@ -153,25 +155,28 @@ internal sealed class WoodenTrussSupportMeshBuilder : IRideSupportMeshBuilder
         float north,
         float baseHeight,
         byte trackDirection,
-        TrackRgba8 color)
+        TrackRgba8 color,
+        int lod)
     {
         AddBoxSegment(geometry, west, east, south, north, baseHeight, 2f * WorldUnits.HeightPerBaseUnit, color);
 
-        // TODO: add short cross-section
-        var trackVector = TrackCenterlineGeometry.GetDirection(trackDirection);
-        var leftDirection = Vector3.Normalize(Vector3.Cross(trackVector, Vector3.UnitY));
-        var topHeight = baseHeight + 2f * WorldUnits.HeightPerBaseUnit;
-        var center = new Vector3((west + east) * 0.5f, -BeamHalfWidth, (south + north) * 0.5f);
-        var halfExtent = (east - west) * 0.5f;
-        var leftOffset = leftDirection * halfExtent;
+        if (lod < 2) {
+            // TODO: add short cross-section
+            var trackVector = TrackCenterlineGeometry.GetDirection(trackDirection);
+            var leftDirection = Vector3.Normalize(Vector3.Cross(trackVector, Vector3.UnitY));
+            var topHeight = baseHeight + 2f * WorldUnits.HeightPerBaseUnit;
+            var center = new Vector3((west + east) * 0.5f, -BeamHalfWidth, (south + north) * 0.5f);
+            var halfExtent = (east - west) * 0.5f;
+            var leftOffset = leftDirection * halfExtent;
 
-        AddHalfDiagonalBracePair(
-            geometry, center, trackVector, leftOffset, leftDirection, halfExtent,
-            baseHeight, topHeight, color);
+            AddHalfDiagonalBracePair(
+                geometry, center, trackVector, leftOffset, leftDirection, halfExtent,
+                baseHeight, topHeight, color);
 
-        AddHalfDiagonalBracePair(
-            geometry, center, trackVector, -leftOffset, leftDirection, halfExtent,
-            baseHeight, topHeight, color);
+            AddHalfDiagonalBracePair(
+                geometry, center, trackVector, -leftOffset, leftDirection, halfExtent,
+                baseHeight, topHeight, color);
+        }
     }
 
     private static void AddHalfDiagonalBracePair(

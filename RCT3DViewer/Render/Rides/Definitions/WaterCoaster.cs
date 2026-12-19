@@ -28,7 +28,7 @@ internal class WaterCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         var part = new TrackPart {
             BraceInterval = 0.8f,

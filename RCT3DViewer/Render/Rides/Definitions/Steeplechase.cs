@@ -23,7 +23,7 @@ internal sealed class Steeplechase : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalBoxed };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         var part = new TrackPart {
             BraceInterval = 0.6f,

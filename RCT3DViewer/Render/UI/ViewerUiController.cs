@@ -5,6 +5,7 @@ using RCT3D.Camera;
 using RCT3D.Configuration;
 using RCT3D.Interop.Models;
 using RCT3D.Loading;
+using RCT3D.Render.Rides.Tracks;
 using RCT3D.Simulation;
 using System.Numerics;
 
@@ -43,6 +44,7 @@ internal sealed class ViewerUiController(
     private string _fpsText = string.Empty;
     private bool _wireframeEnabled;
     private int _debugView;
+    private int _minimumTrackLod;
 
     public float AzimuthDegrees => _azimuthDegrees;
     public float ZenithDegrees => _zenithDegrees;
@@ -55,12 +57,14 @@ internal sealed class ViewerUiController(
     public string? LoadedParkName => _loadedParkPath is null ? null : Path.GetFileName(_loadedParkPath);
     public uint DebugView => (uint)_debugView;
     public bool DebugTrackPaths => _debugTrackPaths;
+    public int MinimumTrackLod => _minimumTrackLod;
     public bool RideViewpoints => _rideViewpoints;
     public bool ShowPeeps => _showPeeps;
     public float LookAheadDistance => settings.LookAheadDistance;
     public float Sharpening => settings.Sharpening;
     public float MipBias => settings.MipBias;
     public float RidesRenderDistance => settings.RidesRenderDistance;
+    public float RideVehiclesRenderDistance => settings.RideVehiclesRenderDistance;
     public float SupportsRenderDistance => settings.SupportsRenderDistance;
     public float SceneryRenderDistance => settings.SceneryRenderDistance;
     public float PeepsRenderDistance => settings.PeepsRenderDistance;
@@ -340,6 +344,7 @@ internal sealed class ViewerUiController(
             ImGui.Checkbox("Wireframe", ref _wireframeEnabled);
             ImGui.EndDisabled();
             ImGui.Checkbox("Debug track paths", ref _debugTrackPaths);
+            ImGui.SliderInt("Minimum LOD", ref _minimumTrackLod, 0, TrackLod.Count - 1);
             ImGui.Checkbox("Ride Viewpoints", ref _rideViewpoints);
         }
         ImGui.End();

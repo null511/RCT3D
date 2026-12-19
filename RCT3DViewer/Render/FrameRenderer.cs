@@ -162,6 +162,7 @@ internal sealed unsafe class FrameRenderer(
         }
 
         var ridesDistance = ui.RidesRenderDistance;
+        var rideVehiclesDistance = ui.RideVehiclesRenderDistance;
         var supportsDistance = ui.SupportsRenderDistance;
         var sceneryDistance = ui.SceneryRenderDistance;
 
@@ -169,10 +170,12 @@ internal sealed unsafe class FrameRenderer(
             var distanceSquared = region.HasBounds
                 ? Vector3.DistanceSquared(cameraPosition, region.Bounds.Center)
                 : float.PositiveInfinity;
+            region.TrackLod = TrackLod.Select(distanceSquared, ui.MinimumTrackLod);
             region.RidesInRange = ridesDistance == 0.0f || distanceSquared <= ridesDistance * ridesDistance;
+            region.RideVehiclesInRange = rideVehiclesDistance == 0.0f || distanceSquared <= rideVehiclesDistance * rideVehiclesDistance;
             region.SupportsInRange = supportsDistance == 0.0f || distanceSquared <= supportsDistance * supportsDistance;
             region.SceneryInRange = sceneryDistance == 0.0f || distanceSquared <= sceneryDistance * sceneryDistance;
-            region.VehicleInstancesVisible = region.HasDynamicBounds && region.RidesInRange
+            region.VehicleInstancesVisible = region.HasDynamicBounds && region.RideVehiclesInRange
                 && (region.CameraVisible || region.ShadowVisibilityMask != 0);
         }
 
@@ -350,7 +353,7 @@ internal sealed unsafe class FrameRenderer(
             Vk.CmdBindIndexBuffer(commandBuffer, supportResources.IndexBuffer, 0, IndexType.Uint32);
 
             foreach (var region in parkRegions) {
-                if (region.RideSupports is { } range && region.CameraVisible && region.SupportsInRange) {
+                if (region.SelectedRideSupportRange is { } range && region.CameraVisible && region.SupportsInRange) {
                     Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
                     Profile.CountDraw(RendererWorkCategory.Supports, range.IndexCount);
                 }
@@ -379,7 +382,7 @@ internal sealed unsafe class FrameRenderer(
             Vk.CmdBindIndexBuffer(commandBuffer, trackResources.IndexBuffer, 0, IndexType.Uint32);
 
             foreach (var region in parkRegions) {
-                if (region.Tracks is { } range && region.CameraVisible && region.RidesInRange) {
+                if (region.SelectedTrackRange is { } range && region.CameraVisible && region.RidesInRange) {
                     Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
                     Profile.CountDraw(RendererWorkCategory.Tracks, range.IndexCount);
                 }
@@ -407,14 +410,17 @@ internal sealed unsafe class FrameRenderer(
 
         var modelDescriptorsBound = false;
         foreach (var region in parkRegions) {
-            if (!region.CameraVisible || !region.RidesInRange) continue;
+            if (!region.CameraVisible) continue;
 
-            foreach (var vehicleBatch in region.Vehicles) {
-                vehicleBatch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, vehicleBatch.Batch, ref modelDescriptorsBound);
-                if (vehicleBatch.Resources.IndexCount != 0 && vehicleBatch.Batch.InstanceCount != 0)
-                    Profile.CountDraw(RendererWorkCategory.Vehicles, vehicleBatch.Resources.IndexCount, vehicleBatch.Batch.InstanceCount);
+            if (region.RideVehiclesInRange) {
+                foreach (var vehicleBatch in region.Vehicles) {
+                    vehicleBatch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, vehicleBatch.Batch, ref modelDescriptorsBound);
+                    if (vehicleBatch.Resources.IndexCount != 0 && vehicleBatch.Batch.InstanceCount != 0)
+                        Profile.CountDraw(RendererWorkCategory.Vehicles, vehicleBatch.Resources.IndexCount, vehicleBatch.Batch.InstanceCount);
+                }
             }
-            
+
+            if (!region.RidesInRange) continue;
             foreach (var batch in region.RideEntranceModels) {
                 batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref modelDescriptorsBound, ui.WireframeEnabled);
                 if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0)
@@ -1215,7 +1221,8 @@ internal sealed unsafe class FrameRenderer(
     };
 
     private static bool IsShadowCategoryInRange(ParkRenderRegion region, ShadowRegionCategory category) => category switch {
-        ShadowRegionCategory.Tracks or ShadowRegionCategory.RideEntrances or ShadowRegionCategory.Vehicles => region.RidesInRange,
+        ShadowRegionCategory.Tracks or ShadowRegionCategory.RideEntrances => region.RidesInRange,
+        ShadowRegionCategory.Vehicles => region.RideVehiclesInRange,
         ShadowRegionCategory.RideSupports or ShadowRegionCategory.PathSupports or ShadowRegionCategory.PathRailings => region.SupportsInRange,
         ShadowRegionCategory.Scenery => region.SceneryInRange,
         _ => true
@@ -1226,8 +1233,8 @@ internal sealed unsafe class FrameRenderer(
         ShadowRegionCategory.Paths => region.Paths,
         ShadowRegionCategory.PathSupports => region.PathSupports,
         ShadowRegionCategory.PathRailings => region.PathRailings,
-        ShadowRegionCategory.Tracks => region.Tracks,
-        ShadowRegionCategory.RideSupports => region.RideSupports,
+        ShadowRegionCategory.Tracks => region.SelectedTrackRange,
+        ShadowRegionCategory.RideSupports => region.SelectedRideSupportRange,
         ShadowRegionCategory.RideEntrances => region.RideEntrances,
         _ => null
     };

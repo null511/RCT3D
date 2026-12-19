@@ -1,12 +1,12 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Rides.Tracks;
+using RCT3D.Render.Terrain;
 using System.Numerics;
 
 namespace RCT3D.Render.Rides.Supports.Builders;
 
 internal sealed class MetalTubesSupportMeshBuilder : IRideSupportMeshBuilder
 {
-    private const int PillarSideCount = 6;
     private const float PlateHalfWidth = 0.23f;
     private const float PlateHalfHeight = 0.025f;
     private const float PillarRadius = 0.20f;
@@ -17,23 +17,22 @@ internal sealed class MetalTubesSupportMeshBuilder : IRideSupportMeshBuilder
 
     private static readonly TrackRailSpecularData supportSpecular = new(150, 190);
     private static readonly TrackRailSpecularData concreteSpecular = new(220, 0);
-    private static readonly TrackRgba8 color_footing = new(160, 160, 160, 255);
+    private static readonly TrackRgba8 footingColor = new(160, 160, 160, 255);
 
     public TrackSupportPlacementMode PlacementMode => TrackSupportPlacementMode.TrackBased;
 
-    public void AddSupport(
-        RctTrackElementData track,
+    public void AddSupport(RctTrackElementData track,
         TrackSupportPlacement placement,
         TrackSupportAnchor anchor,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
         TrackRgba8 color,
-        float trackHeightOffset)
+        float trackHeightOffset, int lod)
     {
         var worldX = anchor.ColumnPosition.X;
         var worldZ = anchor.ColumnPosition.Z;
         var groundHeight = anchor.SupportBaseHeight
-            ?? GetSurfaceHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
+            ?? TileSurfaceHeight.GetHeight(surface, anchor.SurfaceTileX, anchor.SurfaceTileY, worldX, worldZ) + SupportSurfaceOffset;
         var topHeight = anchor.Position.Y
             + placement.HeightExtra * WorldUnits.HeightPerBaseUnit / 8.0f
             + trackHeightOffset;
@@ -44,44 +43,35 @@ internal sealed class MetalTubesSupportMeshBuilder : IRideSupportMeshBuilder
         var pillarTop = topHeight - PillarTopOffset;
         if (pillarTop <= pillarBottom) return;
 
-        var footingCenter = new Vector3(worldX, groundHeight + FootingHalfHeight, worldZ);
-        geometry.AddBox(
-            footingCenter,
-            new Vector3(FootingHalfWidth, FootingHalfHeight, FootingHalfWidth),
-            color_footing,
-            concreteSpecular);
+        if (lod < 2) {
+            var footingCenter = new Vector3(worldX, groundHeight + FootingHalfHeight, worldZ);
 
-        var plateCenter = new Vector3(worldX, groundHeight + footingHeight + PlateHalfHeight, worldZ);
-        geometry.AddBox(
-            plateCenter,
-            new Vector3(PlateHalfWidth, PlateHalfHeight, PlateHalfWidth),
-            color,
-            supportSpecular);
+            geometry.AddBox(
+                footingCenter,
+                new Vector3(FootingHalfWidth, FootingHalfHeight, FootingHalfWidth),
+                footingColor,
+                concreteSpecular);
+
+            var plateCenter = new Vector3(worldX, groundHeight + footingHeight + PlateHalfHeight, worldZ);
+
+            geometry.AddBox(
+                plateCenter,
+                new Vector3(PlateHalfWidth, PlateHalfHeight, PlateHalfWidth),
+                color,
+                supportSpecular);
+        }
+
+        var sideCount = Math.Max(6 - lod, 4);
 
         geometry.AddVerticalTube(
             new Vector3(worldX, 0.0f, worldZ),
             pillarBottom,
             pillarTop,
             PillarRadius,
-            PillarSideCount,
+            sideCount,
             color,
             supportSpecular);
+
         geometry.AddSupportConnector(anchor, topHeight, PillarRadius, color, supportSpecular);
-    }
-
-    private static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
-    {
-        var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
-        var northEast = baseHeight + surface.NorthCornerHeight * 1.5f;
-        var southEast = baseHeight + surface.EastCornerHeight * 1.5f;
-        var southWest = baseHeight + surface.SouthCornerHeight * 1.5f;
-        var northWest = baseHeight + surface.WestCornerHeight * 1.5f;
-        var x = (worldX - tileX * WorldUnits.TileSize) / WorldUnits.TileSize;
-        var z = (worldZ - tileY * WorldUnits.TileSize) / WorldUnits.TileSize;
-
-        if (x + z >= 1.0f)
-            return northEast * (x + z - 1.0f) + southEast * (1.0f - z) + northWest * (1.0f - x);
-
-        return southEast * x + southWest * (1.0f - x - z) + northWest * z;
     }
 }

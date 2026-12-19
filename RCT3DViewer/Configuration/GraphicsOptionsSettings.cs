@@ -12,6 +12,7 @@ internal sealed record GraphicsOptionsSettings
     public float Sharpening { get; init; } = 0.5f;
     public float MipBias { get; init; } = -1.0f;
     public float RidesRenderDistance { get; init; } = 100.0f;
+    public float RideVehiclesRenderDistance { get; init; } = 120.0f;
     public float SupportsRenderDistance { get; init; } = 100.0f;
     public float SceneryRenderDistance { get; init; } = 100.0f;
     public float PeepsRenderDistance { get; init; } = 100.0f;

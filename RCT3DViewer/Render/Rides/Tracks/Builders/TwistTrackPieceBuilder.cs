@@ -9,10 +9,10 @@ internal sealed class TwistTrackPieceBuilder(RctTrackElementType pieceType) : Tr
 
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod) =>
         throw new InvalidOperationException("Twist track geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -52,18 +52,16 @@ internal sealed class TwistTrackPieceBuilder(RctTrackElementType pieceType) : Tr
             startDirection,
             endDirection,
             controlLength,
-            tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+            tracks.Length * TrackLod.SubdivisionsPerTile(lod));
 
         TrackCenterlineGeometry.AddParts(
             first,
             geometry,
             centerline,
             partGenerators,
-            paletteEntries,
-            startTangent: startDirection,
-            endTangent: endDirection,
+            paletteEntries, lod,
             rollBegin: startRoll,
             rollEnd: endRoll,
-            smoothRollTransition: true);
+            startTangent: startDirection, endTangent: endDirection, smoothRollTransition: true);
     }
 }

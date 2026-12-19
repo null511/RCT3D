@@ -8,6 +8,10 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class Monorail : RideDefinition
 {
+    private static readonly TrackRailSpecularData SpecularMain = new(180, 0);
+    private static readonly TrackRailSpecularData SpecularAlt = new(240, 0);
+
+
     public Monorail() : base(RctRideType.Monorail)
     {
         SmoothMovement = true;
@@ -21,16 +25,17 @@ internal class Monorail : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float beamHalfWidth = 0.28f;
         const float beamHalfHeight = 0.32f;
 
         const float beamHeight = beamHalfHeight * 2f;
 
-        return new TrackPart {
-            RailProfiles = [
-            new TrackRailProfileShape([
+        var part = new TrackPart();
+
+        if (lod == 0) {
+            AppendMain([
                 new Vector2( beamHalfWidth, -beamHalfHeight),
                 new Vector2( beamHalfWidth, -0.10f),
                 new Vector2( beamHalfWidth, -0.05f),
@@ -41,11 +46,9 @@ internal class Monorail : RideDefinition
                 new Vector2(-beamHalfWidth, -0.05f),
                 new Vector2(-beamHalfWidth, -0.10f),
                 new Vector2(-beamHalfWidth, -beamHalfHeight),
-            ], false) {
-                Swatch = TrackRailSwatch.Main,
-                Specular = new TrackRailSpecularData(180, 0),
-            },
-            new TrackRailProfileShape([
+            ]);
+
+            AppendAlt([
                 new Vector2(-beamHalfWidth, -beamHalfHeight),
                 new Vector2(-beamHalfWidth, -beamHeight + 0.04f),
                 new Vector2(-beamHalfWidth, -beamHeight + 0.02f),
@@ -56,11 +59,52 @@ internal class Monorail : RideDefinition
                 new Vector2( beamHalfWidth, -beamHeight + 0.02f),
                 new Vector2( beamHalfWidth, -beamHeight + 0.04f),
                 new Vector2( beamHalfWidth, -beamHalfHeight),
-            ], false) {
-                Swatch = TrackRailSwatch.Alternate,
-                Specular = new TrackRailSpecularData(240, 0),
-            },
-            ],
-        };
+            ]);
+        }
+        else {
+            AppendMain([
+                new Vector2( beamHalfWidth, -beamHalfHeight),
+                new Vector2( beamHalfWidth, 0f),
+            ]);
+            AppendMain([
+                new Vector2( beamHalfWidth, 0f),
+                new Vector2(-beamHalfWidth, 0f),
+            ]);
+            AppendMain([
+                new Vector2(-beamHalfWidth, 0f),
+                new Vector2(-beamHalfWidth, -beamHalfHeight),
+            ]);
+
+            AppendAlt([
+                new Vector2(-beamHalfWidth, -beamHalfHeight),
+                new Vector2(-beamHalfWidth, -beamHeight),
+            ]);
+            AppendAlt([
+                new Vector2(-beamHalfWidth, -beamHeight),
+                new Vector2( beamHalfWidth, -beamHeight),
+            ]);
+            AppendAlt([
+                new Vector2( beamHalfWidth, -beamHeight),
+                new Vector2( beamHalfWidth, -beamHalfHeight),
+            ]);
+        }
+
+        return part;
+
+        void AppendMain(Vector2[] points) {
+            part.RailProfiles.Add(
+                new TrackRailProfileShape(points, false) {
+                    Swatch = TrackRailSwatch.Main,
+                    Specular = SpecularMain,
+                });
+        }
+
+        void AppendAlt(Vector2[] points) {
+            part.RailProfiles.Add(
+                new TrackRailProfileShape(points, false) {
+                    Swatch = TrackRailSwatch.Alternate,
+                    Specular = SpecularAlt,
+                });
+        }
     }
 }

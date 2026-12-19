@@ -1,5 +1,11 @@
 {
 	"_fallback": "rct2.concrete",
 	"rct1ll.bamboo": "rct2.bamboo_brown",
-	"rct1ll.space": "rct2.space"
+	"rct1ll.space": "rct2.space",
+	"rct2tt.balustrade": "rct2.concrete",
+	"rct2tt.circuitboard": "rct2.concrete",
+	"rct2tt.medieval": "rct2.concrete",
+	"rct2tt.pavement": "rct2.concrete",
+	"rct2tt.rainbow": "rct2.concrete",
+	"rct2tt.rocky": "rct2.concrete"
 }

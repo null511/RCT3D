@@ -1,0 +1,3 @@
+normal:
+  strength: 1.5
+  method: sobel-low

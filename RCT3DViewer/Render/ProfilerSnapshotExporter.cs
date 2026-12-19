@@ -9,7 +9,7 @@ internal readonly record struct ProfilerCaptureContext(
     string? ParkName, uint Width, uint Height, string PresentMode, Vector3 CameraPosition,
     string CameraMode, CameraViewState CameraView, float FieldOfViewDegrees, bool? SimulationPaused, bool TaaEnabled, bool WireframeEnabled,
     bool ShadowsEnabled, uint ShadowResolution, float ShadowRadius,
-    float RidesDistance, float SupportsDistance, float SceneryDistance, float PeepsDistance, bool ShowPeeps);
+    float RidesDistance, float RideVehiclesDistance, float SupportsDistance, float SceneryDistance, float PeepsDistance, bool ShowPeeps);
 
 internal static class ProfilerSnapshotExporter
 {
@@ -128,7 +128,7 @@ internal static class ProfilerSnapshotExporter
                 context.ShadowResolution,
                 context.ShadowRadius,
                 context.ShowPeeps,
-                RenderDistanceWorldUnits = new { Rides = context.RidesDistance, Supports = context.SupportsDistance, Scenery = context.SceneryDistance, Peeps = context.PeepsDistance }
+                RenderDistanceWorldUnits = new { Rides = context.RidesDistance, RideVehicles = context.RideVehiclesDistance, Supports = context.SupportsDistance, Scenery = context.SceneryDistance, Peeps = context.PeepsDistance }
             },
             Notes = new[] {
                 "Timings are milliseconds, averaged over up to 240 samples; p95 requires 20 samples.",

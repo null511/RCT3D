@@ -22,7 +22,7 @@ internal class HybridCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float railSeparation = 0.6f;
         const float railHalfWidth = 0.14f;

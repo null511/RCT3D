@@ -17,31 +17,37 @@ internal class MiniSteelTrack
     private static readonly TrackRailSpecularData railSpecular = new(80, 80);
 
 
-    public static TrackPart Build(RctTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track, int lod)
     {
         var part = new TrackPart {
             BraceInterval = 0.8f,
         };
 
+        var railQuality = Math.Max(5 - lod, 3);
+
         // left
-        part.AppendRailPart.Circle(-RailHalfSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle(-RailHalfSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
         // right
-        part.AppendRailPart.Circle( RailHalfSeparation, RailCenterY, RailRadius, 5, shape => {
+        part.AppendRailPart.Circle( RailHalfSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
-        part.AppendBracePart.Cylinder(
-            new Vector3(-RailHalfSeparation, RailCenterY, 0f),
-            new Vector3( RailHalfSeparation, RailCenterY, 0f),
-            BraceRadius, 5, shape => {
-                shape.Swatch = TrackRailSwatch.Main;
-                shape.Specular = railSpecular;
-            });
+        if (lod < 2) {
+            var braceQuality = lod == 0 ? 5 : 3;
+
+            part.AppendBracePart.Cylinder(
+                new Vector3(-RailHalfSeparation, RailCenterY, 0f),
+                new Vector3( RailHalfSeparation, RailCenterY, 0f),
+                BraceRadius, braceQuality, shape => {
+                    shape.Swatch = TrackRailSwatch.Main;
+                    shape.Specular = railSpecular;
+                });
+        }
 
         return part;
     }

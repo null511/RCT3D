@@ -194,11 +194,10 @@ internal sealed class RidePlatformBuilder
         }
     }
 
-    public void AddWoodenTrussSupport(
-        in PlatformTile platformTile,
+    public void AddWoodenTrussSupport(in PlatformTile platformTile,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
-        TrackRgba8 supportColor)
+        TrackRgba8 supportColor, int lod)
     {
         var track = platformTile.Track;
         var placements = new List<TrackSupportPlacement>(1);
@@ -222,7 +221,7 @@ internal sealed class RidePlatformBuilder
                 geometry,
                 surface,
                 supportColor,
-                trackHeightOffset: 0.0f);
+                trackHeightOffset: 0.0f, lod: lod);
         }
     }
 

@@ -21,7 +21,7 @@ internal sealed class InvertedRollerCoaster : RideDefinition
         StationBuilder = new DefaultTrackStationBuilder();
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float railSeparation = 0.53f;
         const float railRadius = 0.07f;

@@ -29,6 +29,7 @@ internal sealed class ViewerSettingsUiController
     private float sharpening;
     private float mipBias;
     private float ridesRenderDistance;
+    private float rideVehiclesRenderDistance;
     private float supportsRenderDistance;
     private float sceneryRenderDistance;
     private float peepsRenderDistance;
@@ -50,6 +51,7 @@ internal sealed class ViewerSettingsUiController
     public float Sharpening => sharpening;
     public float MipBias => mipBias;
     public float RidesRenderDistance => ridesRenderDistance;
+    public float RideVehiclesRenderDistance => rideVehiclesRenderDistance;
     public float SupportsRenderDistance => supportsRenderDistance;
     public float SceneryRenderDistance => sceneryRenderDistance;
     public float PeepsRenderDistance => peepsRenderDistance;
@@ -94,6 +96,7 @@ internal sealed class ViewerSettingsUiController
         sharpening = settings.Sharpening;
         mipBias = settings.MipBias;
         ridesRenderDistance = settings.RidesRenderDistance;
+        rideVehiclesRenderDistance = settings.RideVehiclesRenderDistance;
         supportsRenderDistance = settings.SupportsRenderDistance;
         sceneryRenderDistance = settings.SceneryRenderDistance;
         peepsRenderDistance = settings.PeepsRenderDistance;
@@ -164,6 +167,7 @@ internal sealed class ViewerSettingsUiController
                 ImGui.SliderFloat("Mip Bias", ref mipBias, -2.0f, 0.0f, "%.2f");
                 ImGui.SeparatorText("Render Distance");
                 ImGui.SliderFloat("Rides", ref ridesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                ImGui.SliderFloat("Ride Vehicles", ref rideVehiclesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.SliderFloat("Supports", ref supportsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.SliderFloat("Scenery", ref sceneryRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
                 ImGui.SliderFloat("Peeps", ref peepsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
@@ -246,6 +250,7 @@ internal sealed class ViewerSettingsUiController
         sharpening = appliedGraphicsOptions.Sharpening;
         mipBias = appliedGraphicsOptions.MipBias;
         ridesRenderDistance = appliedGraphicsOptions.RidesRenderDistance;
+        rideVehiclesRenderDistance = appliedGraphicsOptions.RideVehiclesRenderDistance;
         supportsRenderDistance = appliedGraphicsOptions.SupportsRenderDistance;
         sceneryRenderDistance = appliedGraphicsOptions.SceneryRenderDistance;
         peepsRenderDistance = appliedGraphicsOptions.PeepsRenderDistance;
@@ -285,6 +290,7 @@ internal sealed class ViewerSettingsUiController
         Sharpening = sharpening,
         MipBias = mipBias,
         RidesRenderDistance = ridesRenderDistance,
+        RideVehiclesRenderDistance = rideVehiclesRenderDistance,
         SupportsRenderDistance = supportsRenderDistance,
         SceneryRenderDistance = sceneryRenderDistance,
         PeepsRenderDistance = peepsRenderDistance,

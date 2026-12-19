@@ -26,7 +26,7 @@ internal sealed class MineTrainCoaster : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         const float railHalfSeparation = 0.30f;
         const float railHalfWidth = 0.03f;

@@ -24,18 +24,23 @@ internal sealed class MineRide : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
+        const float railSeparation = 0.42f;
+        const float railRadius = 0.075f;
+
         var part = new TrackPart {
             BraceInterval = 0.6f,
         };
 
-        part.AppendRailPart.Circle(-0.42f, 0f, 0.075f, 5, shape => {
+        var railQuality = Math.Max(5 - lod, 3);
+
+        part.AppendRailPart.Circle(-railSeparation, 0f, railRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
-        part.AppendRailPart.Circle( 0.42f, 0f, 0.075f, 5, shape => {
+        part.AppendRailPart.Circle( railSeparation, 0f, railRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
@@ -45,13 +50,17 @@ internal sealed class MineRide : RideDefinition
             shape.Specular = railSpecular;
         });
 
-        part.AppendBracePart.Cylinder(
-            new Vector3(-0.42f, 0f, 0f),
-            new Vector3( 0.42f, 0f, 0f),
-            0.05f, 4, shape => {
-                shape.Swatch = TrackRailSwatch.Main;
-                shape.Specular = railSpecular;
-            });
+        if (lod < 2) {
+            var braceQuality = Math.Max(4 - lod, 3);
+
+            part.AppendBracePart.Cylinder(
+                new Vector3(-railSeparation, 0f, 0f),
+                new Vector3( railSeparation, 0f, 0f),
+                0.05f, braceQuality, shape => {
+                    shape.Swatch = TrackRailSwatch.Main;
+                    shape.Specular = railSpecular;
+                });
+        }
 
         return part;
     }

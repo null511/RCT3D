@@ -479,11 +479,13 @@ internal sealed class ParkSceneController(
         }
 
         if (TrackMesh is { } tracks) {
-            foreach (var range in tracks.Regions) {
-                if (range.IsEmpty) continue;
-                var region = GetOrCreateRenderRegion(range.Region);
-                region.Tracks = range;
-                region.IncludeStaticBounds(range.Bounds);
+            foreach (var trackRegion in tracks.LodRegions ?? []) {
+                var region = GetOrCreateRenderRegion(trackRegion.Coordinate);
+                region.Tracks = trackRegion.LodRanges;
+                foreach (var range in trackRegion.LodRanges) {
+                    if (range is { IsEmpty: false } value)
+                        region.IncludeStaticBounds(value.Bounds);
+                }
             }
         }
 
@@ -497,11 +499,13 @@ internal sealed class ParkSceneController(
         }
 
         if (RideSupportMesh is { } supports) {
-            foreach (var range in supports.Regions) {
-                if (range.IsEmpty) continue;
-                var region = GetOrCreateRenderRegion(range.Region);
-                region.RideSupports = range;
-                region.IncludeStaticBounds(range.Bounds);
+            foreach (var supportRegion in supports.LodRegions ?? []) {
+                var region = GetOrCreateRenderRegion(supportRegion.Coordinate);
+                region.RideSupports = supportRegion.LodRanges;
+                foreach (var range in supportRegion.LodRanges) {
+                    if (range is { IsEmpty: false } value)
+                        region.IncludeStaticBounds(value.Bounds);
+                }
             }
         }
 

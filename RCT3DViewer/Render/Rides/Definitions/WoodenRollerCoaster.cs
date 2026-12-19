@@ -19,8 +19,8 @@ internal sealed class WoodenRollerCoaster : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return WoodenCoasterTrack.Build(track);
+        return WoodenCoasterTrack.Build(track, lod);
     }
 }

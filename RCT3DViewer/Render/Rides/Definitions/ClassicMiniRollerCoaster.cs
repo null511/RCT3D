@@ -21,8 +21,8 @@ internal class ClassicMiniRollerCoaster : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return MiniSteelTrack.Build(track);
+        return MiniSteelTrack.Build(track, lod);
     }
 }

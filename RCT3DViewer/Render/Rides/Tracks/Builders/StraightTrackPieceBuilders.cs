@@ -5,7 +5,7 @@ namespace RCT3D.Render.Rides.Tracks.Builders;
 
 internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, float rise = 0f) : TrackPieceMeshBuilder(pieceType)
 {
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);
@@ -18,7 +18,7 @@ internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, f
         };
         var tangent = Vector3.Normalize(points[1] - points[0]);
 
-        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries,
+        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries, lod,
             TrackCenterlineGeometry.GetRollRadians(track.RollBegin, geometry.TrackBankAngleDegrees),
             TrackCenterlineGeometry.GetRollRadians(track.RollEnd, geometry.TrackBankAngleDegrees),
             startTangent: tangent, endTangent: tangent);
@@ -27,7 +27,7 @@ internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, f
 
 internal sealed class BankedSlopeTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);
@@ -42,9 +42,9 @@ internal sealed class BankedSlopeTrackPieceBuilder(RctTrackElementType pieceType
         var startDirection = Vector3.Normalize(direction + Vector3.UnitY * startPitch);
         var endDirection = Vector3.Normalize(direction + Vector3.UnitY * endPitch);
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(start, end, startDirection, endDirection,
-            WorldUnits.TileSize / 3.0f, TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+            WorldUnits.TileSize / 3.0f, TrackLod.SubdivisionsPerTile(lod));
 
-        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries,
+        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries, lod,
             TrackCenterlineGeometry.GetRollRadians(track.RollBegin, geometry.TrackBankAngleDegrees),
             TrackCenterlineGeometry.GetRollRadians(track.RollEnd, geometry.TrackBankAngleDegrees),
             startTangent: startDirection, endTangent: endDirection,
@@ -56,10 +56,10 @@ internal sealed class LongBaseSlopeTrackPieceBuilder(RctTrackElementType pieceTy
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod) =>
         throw new InvalidOperationException("Long-base slope geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -80,9 +80,9 @@ internal sealed class LongBaseSlopeTrackPieceBuilder(RctTrackElementType pieceTy
         var endTangent = Vector3.Normalize(endDirection + Vector3.UnitY * endPitch);
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start, end, startTangent, endTangent, Vector3.Distance(start, end) * 0.4f,
-            tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+            tracks.Length * TrackLod.SubdivisionsPerTile(lod));
 
-        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, paletteEntries,
+        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, paletteEntries, lod,
             startTangent: startTangent, endTangent: endTangent);
     }
 }
@@ -92,7 +92,7 @@ internal sealed class SlopeTrackPieceBuilder(RctTrackElementType pieceType, floa
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries)
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
         var center = TrackCenterlineGeometry.GetTileCenter(track);
@@ -113,7 +113,7 @@ internal sealed class SlopeTrackPieceBuilder(RctTrackElementType pieceType, floa
             endTangent = endDirection;
             points = TrackCenterlineGeometry.CreateCubicCurvePoints(
                 start, end, startDirection, endDirection, WorldUnits.TileSize / 3.0f,
-                TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+                TrackLod.SubdivisionsPerTile(lod));
         }
         else {
             points = [start, end];
@@ -121,7 +121,7 @@ internal sealed class SlopeTrackPieceBuilder(RctTrackElementType pieceType, floa
             endTangent = startTangent;
         }
 
-        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries,
+        TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries, lod,
             TrackCenterlineGeometry.GetRollRadians(track.RollBegin, geometry.TrackBankAngleDegrees),
             TrackCenterlineGeometry.GetRollRadians(track.RollEnd, geometry.TrackBankAngleDegrees),
             startTangent: startTangent, endTangent: endTangent);

@@ -7,10 +7,10 @@ internal sealed class VerticalTrackPieceBuilder(RctTrackElementType pieceType) :
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Vertical track geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty || tracks[0].Sequence != 0) return;
 
@@ -67,9 +67,9 @@ internal sealed class VerticalTrackPieceBuilder(RctTrackElementType pieceType) :
             ? new[] { start, end }
             : TrackCenterlineGeometry.CreateCubicCurvePoints(
                 start, end, startTangent, endTangent, controlLength,
-                TrackCenterlineGeometry.CurveSubdivisionsPerTile);
+                TrackLod.SubdivisionsPerTile(lod));
 
-        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette, lod,
             startVertical, endVertical,
             rollBegin,
             rollEnd,

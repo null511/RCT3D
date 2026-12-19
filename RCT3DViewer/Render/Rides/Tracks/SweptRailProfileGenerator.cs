@@ -4,13 +4,13 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Tracks;
 
-internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, IEnumerable<TrackRailProfileShape>> getRailParts) : ITrackPartGenerator
+internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, int, IEnumerable<TrackRailProfileShape>> getRailParts) : ITrackPartGenerator
 {
-    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackRailProfileShape[]> partsByTrackType = new();
+    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift, int Lod), TrackRailProfileShape[]> partsByTrackType = new();
 
-    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
+    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition, int lod)
     {
-        var parts = GetParts(track);
+        var parts = GetParts(track, lod);
         if (parts.Length == 0) return;
 
         TrackMeshPartGenerator.AddSweptProfile(
@@ -29,10 +29,10 @@ internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, IEnume
             smoothRollTransition);
     }
 
-    public float GetMaximumProfileProjection(in RctTrackElementData track, Vector3 direction, TrackCenterlineFrame frame)
+    public float GetMaximumProfileProjection(in RctTrackElementData track, Vector3 direction, TrackCenterlineFrame frame, int lod)
     {
         var maximumProjection = float.NegativeInfinity;
-        foreach (var shape in GetParts(track)) {
+        foreach (var shape in GetParts(track, lod)) {
             foreach (var point in shape.Vertices) {
                 var offset = frame.Side * point.X + frame.Up * point.Y;
                 maximumProjection = MathF.Max(maximumProjection, Vector3.Dot(offset, direction));
@@ -42,14 +42,14 @@ internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, IEnume
         return maximumProjection;
     }
 
-    private TrackRailProfileShape[] GetParts(in RctTrackElementData track)
+    private TrackRailProfileShape[] GetParts(in RctTrackElementData track, int lod)
     {
-        var cacheKey = (TrackType: track.Part, track.HasChainLift);
+        var cacheKey = (TrackType: track.Part, track.HasChainLift, lod);
         var trackData = track;
         return partsByTrackType.GetOrAdd(
             cacheKey,
-            static (_, state) => state.GetRailParts(state.Track).ToArray(),
-            (Track: trackData, GetRailParts: getRailParts));
+            static (_, state) => state.GetRailParts(state.Track, state.Lod).ToArray(),
+            (Track: trackData, Lod: lod, GetRailParts: getRailParts));
     }
 }
 

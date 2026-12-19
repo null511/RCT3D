@@ -348,12 +348,12 @@ internal static class TrackCenterlineGeometry
         < 0 => -bankAngleDegrees * (MathF.PI / 180.0f),
     };
 
-    public static void AddVerticallyAlignedParts(
-        in RctTrackElementData track,
+    public static void AddVerticallyAlignedParts(in RctTrackElementData track,
         TrackMeshGeometry geometry,
         ReadOnlySpan<Vector3> centerline,
         IReadOnlyList<ITrackPartGenerator> partGenerators,
         ReadOnlySpan<RctPaletteEntry> paletteEntries,
+        int lod,
         bool startVertical,
         bool endVertical,
         float rollBegin = 0.0f,
@@ -383,7 +383,7 @@ internal static class TrackCenterlineGeometry
         geometry.SetReferenceFrames(frames);
 
         try {
-            AddParts(track, geometry, points, partGenerators, paletteEntries,
+            AddParts(track, geometry, points, partGenerators, paletteEntries, lod,
                 rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
         }
         finally {
@@ -398,13 +398,13 @@ internal static class TrackCenterlineGeometry
         return frame.Up * geometry.CenterlineVerticalOffset;
     }
 
-    public static void AddParts(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, float rollBegin = 0.0f, float rollEnd = 0.0f, Vector3? startTangent = null, Vector3? endTangent = null, Vector3? preferredSide = null, bool smoothRollTransition = false)
+    public static void AddParts(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod, float rollBegin = 0.0f, float rollEnd = 0.0f, Vector3? startTangent = null, Vector3? endTangent = null, Vector3? preferredSide = null, bool smoothRollTransition = false)
     {
         geometry.CaptureCenterline(
             in track, centerline, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
 
         foreach (var partGenerator in partGenerators)
-            partGenerator.Add(in track, geometry, centerline, paletteEntries, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
+            partGenerator.Add(in track, geometry, centerline, paletteEntries, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition, lod);
     }
 }
 

@@ -7,10 +7,10 @@ internal sealed class BarrelRollTrackPieceBuilder(RctTrackElementType pieceType)
 {
     public override bool RequiresCompletePiece => true;
 
-    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette) =>
+    public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Barrel-roll geometry must be built from a complete piece.");
 
-    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette)
+    public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod)
     {
         if (tracks.IsEmpty) return;
 
@@ -35,7 +35,7 @@ internal sealed class BarrelRollTrackPieceBuilder(RctTrackElementType pieceType)
         else
             start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
 
-        var subdivisions = Math.Max(tracks.Length * TrackCenterlineGeometry.CurveSubdivisionsPerTile, 32);
+        var subdivisions = Math.Max(tracks.Length * TrackLod.SubdivisionsPerTile(lod), TrackLod.MinimumSubdivisions(lod, 32));
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start, end, direction, direction, Vector3.Distance(start, end) / 3.0f, subdivisions);
         // Native barrel movement bows seven map units sideways, reversing side for DownToUp.
@@ -47,7 +47,7 @@ internal sealed class BarrelRollTrackPieceBuilder(RctTrackElementType pieceType)
             points[i] += lateralOffset * (bow * bow);
         }
 
-        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, palette,
+        TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, palette, lod,
             rollBegin, rollEnd, startTangent: direction, endTangent: direction,
             smoothRollTransition: true);
     }

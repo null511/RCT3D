@@ -21,8 +21,8 @@ internal class CorkscrewRollerCoaster : RideDefinition
         };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return ArrowTubularTrack.Build(track);
+        return ArrowTubularTrack.Build(track, lod);
     }
 }

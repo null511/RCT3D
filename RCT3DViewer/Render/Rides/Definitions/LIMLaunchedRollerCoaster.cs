@@ -2,7 +2,6 @@ using RCT3D.Interop.Models;
 using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks.Builders;
-using System.Numerics;
 
 namespace RCT3D.Render.Rides.Definitions;
 
@@ -16,13 +15,10 @@ internal sealed class LIMLaunchedRollerCoaster : RideDefinition
         SupportStyle = RideSupportStyle.MetalTubes;
 
         StationBuilder = new DefaultTrackStationBuilder();
-
-        //Vehicles.LocalOffset = 0.7f;
-        //Vehicles.Size = new Vector3(1.0f, 0.6f, 1.6f);
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return SchwarzkopfTrack.Build(track);
+        return SchwarzkopfTrack.Build(track, lod);
     }
 }

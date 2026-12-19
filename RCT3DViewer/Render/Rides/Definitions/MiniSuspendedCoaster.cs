@@ -24,7 +24,7 @@ internal sealed class MiniSuspendedCoaster : RideDefinition
         //Vehicles.LocalOffset = -0.5f;
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         var part = new TrackPart();
 

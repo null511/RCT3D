@@ -12,7 +12,6 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     private const float RailPostHalfWidth = 0.055f;
     private const float RailingInset = (1.5f / 16f) * WorldUnits.TileSize;
     protected const float ElevatedPlatformTopOffset = 0.002f;
-    private const float CornerHeightScale = 1.5f;
     protected const float HeightEpsilon = 0.0001f;
 
     public const byte DirectionWest = 0;
@@ -408,7 +407,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     {
         var baseHeight = path.BaseZ * WorldUnits.HeightPerBaseUnit;
 
-        return InterpolateTileHeight(
+        return TileSurfaceHeight.Interpolate(
             (worldX - path.TileX * WorldUnits.TileSize) / WorldUnits.TileSize,
             (worldZ - path.TileY * WorldUnits.TileSize) / WorldUnits.TileSize,
             GetPathCornerHeight(path, false, true, baseHeight),
@@ -434,23 +433,6 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
 
     protected static float GetSurfaceHeight(RctTileSurfaceData surface, int tileX, int tileY, float worldX, float worldZ)
     {
-        var baseHeight = surface.BaseZ * WorldUnits.HeightPerBaseUnit;
-
-        return InterpolateTileHeight(
-            (worldX - tileX * WorldUnits.TileSize) / WorldUnits.TileSize,
-            (worldZ - tileY * WorldUnits.TileSize) / WorldUnits.TileSize,
-            baseHeight + surface.NorthCornerHeight * CornerHeightScale,
-            baseHeight + surface.EastCornerHeight * CornerHeightScale,
-            baseHeight + surface.SouthCornerHeight * CornerHeightScale,
-            baseHeight + surface.WestCornerHeight * CornerHeightScale);
-    }
-
-    private static float InterpolateTileHeight(float x, float z, float northEast, float southEast, float southWest, float northWest)
-    {
-        if (x + z >= 1.0f) {
-            return northEast * (x + z - 1.0f) + southEast * (1.0f - z) + northWest * (1.0f - x);
-        }
-
-        return southEast * x + southWest * (1.0f - x - z) + northWest * z;
+        return TileSurfaceHeight.GetHeight(surface, tileX, tileY, worldX, worldZ);
     }
 }

@@ -69,6 +69,7 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
     public uint ShadowVisibilityMask { get; set; }
     public bool VehicleInstancesVisible { get; set; }
     public bool RidesInRange { get; set; }
+    public bool RideVehiclesInRange { get; set; }
     public bool SupportsInRange { get; set; }
     public bool SceneryInRange { get; set; }
 
@@ -79,9 +80,44 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
     public RenderRegionIndexRange? PathSurfaces { get; set; }
     public RenderRegionIndexRange? PathSupports { get; set; }
     public RenderRegionIndexRange? PathRailings { get; set; }
-    public RenderRegionIndexRange? Tracks { get; set; }
+    public RenderRegionIndexRange?[] Tracks { get; set; } = [];
+    public int TrackLod { get; set; }
+    public RenderRegionIndexRange? SelectedTrackRange {
+        get {
+            if ((uint)TrackLod < (uint)Tracks.Length && Tracks[TrackLod] is { IsEmpty: false } selected)
+                return selected;
+
+            for (var distance = 1; distance < Tracks.Length; distance++) {
+                var lower = TrackLod - distance;
+                if (lower >= 0 && lower < Tracks.Length && Tracks[lower] is { IsEmpty: false } finer)
+                    return finer;
+                var higher = TrackLod + distance;
+                if (higher >= 0 && higher < Tracks.Length && Tracks[higher] is { IsEmpty: false } coarser)
+                    return coarser;
+            }
+
+            return null;
+        }
+    }
     public RenderRegionIndexRange? VehiclePaths { get; set; }
-    public RenderRegionIndexRange? RideSupports { get; set; }
+    public RenderRegionIndexRange?[] RideSupports { get; set; } = [];
+    public RenderRegionIndexRange? SelectedRideSupportRange {
+        get {
+            if ((uint)TrackLod < (uint)RideSupports.Length && RideSupports[TrackLod] is { IsEmpty: false } selected)
+                return selected;
+
+            for (var distance = 1; distance < RideSupports.Length; distance++) {
+                var lower = TrackLod - distance;
+                if (lower >= 0 && lower < RideSupports.Length && RideSupports[lower] is { IsEmpty: false } finer)
+                    return finer;
+                var higher = TrackLod + distance;
+                if (higher >= 0 && higher < RideSupports.Length && RideSupports[higher] is { IsEmpty: false } coarser)
+                    return coarser;
+            }
+
+            return null;
+        }
+    }
     public RenderRegionIndexRange? RideEntrances { get; set; }
     public ModelRegionRange? Vegetation { get; set; }
     public List<RenderRegionModelBatch> RideEntranceModels { get; } = new();

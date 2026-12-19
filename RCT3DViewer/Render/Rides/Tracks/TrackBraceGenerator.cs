@@ -15,20 +15,20 @@ internal sealed record TrackBracePart(TrackBraceVertex[] Vertices, uint[] Indice
     public TrackRailSpecularData Specular { get; set; } = SpecularDefault;
 }
 
-internal sealed class TrackBraceGenerator(Func<RctTrackElementData, TrackPart> getShape) : ITrackPartGenerator
+internal sealed class TrackBraceGenerator(Func<RctTrackElementData, int, TrackPart> getShape) : ITrackPartGenerator
 {
-    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift), TrackPart> partsByTrackType = new();
+    private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift, int Lod), TrackPart> partsByTrackType = new();
 
-    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
+    public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition, int lod)
     {
         if (centerline.Length < 2) return;
 
         var trackData = track;
 
         var shape = partsByTrackType.GetOrAdd(
-            (track.Part, track.HasChainLift),
-            static (_, state) => state.GetShape(state.Track),
-            (Track: trackData, GetShape: getShape));
+            (track.Part, track.HasChainLift, lod),
+            static (_, state) => state.GetShape(state.Track, state.Lod),
+            (Track: trackData, Lod: lod, GetShape: getShape));
 
         if (shape.BraceParts.Count == 0 || !shape.BraceInterval.HasValue) return;
 

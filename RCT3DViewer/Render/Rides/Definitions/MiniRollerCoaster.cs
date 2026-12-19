@@ -11,15 +11,16 @@ internal sealed class MiniRollerCoaster : RideDefinition
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
-        //Vehicles.LocalOffset = 0.25f;
 
         SupportStyle = RideSupportStyle.MetalFork;
 
-        StationBuilder = new DefaultTrackStationBuilder { SupportStyle = RideSupportStyle.MetalTubes };
+        StationBuilder = new DefaultTrackStationBuilder {
+            SupportStyle = RideSupportStyle.MetalTubes,
+        };
     }
 
-    protected override TrackPart GetTrackShape(RctTrackElementData track)
+    protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return MiniSteelTrack.Build(track);
+        return MiniSteelTrack.Build(track, lod);
     }
 }

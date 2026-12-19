@@ -7,13 +7,12 @@ internal interface ITrackStationBuilder
 {
     RideSupportStyle? SupportStyle { get; }
 
-    void AddStationSupports(
-        RctTrackElementData track,
+    void AddStationSupports(RctTrackElementData track,
         IRideSupportMeshBuilder supportBuilder,
         RideSupportMeshGeometry geometry,
         RctTileSurfaceData surface,
         MapOccupancyMap occupancy,
-        TrackRgba8 supportColor);
+        TrackRgba8 supportColor, int lod);
 
     void AddStationTile(
         RctTrackElementType trackType,
