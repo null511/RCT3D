@@ -10,6 +10,7 @@ internal interface ITrackPieceMeshBuilder
 
     void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod);
     void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod);
+    void AddWaterPiece(ReadOnlySpan<RctTrackElementData> tracks, WaterPlaneMeshGeometry geometry);
 }
 
 internal abstract class TrackPieceMeshBuilder(RctTrackElementType pieceType) : ITrackPieceMeshBuilder
@@ -24,6 +25,8 @@ internal abstract class TrackPieceMeshBuilder(RctTrackElementType pieceType) : I
         foreach (ref readonly var track in tracks)
             Add(in track, geometry, partGenerators, palette, lod);
     }
+
+    public virtual void AddWaterPiece(ReadOnlySpan<RctTrackElementData> tracks, WaterPlaneMeshGeometry geometry) { }
 }
 
 internal interface ITrackPartGenerator

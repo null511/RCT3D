@@ -22,6 +22,22 @@ internal sealed class WaterPlaneMeshGeometry
         firstIndex = indices.Count;
     }
 
+    public void AddTile(int tileX, int tileY, float height)
+    {
+        var origin = checked((uint)vertices.Count);
+        var tileSize = WorldUnits.TileSize;
+        vertices.Add(new WaterVertex(new Vector3((tileX + 1) * tileSize, height, (tileY + 1) * tileSize), Vector3.UnitY));
+        vertices.Add(new WaterVertex(new Vector3((tileX + 1) * tileSize, height, tileY * tileSize), Vector3.UnitY));
+        vertices.Add(new WaterVertex(new Vector3(tileX * tileSize, height, (tileY + 1) * tileSize), Vector3.UnitY));
+        vertices.Add(new WaterVertex(new Vector3(tileX * tileSize, height, tileY * tileSize), Vector3.UnitY));
+        indices.Add(origin);
+        indices.Add(origin + 2);
+        indices.Add(origin + 1);
+        indices.Add(origin + 1);
+        indices.Add(origin + 2);
+        indices.Add(origin + 3);
+    }
+
     public void AddSweptPolyline(Vector2[] profile, TrackCenterlinePath centerline)
     {
         if (profile.Length < 2 || centerline.Points.Length < 2 || centerline.Frames.Length != centerline.Points.Length)

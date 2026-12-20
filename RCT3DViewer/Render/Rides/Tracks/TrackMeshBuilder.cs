@@ -283,6 +283,9 @@ internal sealed class TrackMeshBuilder
                 foreach (ref readonly var sequenceTrack in pieceSpan)
                     occupancy.AddTrackCenterlines(sequenceTrack, occupancyPaths);
 
+                if (isVisible)
+                    pieceBuilder.AddWaterPiece(pieceSpan, waterGeometry);
+
                 if (isVisible && configuration.GetWaterPlane?.Invoke(track) is { } waterPlane) {
                     foreach (var centerline in centerlines)
                         waterGeometry.AddSweptPolyline(waterPlane, centerline);

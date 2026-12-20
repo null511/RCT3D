@@ -281,10 +281,20 @@ internal static class TrackCenterlineGeometry
         Vector3 startDirection,
         Vector3 endDirection,
         float controlLength,
+        int subdivisions) =>
+        CreateCubicCurvePoints(start, end, startDirection, endDirection, controlLength, controlLength, subdivisions);
+
+    public static Vector3[] CreateCubicCurvePoints(
+        Vector3 start,
+        Vector3 end,
+        Vector3 startDirection,
+        Vector3 endDirection,
+        float startControlLength,
+        float endControlLength,
         int subdivisions)
     {
-        var control1 = start + startDirection * controlLength;
-        var control2 = end - endDirection * controlLength;
+        var control1 = start + startDirection * startControlLength;
+        var control2 = end - endDirection * endControlLength;
         var points = new Vector3[subdivisions + 1];
 
         for (var i = 0; i <= subdivisions; i++) {

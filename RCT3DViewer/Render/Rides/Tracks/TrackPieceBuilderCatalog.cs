@@ -35,6 +35,8 @@ internal sealed class TrackPieceBuilderCatalog
             RctTrackElementType.Waterfall,
             RctTrackElementType.Whirlpool);
 
+        catalog.Register(new WaterSplashTrackPieceBuilder());
+
         // Special pieces are registered in dedicated sections below.
 
         catalog.Register(new SlopeTrackPieceBuilder(RctTrackElementType.Up25, Pitch.Slope25, Pitch.Slope25));

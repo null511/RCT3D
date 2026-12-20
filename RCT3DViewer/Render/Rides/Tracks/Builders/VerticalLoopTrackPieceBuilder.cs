@@ -40,12 +40,6 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
             throw new InvalidDataException($"Vertical loop {PieceType} has no positive sequence height.");
 
         var loopHeight = (loopHeightBaseUnits + 2.0f) * WorldUnits.HeightPerBaseUnit;
-        var horizontalRadius = loopHeightBaseUnits * WorldUnits.HeightPerBaseUnit
-            / (2.0f * (1.2f + Pitch.Slope25));
-        var totalWidth = horizontalRadius * 2.0f;
-        var totalHeight = loopHeight;
-        var midpointHeight = totalHeight - 1.2f*horizontalRadius;
-
         var horizontalDirection = Vector3.Normalize(startDirection + endDirection);
         var preferredSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, horizontalDirection));
         var startTangent = Vector3.Normalize(startDirection + Vector3.UnitY * Pitch.Slope25);
@@ -54,41 +48,24 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
         var loopEnd = end - endTangent * SlopedSectionLength;
         var slopeSubdivisions = Math.Max(1, (int)MathF.Ceiling(
             SlopedSectionLength / WorldUnits.TileSize * TrackLod.SubdivisionsPerTile(lod)));
-        var curveSubdivisions = Math.Max(4, tracks.Length * TrackLod.SubdivisionsPerTile(lod) / 4);
-        var loopCenter = (loopStart + loopEnd) * 0.5f;
-        var lowerEntryAnchor = loopCenter
-            + horizontalDirection * (totalWidth * 0.5f)
-            + Vector3.UnitY * midpointHeight;
-        var apex = loopCenter + Vector3.UnitY * totalHeight;
-        var lowerExitAnchor = loopCenter
-            - horizontalDirection * (totalWidth * 0.5f)
-            + Vector3.UnitY * midpointHeight;
-        var lowerEntryControlLength = Vector3.Distance(loopStart, lowerEntryAnchor) * 0.4f;
-        var lowerExitControlLength = Vector3.Distance(lowerExitAnchor, loopEnd) * 0.4f;
-        lowerEntryAnchor.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+        var curveSubdivisions = Math.Max(4, tracks.Length * TrackLod.SubdivisionsPerTile(lod) / 2);
+        var apex = (loopStart + loopEnd) * 0.5f + Vector3.UnitY * loopHeight;
+        var entryChordLength = Vector3.Distance(loopStart, apex);
+        var exitChordLength = Vector3.Distance(apex, loopEnd);
         apex.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        lowerExitAnchor.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        var lowerEntry = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            loopStart, lowerEntryAnchor, startTangent, Vector3.UnitY,
-            lowerEntryControlLength, curveSubdivisions);
-        var upperEntry = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            lowerEntryAnchor, apex, Vector3.UnitY, -horizontalDirection,
-            Vector3.Distance(lowerEntryAnchor, apex) * 0.4f, curveSubdivisions);
-        var upperExit = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            apex, lowerExitAnchor, -horizontalDirection, -Vector3.UnitY,
-            Vector3.Distance(apex, lowerExitAnchor) * 0.4f, curveSubdivisions);
-        var lowerExit = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            lowerExitAnchor, loopEnd, -Vector3.UnitY, endTangent,
-            lowerExitControlLength, curveSubdivisions);
-        var centerline = new List<Vector3>(2 * slopeSubdivisions + 4 * curveSubdivisions + 1);
+        var entry = TrackCenterlineGeometry.CreateCubicCurvePoints(
+            loopStart, apex, startTangent, -horizontalDirection,
+            entryChordLength * 0.7161f, entryChordLength * 0.2524f, curveSubdivisions);
+        var exit = TrackCenterlineGeometry.CreateCubicCurvePoints(
+            apex, loopEnd, -horizontalDirection, endTangent,
+            exitChordLength * 0.2524f, exitChordLength * 0.7161f, curveSubdivisions);
+        var centerline = new List<Vector3>(2 * slopeSubdivisions + 2 * curveSubdivisions + 1);
 
         for (var i = 0; i <= slopeSubdivisions; i++)
             centerline.Add(Vector3.Lerp(start, loopStart, i / (float)slopeSubdivisions));
 
-        AppendCurve(lowerEntry);
-        AppendCurve(upperEntry);
-        AppendCurve(upperExit);
-        AppendCurve(lowerExit);
+        AppendCurve(entry);
+        AppendCurve(exit);
 
         for (var i = 1; i <= slopeSubdivisions; i++)
             centerline.Add(Vector3.Lerp(loopEnd, end, i / (float)slopeSubdivisions));
