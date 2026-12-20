@@ -3,6 +3,7 @@ using RCT3D.Render.Buffers;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Entrances;
+using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
@@ -31,6 +32,7 @@ internal sealed class ParkGeometryResources : IDisposable
     public VegetationBuilder TreeSceneryAssets { get; }
     public WallSceneryAssetLibrary WallSceneryAssets { get; }
     public SmallSceneryAssetLibrary SmallSceneryAssets { get; }
+    public StallAssetLibrary StallAssets { get; }
     public IndexedIndirectBuffer? TerrainIndirectBuffer { get; private set; }
     public IndexedIndirectBuffer? SceneryIndirectBuffer { get; private set; }
     public IndexedIndirectBuffer? ShadowRegionIndirectBuffer { get; private set; }
@@ -50,14 +52,13 @@ internal sealed class ParkGeometryResources : IDisposable
     public Buffer VertexBuffer => TerrainGraphicsResources?.VertexBuffer ?? default;
     public Buffer IndexBuffer => TerrainGraphicsResources?.IndexBuffer ?? default;
 
-    public ParkGeometryResources(
-        VulkanRenderResources shared,
+    public ParkGeometryResources(VulkanRenderResources shared,
         TerrainMaterialLibrary terrainMaterials,
         PathMaterialLibrary pathMaterials,
         PathAccessoryAssetLibrary pathAccessoryAssets,
         VegetationBuilder treeSceneryAssets,
         WallSceneryAssetLibrary wallSceneryAssets,
-        SmallSceneryAssetLibrary smallSceneryAssets)
+        SmallSceneryAssetLibrary smallSceneryAssets, StallAssetLibrary stallAssets)
     {
         this.shared = shared;
         TerrainMaterials = terrainMaterials;
@@ -66,6 +67,7 @@ internal sealed class ParkGeometryResources : IDisposable
         TreeSceneryAssets = treeSceneryAssets;
         WallSceneryAssets = wallSceneryAssets;
         SmallSceneryAssets = smallSceneryAssets;
+        StallAssets = stallAssets;
 
         try {
             var device = shared.DeviceContext!;

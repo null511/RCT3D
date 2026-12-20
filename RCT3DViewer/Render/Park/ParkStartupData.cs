@@ -1,6 +1,7 @@
 using RCT3D.Configuration;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
+using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
 using RCT3D.Simulation;
@@ -15,7 +16,8 @@ internal sealed record ParkStartupData(
     VegetationBuilder TreeSceneryAssets,
     WallSceneryAssetLibrary WallSceneryAssets,
     SmallSceneryAssetLibrary SmallSceneryAssets,
-    GraphicsOptionsSettings GraphicsOptions) : IDisposable
+    GraphicsOptionsSettings GraphicsOptions,
+    StallAssetLibrary StallAssets) : IDisposable
 {
     public void Dispose() => Simulation.Dispose();
 }

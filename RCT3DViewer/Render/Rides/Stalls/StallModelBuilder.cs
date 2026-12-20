@@ -8,27 +8,12 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides.Stalls;
 
-internal sealed class StallModelBuilder
+internal sealed class StallModelBuilder(StallAssetLibrary assets)
 {
-    public StallModelBuildResult Build(ReadOnlySpan<RctTrackElementData> tracks, int mapWidth, int mapHeight, ObjectIdentityCatalog identities)
+    public StallModelBuildResult Build(ReadOnlySpan<RctTrackElementData> tracks, int mapWidth, int mapHeight, ObjectIdentityCatalog identities, ReadOnlySpan<RctPaletteEntry> palette)
     {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "ride");
-        var pathsByHash = new Dictionary<uint, string>();
-        if (Directory.Exists(directory)) {
-            foreach (var path in Directory.EnumerateFiles(directory)) {
-                if (!string.Equals(Path.GetExtension(path), ".glb", StringComparison.OrdinalIgnoreCase)) continue;
-
-                var fileName = Path.GetFileNameWithoutExtension(path);
-                var separator = fileName.IndexOf('.');
-                if (separator <= 0 || separator == fileName.Length - 1)
-                    throw new InvalidDataException($"Ride model must be named <edition>.<object-name>.glb: '{fileName}'.");
-
-                var objectId = $"{fileName[..separator]}.ride.{fileName[(separator + 1)..]}";
-                var hash = TerrainMaterialLibrary.HashObjectId(objectId);
-                if (hash == 0 || !pathsByHash.TryAdd(hash, path))
-                    throw new InvalidDataException($"Stall object identifier hash collision or duplicate: '{objectId}'.");
-            }
-        }
+        if (palette.Length != 256)
+            throw new InvalidDataException($"Stall recolouring requires 256 palette entries; received {palette.Length}.");
 
         var models = new Dictionary<uint, PathAccessoryMeshBuilder.BatchBuilder[]>();
         var missingHashes = new HashSet<uint>();
@@ -37,12 +22,12 @@ internal sealed class StallModelBuilder
         foreach (ref readonly var track in tracks) {
             if (track.IsShopOrFacility == 0) continue;
 
-            if (track.ObjectIdHash == 0 || !pathsByHash.TryGetValue(track.ObjectIdHash, out var path)) {
+            if (track.ObjectIdHash == 0 || !assets.TryGet(track.ObjectIdHash, out var definition)) {
                 placeholders.Add(track);
                 if (missingHashes.Add(track.ObjectIdHash)) {
                     var name = identities.GetAssetName("ride", track.ObjectIdHash, "ride");
-                    Log.Warning("Missing stall model for {Object}; expected Assets\\ride\\{AssetFile}; retaining blue placeholder",
-                        identities.Describe("ride", track.ObjectIdHash), name is null ? "<edition>.<object-name>.glb" : $"{name}.glb");
+                    Log.Warning("Missing stall model for {Object}; expected Assets\\ride\\{AssetDirectory}\\mesh.glb; retaining blue placeholder",
+                        identities.Describe("ride", track.ObjectIdHash), name ?? "<edition>.<object-name>");
                 }
                 continue;
             }
@@ -60,7 +45,7 @@ internal sealed class StallModelBuilder
                 throw new InvalidDataException($"OpenRCT2 returned an invalid stall direction {track.Direction}.");
 
             if (!models.TryGetValue(track.ObjectIdHash, out var batches)) {
-                var model = new SharpGltfModelLoader().Load(path);
+                var model = assets.LoadModel(definition);
                 batches = model.Meshes.Select(mesh => new PathAccessoryMeshBuilder.BatchBuilder(mesh)).ToArray();
                 models.Add(track.ObjectIdHash, batches);
             }
@@ -76,8 +61,11 @@ internal sealed class StallModelBuilder
                 track.TileX / RenderRegionLayout.RegionSizeInTiles,
                 track.TileY / RenderRegionLayout.RegionSizeInTiles);
 
+            var mainColor = ToColor(palette[track.MainPaletteIndex]);
+            var additionalColor = ToColor(palette[track.AdditionalPaletteIndex]);
+            var supportColor = ToColor(palette[track.SupportPaletteIndex]);
             foreach (var batch in batches)
-                batch.AddInstance(region, transform);
+                batch.AddInstance(region, transform, mainColor, additionalColor, supportColor);
         }
 
         var modelBatches = models.Values.SelectMany(batches => batches).Select(batch => new RideEntranceModelBatch(
@@ -86,6 +74,9 @@ internal sealed class StallModelBuilder
                 region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray())).ToArray();
         return new StallModelBuildResult(modelBatches, placeholders.ToArray());
     }
+
+    private static Vector4 ToColor(RctPaletteEntry color) =>
+        new(color.Red / 255.0f, color.Green / 255.0f, color.Blue / 255.0f, 1.0f);
 }
 
 internal sealed record StallModelBuildResult(RideEntranceModelBatch[] Models, RctTrackElementData[] Placeholders);

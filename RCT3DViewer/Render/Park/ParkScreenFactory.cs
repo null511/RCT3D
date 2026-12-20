@@ -3,6 +3,7 @@ using RCT3D.Configuration;
 using RCT3D.Loading;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
+using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
 using RCT3D.Render.UI;
@@ -15,7 +16,8 @@ internal sealed class ParkScreenFactory(
     ViewerUiController ui,
     WallSceneryAssetLibrary wallSceneryAssets,
     SmallSceneryAssetLibrary smallSceneryAssets,
-    ILogger<ParkScreenFactory> logger)
+    ILogger<ParkScreenFactory> logger,
+    StallAssetLibrary stallAssets)
 {
     public Task<ParkStartupData> StartAsync(GamePathSettings paths, string libraryPath, GraphicsOptionsSettings graphicsOptions,
         ParkLoadProgress progress)
@@ -52,7 +54,7 @@ internal sealed class ParkScreenFactory(
             logger.LogInformation("Starting the OpenRCT2 park session");
             var simulation = new SimulationBridge(libraryPath, openRCT2);
             task.Complete();
-            return new ParkStartupData(simulation, terrainMaterials, pathMaterials, accessories, trees, wallSceneryAssets, smallSceneryAssets, graphicsOptions);
+            return new ParkStartupData(simulation, terrainMaterials, pathMaterials, accessories, trees, wallSceneryAssets, smallSceneryAssets, graphicsOptions, stallAssets);
         });
     }
 

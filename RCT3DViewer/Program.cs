@@ -4,6 +4,7 @@ using RCT3D.Configuration;
 using RCT3D.Interop;
 using RCT3D.Render;
 using RCT3D.Render.Park;
+using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.UI;
@@ -23,6 +24,7 @@ try {
     RideVehicleDefinitions.Initialize(assetRoot);
     var wallSceneryAssets = WallSceneryAssetLibrary.Load(assetRoot);
     var smallSceneryAssets = SmallSceneryAssetLibrary.Index(assetRoot);
+    var stallAssets = StallAssetLibrary.Index(assetRoot);
 
     var configBuilder = new ConfigurationBuilder()
         .AddEnvironmentVariables("RCT3D_");
@@ -35,6 +37,7 @@ try {
     services.AddSingleton<IConfiguration>(config);
     services.AddSingleton(wallSceneryAssets);
     services.AddSingleton(smallSceneryAssets);
+    services.AddSingleton(stallAssets);
     services.AddSingleton<GraphicsOptionsStore>();
     services.AddSingleton<AudioOptionsStore>();
     services.AddSingleton<GamePathSettingsStore>();

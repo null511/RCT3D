@@ -1197,7 +1197,7 @@ internal sealed unsafe class FrameRenderer(
         var indirect = geometry.ShadowRegionIndirectBuffer;
         var count = 0;
         foreach (var region in regions) {
-            if (region.ShadowVisible && IsShadowCategoryInRange(region, category) && GetShadowRange(region, category) is { } range) {
+            if (region.ShadowVisible && IsShadowCategoryInRange(region, category) && GetShadowRange(region, category, cascade) is { } range) {
                 if (indirect is null)
                     Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
                 else if (range.IndexCount != 0)
@@ -1306,16 +1306,29 @@ internal sealed unsafe class FrameRenderer(
         _ => true
     };
 
-    private static RenderRegionIndexRange? GetShadowRange(ParkRenderRegion region, ShadowRegionCategory category) => category switch {
-        ShadowRegionCategory.Terrain => region.Terrain,
-        ShadowRegionCategory.Paths => region.Paths,
-        ShadowRegionCategory.PathSupports => region.PathSupports,
-        ShadowRegionCategory.PathRailings => region.PathRailings,
-        ShadowRegionCategory.Tracks => region.SelectedTrackRange,
-        ShadowRegionCategory.RideSupports => region.SelectedRideSupportRange,
-        ShadowRegionCategory.RideEntrances => region.RideEntrances,
-        _ => null
-    };
+    private static RenderRegionIndexRange? GetShadowRange(ParkRenderRegion region, ShadowRegionCategory category, int cascade)
+    {
+        if (cascade >= 2 && category is ShadowRegionCategory.Tracks or ShadowRegionCategory.RideSupports) {
+            var ranges = category == ShadowRegionCategory.Tracks ? region.Tracks : region.RideSupports;
+            var lod = Math.Max(region.TrackLod, cascade - 1);
+            for (; lod < ranges.Length; lod++) {
+                if (ranges[lod] is { IsEmpty: false } range)
+                    return range;
+            }
+            return null;
+        }
+
+        return category switch {
+            ShadowRegionCategory.Terrain => region.Terrain,
+            ShadowRegionCategory.Paths => region.Paths,
+            ShadowRegionCategory.PathSupports => region.PathSupports,
+            ShadowRegionCategory.PathRailings => region.PathRailings,
+            ShadowRegionCategory.Tracks => region.SelectedTrackRange,
+            ShadowRegionCategory.RideSupports => region.SelectedRideSupportRange,
+            ShadowRegionCategory.RideEntrances => region.RideEntrances,
+            _ => null
+        };
+    }
 
     private void EnsureRegionLookup(ParkRenderRegion[] parkRegions)
     {

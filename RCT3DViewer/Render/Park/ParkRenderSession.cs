@@ -23,7 +23,7 @@ internal sealed class ParkRenderSession : IDisposable
             new("Creating park render targets...", () => targets = new ParkRenderTargetResources(shared, startup.GraphicsOptions)),
             new("Creating park geometry buffers...", () => geometry = new ParkGeometryResources(shared,
                 startup.TerrainMaterials, startup.PathMaterials, startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets,
-                startup.SmallSceneryAssets)),
+                startup.SmallSceneryAssets, startup.StallAssets)),
             new("Creating frame resources...", () => Targets.InitializeFrameResources()),
             new("Preparing terrain graphics...", () => Geometry.InitializeTerrainGraphics(Targets)),
             new("Preparing path graphics...", () => Geometry.InitializePathGraphics(Targets)),

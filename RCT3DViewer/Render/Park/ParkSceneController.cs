@@ -40,7 +40,7 @@ internal sealed class ParkSceneController(
     private readonly TrackMeshBuilder trackMeshBuilder = new();
     private readonly TunnelLayoutBuilder tunnelLayoutBuilder = new();
     private readonly RideEntranceModelBuilder rideEntranceModelBuilder = new();
-    private readonly StallModelBuilder stallModelBuilder = new();
+    private readonly StallModelBuilder stallModelBuilder = new(geometry.StallAssets);
     private readonly VehiclePoseResolver vehiclePoseResolver = new();
     private readonly VehicleRenderer vehicleRenderer = new();
     private readonly RideViewpointRenderer rideViewpoints = new();
@@ -153,7 +153,7 @@ internal sealed class ParkSceneController(
 
                 var rideEntranceExitMeshBuilder = new RideEntranceExitMeshBuilder(snapshot.Width, snapshot.Height);
                 task = progress.BeginTask(ParkLoadPhase.Scene, 4, taskCount, "Preparing stalls...");
-                var stalls = stallModelBuilder.Build(tracks.VisibleTrackElements, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities);
+                var stalls = stallModelBuilder.Build(tracks.VisibleTrackElements, snapshot.Width, snapshot.Height, snapshot.ObjectIdentities, snapshot.PaletteData);
                 task.Complete();
 
                 task = progress.BeginTask(ParkLoadPhase.Scene, 5, taskCount, "Loading path materials...");
