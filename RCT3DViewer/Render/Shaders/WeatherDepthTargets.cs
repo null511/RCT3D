@@ -11,12 +11,14 @@ internal sealed unsafe class WeatherDepthTargets : IDisposable
     private ImageView view;
     private Framebuffer framebuffer;
     private Sampler sampler;
+    private Sampler comparisonSampler;
     private bool disposed;
 
     public Image Image => image;
     public ImageView View => view;
     public Framebuffer Framebuffer => framebuffer;
     public Sampler Sampler => sampler;
+    public Sampler ComparisonSampler => comparisonSampler;
     public RenderPass RenderPass => context.ShadowPass.RenderPass;
     public Format DepthFormat => context.DeferredPasses.DepthFormat;
     public Extent2D Extent { get; } = new(Resolution, Resolution);
@@ -106,6 +108,9 @@ internal sealed unsafe class WeatherDepthTargets : IDisposable
             UnnormalizedCoordinates = false,
         };
         Check(context.Api.CreateSampler(context.LogicalDevice, in info, null, out sampler), "weather depth sampler");
+        info.CompareEnable = true;
+        info.CompareOp = CompareOp.LessOrEqual;
+        Check(context.Api.CreateSampler(context.LogicalDevice, in info, null, out comparisonSampler), "weather depth comparison sampler");
     }
 
     private static void Check(Result result, string operation)
@@ -121,6 +126,7 @@ internal sealed unsafe class WeatherDepthTargets : IDisposable
         var vk = context.Api;
         var device = context.LogicalDevice;
         if (sampler.Handle != 0) vk.DestroySampler(device, sampler, null);
+        if (comparisonSampler.Handle != 0) vk.DestroySampler(device, comparisonSampler, null);
         if (framebuffer.Handle != 0) vk.DestroyFramebuffer(device, framebuffer, null);
         if (view.Handle != 0) vk.DestroyImageView(device, view, null);
         if (image.Handle != 0) vk.DestroyImage(device, image, null);

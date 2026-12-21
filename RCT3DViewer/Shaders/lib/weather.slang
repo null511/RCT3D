@@ -1,10 +1,15 @@
 public module weather;
 
+import lib.common;
 import lib.uniforms;
+
+static const int Weather_PcfSamples = 3;
+static const float Weather_PixelRadius = 2.0 / 512.0;
 
 [[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 2)]] Texture2D<float> weatherDepth;
 [[vk::binding(1, 2)]] SamplerState weatherDepthSampler;
+[[vk::binding(2, 2)]] SamplerComparisonState weatherDepthComparisonSampler;
 
 struct WeatherVertexOutput {
 	float4 position : SV_Position;
@@ -58,23 +63,6 @@ float3 getWeatherVertex(uint vertexId, uint instanceId, float3 cameraPosition, o
     return worldPosition;
 }
 
-float getWeatherOcclusion(float3 worldPos) {
-	float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
-	float3 mapPosition = projected.xyz / projected.w;
-	float2 mapUv = mapPosition.xy * 0.5 + 0.5;
-
-	float occlusion = 0.0;
-
-	if (all(mapUv >= 0.0) && all(mapUv <= 1.0) && mapPosition.z >= 0.0 && mapPosition.z <= 1.0) {
-		float blockerDepth = weatherDepth.SampleLevel(weatherDepthSampler, mapUv, 0.0);
-        float contactBias = 0.00012;
-
-        occlusion = smoothstep(blockerDepth + contactBias, blockerDepth + contactBias + 0.00018, mapPosition.z);
-    }
-
-    return occlusion;
-}
-
 float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float particleMask, float typeVisibility, out float cameraDistance, out float3 viewDirection) {
 	if (weatherUniforms.mapReady < 0.5 || weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
 
@@ -95,4 +83,43 @@ float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float pa
 
 	return saturate(particleMask * sheltered //* radialFade * edgeFade * verticalFade * eyeFade * angleFade
 		* saturate(weatherUniforms.precipitation) * typeVisibility);
+}
+
+float getWeatherOcclusion(float3 worldPos) {
+    float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
+    float3 mapPosition = projected.xyz / projected.w;
+    float2 mapUv = mapPosition.xy * 0.5 + 0.5;
+
+    if (any(mapUv < 0.0) || any(mapUv > 1.0) || mapPosition.z < 0.0 || mapPosition.z > 1.0) return 0.0;
+
+    float blockerDepth = weatherDepth.SampleLevel(weatherDepthSampler, mapUv, 0.0);
+    float contactBias = 0.00012;
+
+    return smoothstep(blockerDepth + contactBias, blockerDepth + contactBias + 0.00018, mapPosition.z);
+}
+
+float getWeatherOcclusion(const in float3 worldPos, const in float dither) {
+    float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
+    float3 mapPosition = projected.xyz / projected.w;
+    float2 mapUv = mapPosition.xy * 0.5 + 0.5;
+
+    if (any(mapUv < 0.0) || any(mapUv > 1.0) || mapPosition.z < 0.0 || mapPosition.z > 1.0) return 0.0;
+
+    const float bias = 0.00012;
+
+    float2x2 rotation = GetRandomRotation(fract(dither));
+
+    float occlusionFinal = 0.0;
+    for (int i = 0; i < Weather_PcfSamples; i++) {
+        float r = sqrt((i + 0.5) / Weather_PcfSamples);
+        float theta = i * GoldenAngle + PHI;
+
+        float2 pcfDiskOffset = r * float2(cos(theta), sin(theta));
+        float2 pixelOffset = mul(rotation, pcfDiskOffset) * Weather_PixelRadius;
+        float2 samplePos = mapUv + pixelOffset;
+
+        occlusionFinal += 1.0 - weatherDepth.SampleCmpLevelZero(weatherDepthComparisonSampler, samplePos, mapPosition.z - bias);
+    }
+
+    return occlusionFinal / Weather_PcfSamples;
 }

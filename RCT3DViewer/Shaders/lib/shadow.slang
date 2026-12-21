@@ -65,7 +65,7 @@ float getShadowVisibility(Texture2DArray<float> depthTexture, SamplerComparisonS
 float SampleShadow_PCF(Texture2DArray<float> depthTexture, SamplerComparisonState comparisonSampler, const in float3 shadowPos, const in int cascade, const in float2 pixelRadius, const in float dither) {
     const float bias = 0.00012;
 
-    float2x2 rotation = GetSampleRotation(fract(dither + 0.183));
+    float2x2 rotation = GetRandomRotation(fract(dither + 0.183));
 
     float shadowFinal = 0.0;
     for (int i = 0; i < Shadow_PcfSamples; i++) {
@@ -86,7 +86,7 @@ float SampleShadow_PCF(Texture2DArray<float> depthTexture, SamplerComparisonStat
 float getShadowBlockerDistance(Texture2DArray<float> depthTexture, const in float3 shadowPos, const in int cascade, const in float2 pixelRadius, const in float zRange, const in float dither) {
     const float bias = 0.00012;
     float receiverDepth = shadowPos.z - bias * exp2(cascade);
-    float2x2 rotation = GetSampleRotation(fract(dither + 0.681));
+    float2x2 rotation = GetRandomRotation(fract(dither + 0.681));
 
     uint width, height, layers;
     depthTexture.GetDimensions(width, height, layers);
@@ -120,15 +120,15 @@ float getShadowBlockerDistance(Texture2DArray<float> depthTexture, const in floa
     return avgDist / blockers / -zRange;
 }
 
-float2x2 GetSampleRotation(const in float dither) {
-    float angle = dither * (2.0 * PI);
-    float s = sin(angle);
-    float c = cos(angle);
+//float2x2 GetSampleRotation(const in float dither) {
+//    float angle = dither * (2.0 * PI);
+//    float s = sin(angle);
+//    float c = cos(angle);
 
-    return float2x2(
-         c, s,
-        -s, c);
-}
+//    return float2x2(
+//         c, s,
+//        -s, c);
+//}
 
 float3 GetShadowProjectionScale(const in float4x4 projection) {
     return float3(

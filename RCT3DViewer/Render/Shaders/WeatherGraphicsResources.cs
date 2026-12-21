@@ -258,11 +258,12 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
 
     public static DescriptorSetLayout CreateDepthDescriptorLayout(VulkanDeviceContext context)
     {
-        var bindings = stackalloc DescriptorSetLayoutBinding[2] {
+        var bindings = stackalloc DescriptorSetLayoutBinding[3] {
             new() { Binding = 0, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit },
             new() { Binding = 1, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit },
+            new() { Binding = 2, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit },
         };
-        var info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 2, PBindings = bindings };
+        var info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 3, PBindings = bindings };
         Check(context.Api.CreateDescriptorSetLayout(context.LogicalDevice, in info, null, out var layout), "weather depth descriptor layout");
         return layout;
     }
@@ -282,7 +283,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         depthLayout = CreateDepthDescriptorLayout(context);
         var sizes = new[] {
             new DescriptorPoolSize { Type = DescriptorType.SampledImage, DescriptorCount = 3 },
-            new DescriptorPoolSize { Type = DescriptorType.Sampler, DescriptorCount = 2 },
+            new DescriptorPoolSize { Type = DescriptorType.Sampler, DescriptorCount = 3 },
         };
         fixed (DescriptorPoolSize* poolSizes = sizes) {
             var poolInfo = new DescriptorPoolCreateInfo {
@@ -305,12 +306,14 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var textureSamplerInfo = new DescriptorImageInfo { Sampler = textureSampler };
         var depthViewInfo = new DescriptorImageInfo { ImageView = depthTargets.View, ImageLayout = ImageLayout.DepthStencilReadOnlyOptimal };
         var depthSamplerInfo = new DescriptorImageInfo { Sampler = depthTargets.Sampler };
-        var writes = stackalloc WriteDescriptorSet[4];
+        var depthComparisonSamplerInfo = new DescriptorImageInfo { Sampler = depthTargets.ComparisonSampler };
+        var writes = stackalloc WriteDescriptorSet[5];
         writes[0] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = textureSet, DstBinding = 0, DescriptorCount = 2, DescriptorType = DescriptorType.SampledImage, PImageInfo = textureViews };
         writes[1] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = textureSet, DstBinding = 1, DescriptorCount = 1, DescriptorType = DescriptorType.Sampler, PImageInfo = &textureSamplerInfo };
         writes[2] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = depthSet, DstBinding = 0, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &depthViewInfo };
         writes[3] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = depthSet, DstBinding = 1, DescriptorCount = 1, DescriptorType = DescriptorType.Sampler, PImageInfo = &depthSamplerInfo };
-        vk.UpdateDescriptorSets(device, 4, writes, 0, null);
+        writes[4] = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = depthSet, DstBinding = 2, DescriptorCount = 1, DescriptorType = DescriptorType.Sampler, PImageInfo = &depthComparisonSamplerInfo };
+        vk.UpdateDescriptorSets(device, 5, writes, 0, null);
     }
 
     private void CreatePipeline(RenderPass renderPass, DescriptorSetLayout uniformLayout)

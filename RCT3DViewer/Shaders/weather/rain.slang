@@ -12,7 +12,6 @@ import lib.weather;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
-//[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 1)]] Texture2D<float4> weatherTextures[2];
 [[vk::binding(1, 1)]] SamplerState weatherSampler;
 [[vk::binding(0, 2)]] Texture2D<float> weatherDepth;
@@ -65,7 +64,7 @@ float4 fragmentMain(WeatherVertexOutput input)
 	float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
 
     float cosTheta = dot(-viewDirection, sunDirection);
-    float3 specular = 0.2 * dualHG(cosTheta, 0.85, -0.3, 0.7);
+    float3 specular = 0.5 * dualHG(cosTheta, 0.85, -0.3, 0.7);
 
 	float shadowVisibility = 1.0;
 

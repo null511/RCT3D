@@ -48,6 +48,7 @@ struct WeatherUniforms {
 	float2 texturePhase;
 	float4 mapParameters;
 	float4 sheetParameters;
+	float wetness;
 };
 
 enum DebugView : uint {

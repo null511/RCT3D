@@ -41,6 +41,8 @@ VertexStageOutput vertexMain(VertexInput input)
 	float3 localPosition = float3(input.position.x * input.colorBody.x,
 		input.colorTrim.y + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
 
+	// TODO: wind waving
+
 	float4 worldPosition = localPosition.x * input.transformRow0
 		+ localPosition.y * input.transformRow1
 		+ localPosition.z * input.transformRow2
@@ -76,11 +78,6 @@ GBufferOutput fragmentMain(VertexStageOutput input)
 
     float3 geoNormal = normalize(input.normal);
     const float3 texNormal = float3(0, 1, 0);
-
-    //float3 tangentNormal = restoreNormal(normalMap.rg * 2.0 - 1.0);
-	//float3 tangent, bitangent;
-	//getTangent(input.texCoord, input.worldPosition, geoNormal, tangent, bitangent);
-	//float3 texNormal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
 
 	GBufferOutput output;
 	output.albedo = float4(albedo.rgb, 0.0);

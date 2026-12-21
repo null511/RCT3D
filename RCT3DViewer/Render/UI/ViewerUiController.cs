@@ -31,6 +31,8 @@ internal sealed class ViewerUiController(
     private bool _rideViewpoints;
     private bool _showPeeps = true;
     private const float WeatherSmoothingTimeSeconds = 1.0f;
+    private const float WetnessRiseTimeSeconds = 3.0f;
+    private const float WetnessDecayTimeSeconds = 15.0f;
 
     private bool _showParkLoadError;
     private string? _uiSpriteError;
@@ -42,6 +44,7 @@ internal sealed class ViewerUiController(
     private float _zenithDegrees = 14.0f;
     private float _manualPrecipitation;
     private float _smoothedPrecipitation;
+    private float _smoothedWetness;
     private float _smoothedSnowFraction;
     private int _manualWeatherKind;
     private float _windDirectionDegrees = 132.0f;
@@ -94,6 +97,7 @@ internal sealed class ViewerUiController(
         ? gameTime : _timeOfDayHours;
 
     public float EffectivePrecipitation => _smoothedPrecipitation;
+    public float EffectiveWetness => _smoothedWetness;
     public float EffectiveSnowFraction => _smoothedSnowFraction;
     public float WindDirectionDegrees => _windDirectionDegrees;
     public float WindStrength => _windStrength;
@@ -218,6 +222,9 @@ internal sealed class ViewerUiController(
         var weatherBlend = 1.0f - MathF.Exp(-(float)elapsed / WeatherSmoothingTimeSeconds);
         var targetPrecipitation = TargetPrecipitation;
         _smoothedPrecipitation += (targetPrecipitation - _smoothedPrecipitation) * weatherBlend;
+        var wetnessTime = _smoothedPrecipitation > _smoothedWetness ? WetnessRiseTimeSeconds : WetnessDecayTimeSeconds;
+        var wetnessBlend = 1.0f - MathF.Exp(-(float)elapsed / wetnessTime);
+        _smoothedWetness = Math.Clamp(_smoothedWetness + (_smoothedPrecipitation - _smoothedWetness) * wetnessBlend, 0.0f, 1.0f);
         if (targetPrecipitation > 0.0f) {
             var targetSnowFraction = TargetSnowFraction;
             if (_smoothedPrecipitation <= weatherBlend * targetPrecipitation)

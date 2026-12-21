@@ -270,6 +270,7 @@ internal sealed unsafe partial class FrameRenderer(
             TexturePhase = ui.WeatherTexturePhase,
             MapParameters = new Vector4(WeatherMapExtent, weatherMap.Center.X, weatherMap.Center.Y, WeatherReferenceHeight),
             SheetParameters = new Vector4(WeatherReferenceHeight, WeatherGraphicsResources.SheetGridSize, 64.0f, 30.0f),
+            Wetness = ui.EffectiveWetness,
         };
 
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {

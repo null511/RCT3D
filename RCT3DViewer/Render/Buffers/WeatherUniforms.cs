@@ -15,4 +15,6 @@ public struct WeatherUniforms
     public Vector2 TexturePhase;
     public Vector4 MapParameters;
     public Vector4 SheetParameters;
+    public float Wetness;
+    private Vector3 _padding;
 }

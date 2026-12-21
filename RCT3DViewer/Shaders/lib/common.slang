@@ -50,3 +50,12 @@ T sumOf<T>(const in vector<T, 3> vec) where T : IArithmetic {
 T unmix<T>(const in T valueMin, const in T valueMax, const in T value) where T : IFloat {
     return (value - valueMin) / (valueMax - valueMin);
 }
+
+float2x2 GetRandomRotation(const in float dither) {
+    float angle = dither * (2.0 * PI);
+
+    float s = sin(angle);
+    float c = cos(angle);
+
+    return float2x2(c, s, -s, c);
+}
