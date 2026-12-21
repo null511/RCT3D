@@ -2,6 +2,7 @@ import lib.common;
 import lib.uniforms;
 import lib.normals;
 import lib.octohedral;
+import lib.weather;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -38,15 +39,16 @@ struct GBufferOutput {
 [shader("vertex")]
 VertexStageOutput vertexMain(VertexInput input)
 {
-	float3 localPosition = float3(input.position.x * input.colorBody.x,
+    float3 localPosition = float3(input.position.x * input.colorBody.x,
 		input.colorTrim.y + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
 
-	// TODO: wind waving
-
-	float4 worldPosition = localPosition.x * input.transformRow0
+    float4 worldPosition = localPosition.x * input.transformRow0
 		+ localPosition.y * input.transformRow1
-		+ localPosition.z * input.transformRow2
-		+ input.transformRow3;
+		+ localPosition.z * input.transformRow2;
+
+    worldPosition.xz += getWindOffset(input.transformRow3.xyz, worldPosition.xyz);
+
+    worldPosition += input.transformRow3;
 
 	float3 worldNormal = input.normal.x * input.transformRow0.xyz
 		+ input.normal.y * input.transformRow1.xyz

@@ -1,8 +1,8 @@
 import lib.common;
 import lib.uniforms;
 import lib.shadow;
+import lib.weather;
 
-[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 1)]] Texture2D<float4> modelTextures[4096];
 [[vk::binding(0, 2)]] SamplerState modelSampler;
 
@@ -34,12 +34,16 @@ VertexOutput vertexMain(VertexInput input)
 {
 	float3 localPosition = float3(input.position.x * input.colorBody.x,
 		input.colorTrim.y + input.position.y * input.colorBody.y, input.position.z * input.colorBody.x);
-	float4 worldPosition = localPosition.x * input.transformRow0
-		+ localPosition.y * input.transformRow1
-		+ localPosition.z * input.transformRow2
-		+ input.transformRow3;
 
-	float uInset = input.colorBody.z;
+    float4 worldPosition = localPosition.x * input.transformRow0
+		+ localPosition.y * input.transformRow1
+		+ localPosition.z * input.transformRow2;
+
+    worldPosition.xz += getWindOffset(input.transformRow3.xyz, worldPosition.xyz);
+
+    worldPosition += input.transformRow3;
+
+    float uInset = input.colorBody.z;
 	float vInset = input.colorBody.w;
 	float panelStart = input.position.z == 0.0 ? 0.0 : 0.5;
 

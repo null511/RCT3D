@@ -50,6 +50,7 @@ internal sealed class ViewerUiController(
     private float _windDirectionDegrees = 132.0f;
     private float _windStrength = 0.33f;
     private double _weatherAnimationSeconds;
+    private double _windAnimation;
     private float _manualGloom;
     private float? _gameTimeOfDayHours;
     private byte? _gameWeather;
@@ -101,6 +102,7 @@ internal sealed class ViewerUiController(
     public float EffectiveSnowFraction => _smoothedSnowFraction;
     public float WindDirectionDegrees => _windDirectionDegrees;
     public float WindStrength => _windStrength;
+    public float WindAnimation => (float)_windAnimation;
     public Vector2 WeatherTexturePhase => new(
         (float)((_weatherAnimationSeconds * 3.2) % 1.0),
         (float)((_weatherAnimationSeconds * 0.55) % 1.0));
@@ -219,6 +221,8 @@ internal sealed class ViewerUiController(
             ? parkStatus.Status.WeatherGloom / 2.0f : _manualGloom;
         var elapsed = Math.Max(deltaTime, 0.0);
         _weatherAnimationSeconds = (_weatherAnimationSeconds + elapsed) % 1000000.0;
+        if (isPaused == false)
+            _windAnimation = (_windAnimation + elapsed) % 1.0;
         var weatherBlend = 1.0f - MathF.Exp(-(float)elapsed / WeatherSmoothingTimeSeconds);
         var targetPrecipitation = TargetPrecipitation;
         _smoothedPrecipitation += (targetPrecipitation - _smoothedPrecipitation) * weatherBlend;

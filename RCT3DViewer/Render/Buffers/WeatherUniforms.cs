@@ -16,5 +16,7 @@ public struct WeatherUniforms
     public Vector4 MapParameters;
     public Vector4 SheetParameters;
     public float Wetness;
-    private Vector3 _padding;
+    public float WindAnimation;
+    public float WindStrength;
+    private float _padding;
 }

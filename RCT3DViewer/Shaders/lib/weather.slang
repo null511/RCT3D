@@ -2,6 +2,7 @@ public module weather;
 
 import lib.common;
 import lib.uniforms;
+import lib.hash;
 
 static const int Weather_PcfSamples = 3;
 static const float Weather_PixelRadius = 2.0 / 512.0;
@@ -122,4 +123,10 @@ float getWeatherOcclusion(const in float3 worldPos, const in float dither) {
     }
 
     return occlusionFinal / Weather_PcfSamples;
+}
+
+float2 getWindOffset(float3 originPos, float3 vertexPos) {
+    float windPhase = hash13(originPos);
+    float windTime = sin((weatherUniforms.windAnimation + windPhase) * (2.0 * PI));
+    return 0.3 * weatherUniforms.windStrength * vertexPos.y * windTime * weatherUniforms.windSlope;
 }
