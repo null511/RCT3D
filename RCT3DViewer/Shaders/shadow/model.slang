@@ -2,7 +2,7 @@ import lib.common;
 import lib.uniforms;
 import lib.shadow;
 
-//[[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 
 struct VertexInput {
 	[[vk::location(0)]] float3 position;
@@ -40,7 +40,7 @@ VertexOutput vertexMain(VertexInput input)
 		+ input.transformRow3;
 
     VertexOutput output;
-    output.position = mul(worldPosition, shadowUniforms.shadowViewProjection[materialPushConstants.cascadeIndex]);
+    output.position = mul(worldPosition, getShadowTransform(materialPushConstants.cascadeIndex, weatherUniforms.mapViewProjection));
     output.texCoord = input.texCoord;
     return output;
 }

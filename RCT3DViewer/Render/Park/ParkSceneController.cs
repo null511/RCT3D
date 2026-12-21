@@ -116,6 +116,7 @@ internal sealed class ParkSceneController(
         CompleteVehicleModelLoad(upload: false);
         IsReady = false;
         LoadError = null;
+        frameRenderer.InvalidateWeatherMap();
         ResetVehicleState();
         vehiclePalette = [];
         treeSceneryMeshBuilder.ClearCaches();
@@ -392,6 +393,7 @@ internal sealed class ParkSceneController(
         loadedMapHeight = 0;
         treeSceneryMeshBuilder.ClearCaches();
         frameRenderer.InvalidateHistory();
+        frameRenderer.InvalidateWeatherMap();
         pendingParkLoadResult = null;
         parkLoadTask = null;
         uploadWork = null;

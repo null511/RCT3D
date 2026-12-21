@@ -12,7 +12,7 @@ import lib.sky_view;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
-//[[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 
 [[vk::binding(0, 1)]] Texture2D<float4> sky_transmit;
 [[vk::binding(1, 1)]] Texture2D<float4> sky_view;
@@ -74,6 +74,8 @@ FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFron
         // shadowVisibility = getShadowVisibility(shadowDepth, linearSampler, linearShadowSampler, shadowPos, cascade, dither);
         shadowVisibility = getShadowVisibility(shadowDepth, linearShadowSampler, shadowPos, cascade, dither);
     }
+
+    shadowVisibility *= getWeatherSkyLightF(weatherUniforms.gloom);
 
     // specular
     const float f0 = 0.02;

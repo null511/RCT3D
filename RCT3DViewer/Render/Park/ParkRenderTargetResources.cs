@@ -25,6 +25,8 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
     public DeferredPassResources? DeferredPassResources { get; private set; }
     public UniformBufferResources? UniformBufferResources { get; private set; }
     public ShadowGraphicsResources? ShadowGraphicsResources { get; private set; }
+    public WeatherDepthTargets? WeatherDepthTargets { get; private set; }
+    public WeatherGraphicsResources? WeatherGraphicsResources { get; private set; }
 
     public ParkRenderTargetResources(VulkanRenderResources shared, GraphicsOptionsSettings graphicsOptions)
     {
@@ -53,6 +55,20 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
     {
         UniformBufferResources = shared.UniformBuffers;
         DeferredPassResources = new DeferredPassResources(DeviceContext, RenderPass, DeferredTargets!, SkyTargets!, UniformBufferResources);
+    }
+
+    public void InitializeWeatherResources()
+    {
+        WeatherDepthTargets = new WeatherDepthTargets(DeviceContext);
+        try {
+            WeatherGraphicsResources = new WeatherGraphicsResources(DeviceContext, CommandPool, DeferredTargets!.WaterRenderPass,
+                UniformBufferResources!.DescriptorSetLayout, WeatherDepthTargets);
+        }
+        catch {
+            WeatherDepthTargets.Dispose();
+            WeatherDepthTargets = null;
+            throw;
+        }
     }
 
     public void InitializeShadowResources(ParkModelResources models, ParkGeometryResources geometry)
@@ -237,11 +253,15 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             Cleanup.Aggregate(o => o
                 .Run(DisposeShadowGraphics)
                 .Run(() => DeferredPassResources?.Dispose())
+                .Run(() => WeatherGraphicsResources?.Dispose())
+                .Run(() => WeatherDepthTargets?.Dispose())
                 .Run(() => DeferredTargets?.Dispose())
                 .Run(() => SkyTargets?.Dispose()));
         }
         finally {
             DeferredPassResources = null;
+            WeatherGraphicsResources = null;
+            WeatherDepthTargets = null;
             DeferredTargets = null;
             SkyTargets = null;
             UniformBufferResources = null;

@@ -25,6 +25,7 @@ internal sealed class ParkRenderSession : IDisposable
                 startup.TerrainMaterials, startup.PathMaterials, startup.PathAccessoryAssets, startup.TreeSceneryAssets, startup.WallSceneryAssets,
                 startup.SmallSceneryAssets, startup.StallAssets)),
             new("Creating frame resources...", () => Targets.InitializeFrameResources()),
+            new("Preparing weather rendering...", () => Targets.InitializeWeatherResources()),
             new("Preparing terrain graphics...", () => Geometry.InitializeTerrainGraphics(Targets)),
             new("Preparing path graphics...", () => Geometry.InitializePathGraphics(Targets)),
             new("Preparing railing graphics...", () => Geometry.InitializePathRailingGraphics(Targets)),

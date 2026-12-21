@@ -13,6 +13,7 @@ import lib.celestial;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 
 [[vk::binding(0, 1)]] Texture2D<float4> modelTextures[4096];
 [[vk::binding(0, 2)]] SamplerState modelSampler;
@@ -150,7 +151,9 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 		}
 	}
 
-	float3 sunlight = SunLux * getValFromTLUT(skyTransmit, linearSampler, sky_viewPos, sunDirection);
+    shadowVisibility *= getWeatherSkyLightF(weatherUniforms.gloom);
+
+    float3 sunlight = SunLux * getValFromTLUT(skyTransmit, linearSampler, sky_viewPos, sunDirection);
 	float3 moonlight = MoonLux * getValFromTLUT(skyTransmit, linearSampler, sky_viewPos, -sunDirection);
 	float3 specular = directSpecular * sun_NoL * shadowVisibility * sunlight + skySpecular;
 

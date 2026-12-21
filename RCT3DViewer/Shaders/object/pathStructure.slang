@@ -51,6 +51,7 @@ GBufferOutput fragmentMain(VertexOutput input)
 	float2 dx = ddx(input.texCoord) * exp2(sceneUniforms.mipBias);
 	float2 dy = ddy(input.texCoord) * exp2(sceneUniforms.mipBias);
 	float3 uv = float3(input.texCoord, input.materialId);
+
 	bool solidAtlasArea = input.texCoord.y >= 80.0 / 128.0;
 	float4 albedo = solidAtlasArea ? pathTextures.SampleLevel(pathSampler, uv, 0.0) : pathTextures.SampleGrad(pathSampler, uv, dx, dy);
 	float4 normalMap = solidAtlasArea ? pathNormalTextures.SampleLevel(pathSampler, uv, 0.0) : pathNormalTextures.SampleGrad(pathSampler, uv, dx, dy);

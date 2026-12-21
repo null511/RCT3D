@@ -79,3 +79,7 @@ float getRayleighPhase(float cosTheta) {
     const float k = 3.0 / (16.0 * PI);
     return k * (1.0 + cosTheta * cosTheta);
 }
+
+float getWeatherSkyLightF(float gloom) {
+    return 1.0 - 0.85 * gloom;
+}

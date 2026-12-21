@@ -17,4 +17,5 @@ public struct RctParkStatus
     public byte GuestChange;
     public byte Weather;
     public byte NextWeather;
+    public byte WeatherGloom;
 }

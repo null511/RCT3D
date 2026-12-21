@@ -21,6 +21,7 @@ internal sealed class ViewerSettingsUiController
     private bool showGraphicsOptions;
     private bool taaEnabled;
     private bool bloomEnabled;
+    private bool volumetricEnabled;
     private bool ssaoEnabled;
     private float bloomStrength;
     private bool performanceOverlay;
@@ -43,6 +44,7 @@ internal sealed class ViewerSettingsUiController
 
     public bool TaaEnabled => taaEnabled;
     public bool BloomEnabled => bloomEnabled;
+    public bool VolumetricEnabled => volumetricEnabled;
     public bool SsaoSupported { get; set; }
     public bool SsaoEnabled => SsaoSupported && ssaoEnabled;
     public float BloomStrength => bloomStrength;
@@ -88,6 +90,7 @@ internal sealed class ViewerSettingsUiController
         var settings = graphicsOptionsStore.Load();
         taaEnabled = settings.TaaEnabled;
         bloomEnabled = settings.BloomEnabled;
+        volumetricEnabled = settings.VolumetricEnabled;
         ssaoEnabled = settings.SsaoEnabled;
         bloomStrength = settings.BloomStrength;
         performanceOverlay = settings.PerformanceOverlay;
@@ -120,6 +123,7 @@ internal sealed class ViewerSettingsUiController
     {
         if (!showGraphicsOptions)
             BeginGraphicsOptionsEdit();
+
         showGraphicsOptions = true;
     }
 
@@ -128,6 +132,7 @@ internal sealed class ViewerSettingsUiController
     public void DrawOptionsMenu(Action<float> applyFieldOfView)
     {
         var graphicsOptionsWereOpen = showGraphicsOptions;
+
         ImGui.MenuItem("Graphics Options", string.Empty, ref showGraphicsOptions);
         if (!graphicsOptionsWereOpen && showGraphicsOptions)
             BeginGraphicsOptionsEdit();
@@ -151,6 +156,7 @@ internal sealed class ViewerSettingsUiController
             if (graphicsOptionsVisible) {
                 ImGui.Checkbox("TAA", ref taaEnabled);
                 ImGui.Checkbox("Bloom", ref bloomEnabled);
+                ImGui.Checkbox("Volumetric Lighting", ref volumetricEnabled);
                 ImGui.BeginDisabled(!SsaoSupported);
                 var displayedSsao = SsaoEnabled;
                 if (ImGui.Checkbox("SSAO", ref displayedSsao))
@@ -241,6 +247,7 @@ internal sealed class ViewerSettingsUiController
     {
         taaEnabled = appliedGraphicsOptions.TaaEnabled;
         bloomEnabled = appliedGraphicsOptions.BloomEnabled;
+        volumetricEnabled = appliedGraphicsOptions.VolumetricEnabled;
         ssaoEnabled = appliedGraphicsOptions.SsaoEnabled;
         bloomStrength = appliedGraphicsOptions.BloomStrength;
         performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
@@ -282,6 +289,7 @@ internal sealed class ViewerSettingsUiController
     private GraphicsOptionsSettings CaptureGraphicsOptions() => new() {
         TaaEnabled = taaEnabled,
         BloomEnabled = bloomEnabled,
+        VolumetricEnabled = volumetricEnabled,
         SsaoEnabled = ssaoEnabled,
         BloomStrength = bloomStrength,
         PerformanceOverlay = performanceOverlay,

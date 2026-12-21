@@ -3,6 +3,7 @@ import lib.colors;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 import lib.normals;
 import lib.octohedral;
 

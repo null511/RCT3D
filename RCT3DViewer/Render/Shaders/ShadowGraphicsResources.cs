@@ -20,6 +20,12 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     public Pipeline TrackPipeline { get; private set; }
     public Pipeline ModelPipeline { get; private set; }
     public Pipeline VegetationPipeline { get; private set; }
+    public Pipeline WeatherPathStructurePipeline { get; private set; }
+    public Pipeline WeatherTerrainPipeline { get; private set; }
+    public Pipeline WeatherTrackPipeline { get; private set; }
+    public Pipeline WeatherWaterPipeline { get; private set; }
+    public Pipeline WeatherModelPipeline { get; private set; }
+    public Pipeline WeatherVegetationPipeline { get; private set; }
 
 
     public ShadowGraphicsResources(VulkanDeviceContext context, RenderPass renderPass, DescriptorSetLayout uniformDescriptorSetLayout,
@@ -101,14 +107,22 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
             pathStructureFragmentShader = CreateShader("pathStructure.frag.spv");
             PathStructurePipeline = CreatePipeline(pathStructureVertexShader, renderPass, (uint)Marshal.SizeOf<PathStructureVertex>(), false,
                 pathStructureFragmentShader, PathStructurePipelineLayout, true);
+            WeatherPathStructurePipeline = CreatePipeline(pathStructureVertexShader, renderPass, (uint)Marshal.SizeOf<PathStructureVertex>(), false,
+                pathStructureFragmentShader, PathStructurePipelineLayout, true, weather: true);
             TerrainPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TerrainVertex>(), false);
+            WeatherTerrainPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TerrainVertex>(), false, weather: true);
             TrackPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TrackVertex>(), false);
+            WeatherTrackPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<TrackVertex>(), false, weather: true);
+            WeatherWaterPipeline = CreatePipeline(meshShader, renderPass, (uint)Marshal.SizeOf<WaterVertex>(), false, weather: true);
             ModelPipeline = CreatePipeline(modelShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true, modelFragmentShader);
+            WeatherModelPipeline = CreatePipeline(modelShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true, modelFragmentShader, weather: true);
             if (_context.SupportsPathTextureNonUniformIndexing) {
                 vegetationVertexShader = CreateShader("vegetation.vert.spv");
                 vegetationFragmentShader = CreateShader("vegetation.frag.spv");
                 VegetationPipeline = CreatePipeline(vegetationVertexShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true,
                     vegetationFragmentShader, vegetation: true);
+                WeatherVegetationPipeline = CreatePipeline(vegetationVertexShader, renderPass, (uint)Marshal.SizeOf<ModelVertex>(), true,
+                    vegetationFragmentShader, vegetation: true, weather: true);
             }
         }
         finally {
@@ -142,7 +156,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
     }
 
     private Pipeline CreatePipeline(ShaderModule vertexShader, RenderPass renderPass, uint vertexStride, bool useInstances,
-        ShaderModule fragmentShader = default, PipelineLayout pipelineLayout = default, bool pathStructure = false, bool vegetation = false)
+        ShaderModule fragmentShader = default, PipelineLayout pipelineLayout = default, bool pathStructure = false, bool vegetation = false, bool weather = false)
     {
         var bindings = useInstances
             ? new[] {
@@ -220,7 +234,7 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
             var rasterizer = new PipelineRasterizationStateCreateInfo {
                 SType = StructureType.PipelineRasterizationStateCreateInfo,
                 PolygonMode = PolygonMode.Fill,
-                CullMode = CullModeFlags.BackBit,
+                CullMode = weather ? CullModeFlags.None : CullModeFlags.BackBit,
                 FrontFace = FrontFace.CounterClockwise,
                 LineWidth = 1.0f
             };
@@ -301,6 +315,12 @@ internal sealed unsafe class ShadowGraphicsResources : IDisposable
         if (TrackPipeline.Handle != 0) vk.DestroyPipeline(device, TrackPipeline, null);
         if (ModelPipeline.Handle != 0) vk.DestroyPipeline(device, ModelPipeline, null);
         if (VegetationPipeline.Handle != 0) vk.DestroyPipeline(device, VegetationPipeline, null);
+        if (WeatherPathStructurePipeline.Handle != 0) vk.DestroyPipeline(device, WeatherPathStructurePipeline, null);
+        if (WeatherTerrainPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherTerrainPipeline, null);
+        if (WeatherTrackPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherTrackPipeline, null);
+        if (WeatherWaterPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherWaterPipeline, null);
+        if (WeatherModelPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherModelPipeline, null);
+        if (WeatherVegetationPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherVegetationPipeline, null);
         if (PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
 
         TerrainPipeline = default;

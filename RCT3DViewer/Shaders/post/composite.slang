@@ -14,6 +14,7 @@ import lib.shadow;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 //[[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
 
 [[vk::binding(0, 1)]] Texture2D<float4> defer_albedo;
@@ -77,6 +78,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             }
         }
 
+        shadowVisibility *= getWeatherSkyLightF(weatherUniforms.gloom);
+
         float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - worldPosition);
         float NoV = max(dot(texNormal, viewDirection), 0.0001);
 
@@ -105,15 +108,22 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
         float3 moonLight = MoonLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, -sunDir);
-        float3 specular = directSpecular * sun_NoL * shadowVisibility * sunLight + skySpecular;
+
+        float3 skySpecularLight = sunLight * sun_NoL + moonLight * moon_NoL;
+        float3 specular = directSpecular * skySpecularLight * shadowVisibility + skySpecular;
 
         // Metal Diffuse Weighting
         // float3 diffuseWeight = (1.0 - fresnel) * (1.0 - metalness);
         float3 diffuseWeight = 1.0 - metalness * smoothness;
 
         // SSS
-        float wrappedNdotL = saturate((sun_NoL + sss) / (1.0 + sss));
-        float diffuseNdotL = lerp(sun_NoL, wrappedNdotL, sss);
+        float sun_wrapped_NoL = saturate((sun_NoL + sss) / (1.0 + sss));
+        float sun_diffuse_NoL = lerp(sun_NoL, sun_wrapped_NoL, sss);
+
+        float moon_wrapped_NoL = saturate((moon_NoL + sss) / (1.0 + sss));
+        float moon_diffuse_NoL = lerp(moon_NoL, moon_wrapped_NoL, sss);
+
+        float3 skyDiffuseLight = sunLight * sun_diffuse_NoL + moonLight * moon_diffuse_NoL;
 
         // Metal Tinting
         //specular *= lerp(1.0, albedo, metalness);
@@ -132,9 +142,9 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         if (sceneUniforms.ssaoEnabled != 0)
             color *= ssaoVisibility.Load(pos);
 
-        color += (1.0 - fresnel_sun) * (diffuseNdotL / PI) * sunLight * shadowVisibility;
+        color += (1.0 - fresnel_sun) * skyDiffuseLight/PI * shadowVisibility;
         // color += (1.0 - fresnel_moon) * (diffuseNdotL / PI) * moonLight * shadowVisibility;
-        color += (moon_NoL / PI) * moonLight * shadowVisibility;
+        //color += (moon_NoL / PI) * moonLight * shadowVisibility;
 
         color *= diffuseWeight;
 

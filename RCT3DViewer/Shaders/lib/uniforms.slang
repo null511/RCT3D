@@ -34,8 +34,20 @@ struct ShadowUniforms {
 	// Keep this bound in sync with ShadowRenderTargets.CascadeCount.
 	float4x4 shadowViewProjection[4];
 	float4x4 shadowProjection[4];
-    float4 cascadeSplits;
-    float resolution;
+	float4 cascadeSplits;
+	float resolution;
+};
+
+struct WeatherUniforms {
+	float precipitation;
+	float gloom;
+	float snowFraction;
+	float mapReady;
+	float4x4 mapViewProjection;
+	float2 windSlope;
+	float2 texturePhase;
+	float4 mapParameters;
+	float4 sheetParameters;
 };
 
 enum DebugView : uint {

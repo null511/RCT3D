@@ -24,20 +24,32 @@ internal sealed class ViewerUiController(
     private string? _loadingParkPath;
     private ParkLoadProgress? _parkLoadProgress;
     private bool _isParkLoading;
-    private bool _showSkyModal;
+    private bool _showTimeAndWeatherPanel;
     private bool _showDebugPanel;
     private bool _showDebug;
     private bool _debugTrackPaths;
     private bool _rideViewpoints;
     private bool _showPeeps = true;
+    private const float WeatherSmoothingTimeSeconds = 1.0f;
+
     private bool _showParkLoadError;
     private string? _uiSpriteError;
     private bool _showUiSpriteError;
     private bool _useGameTime;
+    private bool _useGameWeather = true;
     private float _timeOfDayHours = 8.4f;
     private float _azimuthDegrees = 60.0f;
     private float _zenithDegrees = 14.0f;
+    private float _manualPrecipitation;
+    private float _smoothedPrecipitation;
+    private float _smoothedSnowFraction;
+    private int _manualWeatherKind;
+    private float _windDirectionDegrees = 132.0f;
+    private float _windStrength = 0.10f;
+    private double _weatherAnimationSeconds;
+    private float _manualGloom;
     private float? _gameTimeOfDayHours;
+    private byte? _gameWeather;
     private float _displayedFps;
     private double _displayedFrameTimeMilliseconds;
     private double _fpsTextUpdateTimer = 0.5;
@@ -51,6 +63,7 @@ internal sealed class ViewerUiController(
     public bool WireframeEnabled => _wireframeEnabled;
     public bool TaaEnabled => settings.TaaEnabled;
     public bool BloomEnabled => settings.BloomEnabled;
+    public bool VolumetricEnabled => settings.VolumetricEnabled;
     public bool SsaoEnabled => settings.SsaoEnabled;
     public float BloomStrength => settings.BloomStrength;
     public bool ProfilingEnabled => profiler.ProfilingEnabled;
@@ -80,6 +93,27 @@ internal sealed class ViewerUiController(
     public float EffectiveTimeOfDayHours => _useGameTime && _gameTimeOfDayHours is {} gameTime
         ? gameTime : _timeOfDayHours;
 
+    public float EffectivePrecipitation => _smoothedPrecipitation;
+    public float EffectiveSnowFraction => _smoothedSnowFraction;
+    public float WindDirectionDegrees => _windDirectionDegrees;
+    public float WindStrength => _windStrength;
+    public Vector2 WeatherTexturePhase => new(
+        (float)((_weatherAnimationSeconds * 3.2) % 1.0),
+        (float)((_weatherAnimationSeconds * 0.55) % 1.0));
+    public float EffectiveGloom { get; private set; }
+
+    private float TargetPrecipitation => _useGameWeather && _gameWeather is byte weather
+        ? weather switch {
+            3 or 6 => 0.5f,
+            4 or 5 or 7 or 8 => 1.0f,
+            _ => 0.0f,
+        }
+        : Math.Clamp(_manualPrecipitation, 0.0f, 1.0f);
+
+    private float TargetSnowFraction => _useGameWeather && _gameWeather is byte weather
+        ? weather is >= 6 and <= 8 ? 1.0f : 0.0f
+        : _manualWeatherKind == 1 ? 1.0f : 0.0f;
+
     public FramePerformanceStatistics? PerformanceStatistics {
         get => profiler.PerformanceStatistics;
         set => profiler.PerformanceStatistics = value;
@@ -107,6 +141,7 @@ internal sealed class ViewerUiController(
     public void ShowUiSpriteError(string error)
     {
         logger.LogWarning("{UiSpriteError}", error);
+
         _uiSpriteError = error;
         _showUiSpriteError = true;
     }
@@ -115,11 +150,13 @@ internal sealed class ViewerUiController(
     {
         settings.CloseScreenWindows(applyFieldOfView);
         profiler.ResetScreenWindows();
+
         _showDebugPanel = false;
         _showDebug = false;
-        _showSkyModal = false;
+        _showTimeAndWeatherPanel = false;
         _showUiSpriteError = false;
         _gameTimeOfDayHours = null;
+        _gameWeather = null;
     }
 
     public void UnloadPark()
@@ -173,6 +210,23 @@ internal sealed class ViewerUiController(
         Action<float> applyFieldOfView, bool wireframeAvailable = true)
     {
         _gameTimeOfDayHours = gameTimeOfDayHours;
+        _gameWeather = parkStatus?.Status.Weather;
+        var targetGloom = _useGameWeather && parkStatus is not null
+            ? parkStatus.Status.WeatherGloom / 2.0f : _manualGloom;
+        var elapsed = Math.Max(deltaTime, 0.0);
+        _weatherAnimationSeconds = (_weatherAnimationSeconds + elapsed) % 1000000.0;
+        var weatherBlend = 1.0f - MathF.Exp(-(float)elapsed / WeatherSmoothingTimeSeconds);
+        var targetPrecipitation = TargetPrecipitation;
+        _smoothedPrecipitation += (targetPrecipitation - _smoothedPrecipitation) * weatherBlend;
+        if (targetPrecipitation > 0.0f) {
+            var targetSnowFraction = TargetSnowFraction;
+            if (_smoothedPrecipitation <= weatherBlend * targetPrecipitation)
+                _smoothedSnowFraction = targetSnowFraction;
+            else
+                _smoothedSnowFraction += (targetSnowFraction - _smoothedSnowFraction) * weatherBlend;
+        }
+        EffectiveGloom += (Math.Clamp(targetGloom, 0.0f, 1.0f) - EffectiveGloom) * weatherBlend;
+
         var instantFps = deltaTime > 0.0 ? (float)(1.0 / deltaTime) : 0.0f;
         var smoothing = 1.0f - MathF.Exp(-Math.Max((float)deltaTime, 0.0f) * 5.0f);
         _displayedFps = _displayedFps <= 0.0f ? instantFps : float.Lerp(_displayedFps, instantFps, smoothing);
@@ -247,29 +301,22 @@ internal sealed class ViewerUiController(
                 ImGui.EndPopup();
             }
             ImGui.PopStyleColor();
-
-            if (_showSkyModal) {
-                ImGui.OpenPopup("Sky settings");
-                _showSkyModal = false;
-            }
-            ImGui.PushStyleColor(ImGuiCol.ModalWindowDimBg, new Vector4(0.0f, 0.0f, 0.0f, 0.0f));
-            var skyModalVisible = ImGui.BeginPopupModal("Sky settings", ImGuiWindowFlags.AlwaysAutoResize);
-            ImGui.PopStyleColor();
-            if (skyModalVisible) {
-                ImGui.Checkbox("Use game time", ref _useGameTime);
-                ImGui.BeginDisabled(_useGameTime);
-                ImGui.SliderFloat("Time of day", ref _timeOfDayHours, 0.0f, 24.0f, "%.1f h");
-                ImGui.EndDisabled();
-                ImGui.SliderFloat("Azimuth", ref _azimuthDegrees, 0.0f, 360.0f, "%.0f°");
-                ImGui.SliderFloat("Zenith", ref _zenithDegrees, 0.0f, 90.0f, "%.0f°");
-                if (ImGui.Button("Close"))
-                    ImGui.CloseCurrentPopup();
-                ImGui.EndPopup();
-            }
         }
         ImGui.End();
         var (hudTop, hudBottom) = ParkStatusHud.Draw(parkStatus, _fpsText, settings.PerformanceOverlay, sprites,
-            () => _showSkyModal = true);
+            () => _showTimeAndWeatherPanel = !_showTimeAndWeatherPanel);
+        if (_showTimeAndWeatherPanel && parkStatus is not null && hudBottom > hudTop) {
+            var width = Math.Min(280.0f, viewport.Size.X);
+            ImGui.SetNextWindowPos(new Vector2(viewport.Pos.X + viewport.Size.X, hudBottom), ImGuiCond.Always, Vector2.One);
+            ImGui.SetNextWindowSize(new Vector2(width, 0.0f), ImGuiCond.Always);
+            ImGui.SetNextWindowSizeConstraints(Vector2.Zero, new Vector2(width, hudBottom - hudTop));
+            var flags = ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
+                | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.HorizontalScrollbar;
+            if (ImGui.Begin("Time and Weather", ref _showTimeAndWeatherPanel, flags))
+                DrawTimeAndWeatherControls();
+            hudBottom = ImGui.GetWindowPos().Y - 5.0f;
+            ImGui.End();
+        }
         if (_showDebugPanel) {
             if (toolbarMax.X > viewport.Pos.X + Math.Max(0.0f, viewport.Size.X - 240.0f))
                 hudTop = Math.Max(hudTop, toolbarMax.Y);
@@ -290,10 +337,32 @@ internal sealed class ViewerUiController(
         DrawCommonWindows(applyShadowSettings, applyFieldOfView);
     }
 
+    private void DrawTimeAndWeatherControls()
+    {
+        ImGui.SeparatorText("Time");
+        ImGui.Checkbox("Use game time", ref _useGameTime);
+        ImGui.BeginDisabled(_useGameTime);
+        ImGui.SliderFloat("Time of day", ref _timeOfDayHours, 0.0f, 24.0f, "%.1f h");
+        ImGui.EndDisabled();
+        ImGui.SliderFloat("Azimuth", ref _azimuthDegrees, 0.0f, 360.0f, "%.0f°");
+        ImGui.SliderFloat("Zenith", ref _zenithDegrees, 0.0f, 90.0f, "%.0f°");
+
+        ImGui.SeparatorText("Weather");
+        ImGui.Checkbox("Use game weather", ref _useGameWeather);
+        ImGui.BeginDisabled(_useGameWeather);
+        ImGui.SliderFloat("Precipitation", ref _manualPrecipitation, 0.0f, 1.0f, "%.2f");
+        ImGui.SliderFloat("Gloom", ref _manualGloom, 0.0f, 1.0f, "%.2f");
+        ImGui.EndDisabled();
+        ImGui.Combo("Manual precipitation", ref _manualWeatherKind, ["Rain", "Snow"], 2);
+        ImGui.SliderFloat("Wind direction", ref _windDirectionDegrees, 0.0f, 360.0f, "%.0f°");
+        ImGui.SliderFloat("Wind strength", ref _windStrength, 0.0f, 1.0f, "%.2f");
+    }
+
     public void BuildMenuUi(Action showConfiguration,
         Action<uint, float> applyShadowSettings, Action<float> applyFieldOfView)
     {
         var viewport = ImGui.GetMainViewport();
+
         ImGui.SetNextWindowPos(viewport.GetCenter(), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
         if (ImGui.Begin("RCT3DViewer", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse)) {
             ImGui.BeginDisabled(_isParkLoading);
@@ -310,6 +379,7 @@ internal sealed class ViewerUiController(
                 commands.Exit();
         }
         ImGui.End();
+
         DrawCommonWindows(applyShadowSettings, applyFieldOfView);
     }
 
@@ -379,13 +449,16 @@ internal sealed class ViewerUiController(
 
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
             | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.AlwaysAutoResize;
+
         if (ImGui.Begin("Debug overlay", flags)) {
             ImGui.TextUnformatted($"Tile: {tileX}, {tileY}");
             ImGui.TextUnformatted($"Sections: {visibleSections} / {totalSections}");
             ImGui.TextUnformatted("Quadtree: parent / leaf AABB tests | planes | accepted / rejected subtrees");
             DrawVisibilityMetrics("Camera", cameraVisibility);
+
             for (var cascade = 0; cascade < shadowVisibility.Length; cascade++)
                 DrawVisibilityMetrics($"Shadow {cascade + 1}", shadowVisibility[cascade]);
+
             if (trackElements.Count == 0) {
                 ImGui.TextUnformatted("No ride track at this tile");
             }
@@ -404,6 +477,7 @@ internal sealed class ViewerUiController(
     private void DrawParkLoadingPanel()
     {
         if (_parkLoadProgress is not { } progress) return;
+
         var snapshot = progress.Snapshot;
         var viewport = ImGui.GetMainViewport();
         var width = Math.Max(1f, Math.Min(520f, viewport.WorkSize.X * 0.9f));
@@ -483,7 +557,17 @@ internal sealed class ViewerUiController(
     }
 
 
-    private static readonly string[] DebugViewOptions = {
-        "None", "Albedo", "Geometry Normal", "Texture Normal", "Specular Roughness", "Specular Metalness", "Specular SSS", "Specular Emission", "Whiteworld", "SSAO", "Shadow Cascade"
-    };
+    private static readonly string[] DebugViewOptions = [
+        "None",
+        "Albedo",
+        "Geometry Normal",
+        "Texture Normal",
+        "Specular Roughness",
+        "Specular Metalness",
+        "Specular SSS",
+        "Specular Emission",
+        "White-World",
+        "SSAO",
+        "Shadow Cascade"
+    ];
 }

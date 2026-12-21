@@ -11,8 +11,8 @@ internal sealed class ComputePipelineLibrary : IDisposable
         try {
             Add(context, uniformLayout, "pre/sky_transmit", 0, 1);
             Add(context, uniformLayout, "pre/sky_multiscatter", 1, 1);
-            Add(context, uniformLayout, "post/sky_view", 2, 1);
-            Add(context, uniformLayout, "post/sky_irradiance", 3, 1);
+            Add(context, uniformLayout, "pre/sky_view", 2, 1);
+            Add(context, uniformLayout, "pre/sky_irradiance", 3, 1);
             if (context.SupportsSsao) {
                 Add(context, uniformLayout, "post/ssao_depth", 2, 1);
                 Add(context, uniformLayout, "post/ssao_reduce", 1, 1);
@@ -20,6 +20,8 @@ internal sealed class ComputePipelineLibrary : IDisposable
                 Add(context, uniformLayout, "post/ssao_denoise", 1, 1);
             }
             Add(context, uniformLayout, "post/composite", 9, 1, true);
+            Add(context, uniformLayout, "post/volumetric", 9, 1, true);
+            Add(context, uniformLayout, "post/rain_blur", 1, 1);
             Add(context, uniformLayout, "post/taa_resolve", 4, 2);
             Add(context, uniformLayout, "post/taa_sharpen", 1, 1);
             Add(context, uniformLayout, "post/bloom_down", 1, 1);
@@ -44,8 +46,10 @@ internal sealed class ComputePipelineLibrary : IDisposable
     {
         if (!pipelines.TryGetValue(name, out var pipeline))
             throw new InvalidOperationException($"No shared compute pipeline exists for '{name}'.");
+
         if (!pipeline.MatchesLayout(sampledImages, storageImages, comparisonSampler))
             throw new InvalidOperationException($"Descriptor bindings do not match the shared compute pipeline '{name}'.");
+
         return pipeline;
     }
 
@@ -53,6 +57,7 @@ internal sealed class ComputePipelineLibrary : IDisposable
     {
         foreach (var pipeline in pipelines.Values)
             pipeline.Dispose();
+
         pipelines.Clear();
     }
 }

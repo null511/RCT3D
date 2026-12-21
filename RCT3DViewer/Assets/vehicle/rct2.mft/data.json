@@ -1,5 +1,8 @@
 {
-  "matches": [ "rct2.ride.mft" ],
+  "matches": [ 
+    "rct2.ride.mft",
+    "rct1aa.ride.wooden_articulated_trains"
+  ],
   "cars": [
     {
       "model": "car1.glb",

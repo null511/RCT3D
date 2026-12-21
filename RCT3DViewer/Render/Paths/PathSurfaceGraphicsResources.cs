@@ -1,4 +1,5 @@
 using RCT3D.Render.Paths.Meshing;
+using RCT3D.Render.Shaders;
 using Silk.NET.Vulkan;
 using Buffer = Silk.NET.Vulkan.Buffer;
 
@@ -32,6 +33,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     public Pipeline Pipeline { get; private set; }
     public Pipeline WireframePipeline { get; private set; }
     public Pipeline ShadowPipeline { get; private set; }
+    public Pipeline WeatherShadowPipeline { get; private set; }
     public DescriptorSet DescriptorSet { get; private set; }
     public Buffer VertexBuffer => vertexBuffer;
     public Buffer IndexBuffer => indexBuffer;
@@ -54,6 +56,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
             if (context.SupportsWireframe)
                 WireframePipeline = CreatePipeline(renderPass, PipelineLayout, false, true, 4);
             ShadowPipeline = CreatePipeline(shadowRenderPass, ShadowPipelineLayout, true, false, 0);
+            WeatherShadowPipeline = CreatePipeline(shadowRenderPass, ShadowPipelineLayout, true, false, 0, weather: true);
         }
         catch {
             Dispose();
@@ -85,6 +88,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
             Pipeline = shared.Pipeline;
             WireframePipeline = shared.WireframePipeline;
             ShadowPipeline = shared.ShadowPipeline;
+            WeatherShadowPipeline = shared.WeatherShadowPipeline;
         }
         catch {
             Dispose();
@@ -171,6 +175,13 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     {
         Bind(commandBuffer, uniforms, ShadowPipeline, ShadowPipelineLayout);
         var push = stackalloc uint[2] { 0, cascadeIndex };
+        context.Api.CmdPushConstants(commandBuffer, ShadowPipelineLayout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit, 0, 2 * sizeof(uint), push);
+    }
+
+    public void BindWeather(CommandBuffer commandBuffer, DescriptorSet uniforms)
+    {
+        Bind(commandBuffer, uniforms, WeatherShadowPipeline, ShadowPipelineLayout);
+        var push = stackalloc uint[2] { 0, WeatherGraphicsResources.DepthPassIndex };
         context.Api.CmdPushConstants(commandBuffer, ShadowPipelineLayout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit, 0, 2 * sizeof(uint), push);
     }
 
@@ -275,6 +286,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
         if (ownsPipeline && Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
         if (ownsPipeline && WireframePipeline.Handle != 0) vk.DestroyPipeline(device, WireframePipeline, null);
         if (ownsPipeline && ShadowPipeline.Handle != 0) vk.DestroyPipeline(device, ShadowPipeline, null);
+        if (ownsPipeline && WeatherShadowPipeline.Handle != 0) vk.DestroyPipeline(device, WeatherShadowPipeline, null);
         if (ownsPipeline && PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
         if (ownsPipeline && ShadowPipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, ShadowPipelineLayout, null);
         if (pool.Handle != 0) vk.DestroyDescriptorPool(device, pool, null);

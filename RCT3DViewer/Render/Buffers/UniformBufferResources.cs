@@ -16,6 +16,9 @@ internal sealed unsafe class UniformBufferResources : IDisposable
     private readonly DeviceMemory[] _sceneMemories;
     private readonly Buffer[] _shadowBuffers;
     private readonly DeviceMemory[] _shadowMemories;
+    private readonly Buffer[] _weatherBuffers;
+    private readonly DeviceMemory[] _weatherMemories;
+
     private DescriptorPool _descriptorPool;
     private DescriptorSet[] _descriptorSets;
     private bool _disposed;
@@ -25,7 +28,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
 
     public UniformBufferResources(VulkanDeviceContext context, uint framesInFlight)
     {
-        if (framesInFlight == 0) throw new ArgumentOutOfRangeException(nameof(framesInFlight));
+        ArgumentOutOfRangeException.ThrowIfZero(framesInFlight);
 
         this.context = context;
 
@@ -37,6 +40,8 @@ internal sealed unsafe class UniformBufferResources : IDisposable
         _sceneMemories = new DeviceMemory[framesInFlight];
         _shadowBuffers = new Buffer[framesInFlight];
         _shadowMemories = new DeviceMemory[framesInFlight];
+        _weatherBuffers = new Buffer[framesInFlight];
+        _weatherMemories = new DeviceMemory[framesInFlight];
         _descriptorSets = new DescriptorSet[framesInFlight];
 
         try {
@@ -52,21 +57,20 @@ internal sealed unsafe class UniformBufferResources : IDisposable
 
     public DescriptorSet GetDescriptorSet(uint frameIndex)
     {
-        if (frameIndex >= _descriptorSets.Length)
-            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(frameIndex, (uint)_descriptorSets.Length);
 
         return _descriptorSets[frameIndex];
     }
 
-    public void Update(uint frameIndex, in CameraUniforms camera, in TemporalUniforms temporal, in SceneUniforms scene, in ShadowUniforms shadow)
+    public void Update(uint frameIndex, in CameraUniforms camera, in TemporalUniforms temporal, in SceneUniforms scene, in ShadowUniforms shadow, in WeatherUniforms weather)
     {
-        if (frameIndex >= _descriptorSets.Length)
-            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(frameIndex, (uint)_descriptorSets.Length);
 
         Write(_cameraMemories[frameIndex], camera);
         Write(_temporalMemories[frameIndex], temporal);
         Write(_sceneMemories[frameIndex], scene);
         Write(_shadowMemories[frameIndex], shadow);
+        Write(_weatherMemories[frameIndex], weather);
     }
 
     private void CreateDescriptorSetLayout()
@@ -74,35 +78,41 @@ internal sealed unsafe class UniformBufferResources : IDisposable
         var bindings = new[] {
             new DescriptorSetLayoutBinding {
                 Binding = 0,
-                DescriptorType = DescriptorType.UniformBuffer,
                 DescriptorCount = 1,
-                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit
+                DescriptorType = DescriptorType.UniformBuffer,
+                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit,
             },
             new DescriptorSetLayoutBinding {
                 Binding = 1,
-                DescriptorType = DescriptorType.UniformBuffer,
                 DescriptorCount = 1,
-                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit
+                DescriptorType = DescriptorType.UniformBuffer,
+                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit,
             },
             new DescriptorSetLayoutBinding {
                 Binding = 2,
-                DescriptorType = DescriptorType.UniformBuffer,
                 DescriptorCount = 1,
-                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit
+                DescriptorType = DescriptorType.UniformBuffer,
+                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit,
             },
             new DescriptorSetLayoutBinding {
                 Binding = 3,
-                DescriptorType = DescriptorType.UniformBuffer,
                 DescriptorCount = 1,
-                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit
-            }
+                DescriptorType = DescriptorType.UniformBuffer,
+                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit,
+            },
+            new DescriptorSetLayoutBinding {
+                Binding = 4,
+                DescriptorCount = 1,
+                DescriptorType = DescriptorType.UniformBuffer,
+                StageFlags = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit,
+            },
         };
 
         fixed (DescriptorSetLayoutBinding* bindingsPointer = bindings) {
             var createInfo = new DescriptorSetLayoutCreateInfo {
                 SType = StructureType.DescriptorSetLayoutCreateInfo,
                 BindingCount = (uint)bindings.Length,
-                PBindings = bindingsPointer
+                PBindings = bindingsPointer,
             };
 
             if (context.Api.CreateDescriptorSetLayout(context.LogicalDevice, in createInfo, null, out var layout) != Result.Success)
@@ -119,6 +129,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
             CreateBuffer((ulong)Marshal.SizeOf<TemporalUniforms>(), out _temporalBuffers[i], out _temporalMemories[i]);
             CreateBuffer((ulong)Marshal.SizeOf<SceneUniforms>(), out _sceneBuffers[i], out _sceneMemories[i]);
             CreateBuffer((ulong)Marshal.SizeOf<ShadowUniforms>(), out _shadowBuffers[i], out _shadowMemories[i]);
+            CreateBuffer((ulong)Marshal.SizeOf<WeatherUniforms>(), out _weatherBuffers[i], out _weatherMemories[i]);
         }
     }
 
@@ -127,9 +138,10 @@ internal sealed unsafe class UniformBufferResources : IDisposable
         var vk = context.Api;
         var device = context.LogicalDevice;
         var frameCount = _descriptorSets.Length;
+
         var poolSize = new DescriptorPoolSize {
             Type = DescriptorType.UniformBuffer,
-            DescriptorCount = checked((uint)(frameCount * 4))
+            DescriptorCount = checked((uint)(frameCount * 5))
         };
 
         var poolInfo = new DescriptorPoolCreateInfo {
@@ -143,13 +155,14 @@ internal sealed unsafe class UniformBufferResources : IDisposable
             throw new InvalidOperationException("Failed to create the shared uniform descriptor pool.");
 
         var layouts = Enumerable.Repeat(DescriptorSetLayout, frameCount).ToArray();
+
         fixed (DescriptorSetLayout* layoutsPointer = layouts)
         fixed (DescriptorSet* setsPointer = _descriptorSets) {
             var allocateInfo = new DescriptorSetAllocateInfo {
                 SType = StructureType.DescriptorSetAllocateInfo,
                 DescriptorPool = _descriptorPool,
                 DescriptorSetCount = (uint)frameCount,
-                PSetLayouts = layoutsPointer
+                PSetLayouts = layoutsPointer,
             };
 
             if (vk.AllocateDescriptorSets(device, in allocateInfo, setsPointer) != Result.Success)
@@ -174,6 +187,10 @@ internal sealed unsafe class UniformBufferResources : IDisposable
                     Buffer = _shadowBuffers[i],
                     Range = (ulong)Marshal.SizeOf<ShadowUniforms>(),
                 },
+                new DescriptorBufferInfo {
+                    Buffer = _weatherBuffers[i],
+                    Range = (ulong)Marshal.SizeOf<WeatherUniforms>(),
+                },
             };
 
             var writes = new WriteDescriptorSet[bufferInfos.Length];
@@ -184,7 +201,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
                     DstSet = _descriptorSets[i],
                     DstBinding = binding,
                     DescriptorCount = 1,
-                    DescriptorType = DescriptorType.UniformBuffer
+                    DescriptorType = DescriptorType.UniformBuffer,
                 };
             }
 
@@ -209,7 +226,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
             SType = StructureType.BufferCreateInfo,
             Size = size,
             Usage = BufferUsageFlags.UniformBufferBit,
-            SharingMode = SharingMode.Exclusive
+            SharingMode = SharingMode.Exclusive,
         };
 
         if (vk.CreateBuffer(device, in createInfo, null, out buffer) != Result.Success)
@@ -217,6 +234,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
 
         try {
             vk.GetBufferMemoryRequirements(device, buffer, out var requirements);
+
             var allocationInfo = new MemoryAllocateInfo {
                 SType = StructureType.MemoryAllocateInfo,
                 AllocationSize = requirements.Size,
@@ -245,6 +263,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
     {
         var vk = context.Api;
         var size = (ulong)Marshal.SizeOf<T>();
+
         void* mapped = null;
         if (vk.MapMemory(context.LogicalDevice, memory, 0, size, 0, &mapped) != Result.Success)
             throw new InvalidOperationException("Failed to map uniform-buffer memory.");
@@ -270,6 +289,7 @@ internal sealed unsafe class UniformBufferResources : IDisposable
             DestroyBuffer(_temporalBuffers[i], _temporalMemories[i]);
             DestroyBuffer(_sceneBuffers[i], _sceneMemories[i]);
             DestroyBuffer(_shadowBuffers[i], _shadowMemories[i]);
+            DestroyBuffer(_weatherBuffers[i], _weatherMemories[i]);
         }
 
         if (DescriptorSetLayout.Handle != 0)

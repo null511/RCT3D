@@ -9,6 +9,8 @@ internal sealed class DeferredPassResources : IDisposable
         (primaryRead * 2 + historyWrite) * 2 + (historyValid ? 0 : 1);
 
     public ComputePassResources Composite { get; }
+    public ComputePassResources Volumetric { get; }
+    public RainSceneResources RainScene { get; }
     public SsaoPassResources? Ssao { get; }
     public ComputePassResources SkyTransmit { get; }
     public ComputePassResources SkyMultiscatter { get; }
@@ -27,6 +29,8 @@ internal sealed class DeferredPassResources : IDisposable
     public DeferredPassResources(VulkanDeviceContext context, RenderPass swapchainRenderPass, DeferredRenderTargets targets, SkyRenderTargets skyTargets, UniformBufferResources uniformBuffers)
     {
         ComputePassResources? composite = null;
+        ComputePassResources? volumetric = null;
+        RainSceneResources? rainScene = null;
         SsaoPassResources? ssao = null;
         ComputePassResources? skyTransmit = null;
         ComputePassResources? skyMultiscatter = null;
@@ -50,11 +54,11 @@ internal sealed class DeferredPassResources : IDisposable
                 new[] { new[] { skyTargets.SkyTransmitView } },
                 new[] { skyTargets.SkyMultiscatterView });
 
-            skyView = new ComputePassResources(context, "post/sky_view", uniformBuffers.DescriptorSetLayout,
+            skyView = new ComputePassResources(context, "pre/sky_view", uniformBuffers.DescriptorSetLayout,
                 new[] { new[] { skyTargets.SkyTransmitView, skyTargets.SkyMultiscatterView } },
                 new[] { skyTargets.SkyViewView });
 
-            skyIrradiance = new ComputePassResources(context, "post/sky_irradiance", uniformBuffers.DescriptorSetLayout,
+            skyIrradiance = new ComputePassResources(context, "pre/sky_irradiance", uniformBuffers.DescriptorSetLayout,
                 new[] { new[] { skyTargets.SkyViewView, skyTargets.SkyTransmitView, skyTargets.SkyIrradianceView } },
                 new[] { skyTargets.SkyIrradianceView },
                 new[] { new[] { ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General } });
@@ -80,6 +84,19 @@ internal sealed class DeferredPassResources : IDisposable
             composite = new ComputePassResources(context, "post/composite", uniformBuffers.DescriptorSetLayout,
                 [[.. compositeInputs, targets.AlbedoView], [.. compositeInputs, ssaoView]],
                 [primaryZero, primaryZero], [compositeLayouts, compositeLayouts], useComparisonSampler: true);
+
+            ImageView[] volumetricInputs = [
+                targets.AlbedoView, targets.NormalsView, targets.AlbedoView, targets.ForwardDepthView,
+                skyTargets.SkyTransmitView, skyTargets.SkyMultiscatterView, targets.AlbedoView,
+                targets.ShadowTargets!.CascadeDepthView, targets.AlbedoView,
+            ];
+            ImageLayout[] volumetricLayouts = [
+                ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+                ImageLayout.ShaderReadOnlyOptimal, ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.ShaderReadOnlyOptimal,
+            ];
+            volumetric = new ComputePassResources(context, "post/volumetric", uniformBuffers.DescriptorSetLayout,
+                [volumetricInputs], [primaryZero], [volumetricLayouts], useComparisonSampler: true);
 
             var primaryInputs = new[] { new[] { targets.Primary(0).View }, new[] { targets.Primary(1).View } };
             var primaryOutputs = new[] { targets.Primary(1).View, targets.Primary(0).View };
@@ -142,8 +159,11 @@ internal sealed class DeferredPassResources : IDisposable
                 [primaryOutputs[0], primaryOutputs[1], primaryOutputs[0], primaryOutputs[1]]);
 
             final = new FullscreenPassResources(context, swapchainRenderPass, "post/final", uniformBuffers.DescriptorSetLayout, primaryInputs);
+            rainScene = new RainSceneResources(context, targets.Extent, targets.Primary(0).View, uniformBuffers.DescriptorSetLayout, targets.ShadowTargets!.CascadeDepthView, skyTargets.SkyTransmitView, skyTargets.SkyIrradianceView);
 
             Composite = composite;
+            Volumetric = volumetric;
+            RainScene = rainScene;
             Ssao = ssao;
             SkyTransmit = skyTransmit;
             SkyMultiscatter = skyMultiscatter;
@@ -160,6 +180,8 @@ internal sealed class DeferredPassResources : IDisposable
         }
         catch {
             composite?.Dispose();
+            volumetric?.Dispose();
+            rainScene?.Dispose();
             ssao?.Dispose();
             skyTransmit?.Dispose();
             skyMultiscatter?.Dispose();
@@ -188,6 +210,8 @@ internal sealed class DeferredPassResources : IDisposable
         TaaSharpen.Dispose();
         TaaResolve.Dispose();
         Composite.Dispose();
+        Volumetric.Dispose();
+        RainScene.Dispose();
         Ssao?.Dispose();
         SkyIrradiance.Dispose();
         SkyView.Dispose();

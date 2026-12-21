@@ -2,6 +2,7 @@ import lib.common;
 import lib.uniforms;
 import lib.shadow;
 
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 1)]] Texture2D<float4> modelTextures[4096];
 [[vk::binding(0, 2)]] SamplerState modelSampler;
 
@@ -43,7 +44,7 @@ VertexOutput vertexMain(VertexInput input)
 	float panelStart = input.position.z == 0.0 ? 0.0 : 0.5;
 
 	VertexOutput output;
-	output.position = mul(worldPosition, shadowUniforms.shadowViewProjection[shadowPushConstants.cascadeIndex]);
+	output.position = mul(worldPosition, getShadowTransform(shadowPushConstants.cascadeIndex, weatherUniforms.mapViewProjection));
 	output.texCoord = float2(panelStart + uInset + (input.texCoord.x - panelStart) * (1.0 - 4.0 * uInset),
 		vInset + input.texCoord.y * (1.0 - 2.0 * vInset));
 	output.baseTextureIndex = (uint)input.colorTrim.x;

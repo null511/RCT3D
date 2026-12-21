@@ -5,6 +5,11 @@ import lib.uniforms;
 
 [[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
 
+float4x4 getShadowTransform(uint cascadeIndex, float4x4 weatherViewProjection) {
+    if (cascadeIndex == 0xffffffffu) return weatherViewProjection;
+    return shadowUniforms.shadowViewProjection[cascadeIndex];
+}
+
 extern static const int Shadow_Resolution = 1024;
 extern static const int Shadow_PcssSamples = 5;
 extern static const int Shadow_PcfSamples = 4;

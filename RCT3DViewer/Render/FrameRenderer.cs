@@ -17,7 +17,7 @@ namespace RCT3D.Render;
 
 internal delegate void UpdatePeepInstances(uint frame, ViewFrustum cameraFrustum, ReadOnlySpan<ViewFrustum> shadowFrusta);
 
-internal sealed unsafe class FrameRenderer(
+internal sealed unsafe partial class FrameRenderer(
     VulkanRenderResources shared,
     ParkRenderTargetResources resources,
     ParkGeometryResources geometry,
@@ -26,6 +26,10 @@ internal sealed unsafe class FrameRenderer(
     CameraManager camera)
 {
     private const float MoonShadowSunYThreshold = 0.0f;
+    private const float WeatherReferenceHeight = 112.0f;
+    private const float WeatherMapMinimumHeight = -32.0f;
+    private const float WeatherMapMaximumHeight = 256.0f;
+    private const float WeatherMapExtent = 96.0f;
 
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();
@@ -57,6 +61,19 @@ internal sealed unsafe class FrameRenderer(
     private Matrix4x4 viewProjectionLast = Matrix4x4.Identity;
     private Matrix4x4 viewProjectionCurrent = Matrix4x4.Identity;
     private ParkRenderRegion[]? cachedParkRegions;
+    private bool weatherDepthInitialized;
+    private bool weatherMapCommitted;
+    private int weatherMapTileX;
+    private int weatherMapTileY;
+    private Vector2 weatherMapSlope;
+    private Vector2 weatherMapCenter;
+    private Matrix4x4 weatherMapViewProjection = Matrix4x4.Identity;
+    private bool pendingWeatherMap;
+    private int pendingWeatherMapTileX;
+    private int pendingWeatherMapTileY;
+    private Vector2 pendingWeatherMapSlope;
+    private Vector2 pendingWeatherMapCenter;
+    private Matrix4x4 pendingWeatherMapViewProjection;
 
     private Vk Vk => shared.Vk!;
     /// <summary>
@@ -87,8 +104,11 @@ internal sealed unsafe class FrameRenderer(
         Action<CommandBuffer, DescriptorSet> drawPeeps,
         Action<CommandBuffer, DescriptorSet, int> drawPeepShadows)
     {
-        if (!ReferenceEquals(cachedParkRegions, parkRegions))
+        pendingWeatherMap = false;
+        if (!ReferenceEquals(cachedParkRegions, parkRegions)) {
             Profile.Reset();
+            weatherMapCommitted = false;
+        }
         Profile.BeginFrame(ui.PerformanceStatistics?.Enabled == true, ui.ShadowMappingEnabled);
         Profile.SetScenerySubmissionMode(geometry.SceneryIndirectBuffer is not null);
         var recordingStart = Profile.Timestamp();
@@ -154,6 +174,7 @@ internal sealed unsafe class FrameRenderer(
         foreach (var region in parkRegions) {
             region.CameraVisible = false;
             region.ShadowVisible = false;
+            region.WeatherVisible = false;
             region.ShadowVisibilityMask = 0;
         }
 
@@ -184,6 +205,12 @@ internal sealed unsafe class FrameRenderer(
         }
 
         EnsureRegionLookup(parkRegions);
+        var weatherMap = PlanWeatherMap(cameraPosition, ui.EffectivePrecipitation > 0.0001f, out var weatherSlope);
+        if (weatherMap.Refresh) {
+            var weatherFrustum = ViewFrustum.FromViewProjection(weatherMap.ViewProjection);
+            foreach (var region in parkRegions)
+                region.WeatherVisible = region.HasStaticBounds && weatherFrustum.Intersects(region.StaticBounds);
+        }
         Profile.CaptureVisibility(parkRegions, CameraVisibilityMetrics, ShadowVisibilityMetrics);
         Profile.SetVisibilityTime(visibilityStart);
         var vehiclesStart = Profile.Timestamp();
@@ -233,12 +260,27 @@ internal sealed unsafe class FrameRenderer(
             Resolution = ui.ShadowResolution,
         };
 
+        WeatherUniforms weatherUniforms = new() {
+            Precipitation = ui.EffectivePrecipitation,
+            Gloom = ui.EffectiveGloom,
+            SnowFraction = ui.EffectiveSnowFraction,
+            MapReady = weatherMap.Ready ? 1.0f : 0.0f,
+            MapViewProjection = weatherMap.ViewProjection,
+            WindSlope = weatherSlope,
+            TexturePhase = ui.WeatherTexturePhase,
+            MapParameters = new Vector4(WeatherMapExtent, weatherMap.Center.X, weatherMap.Center.Y, WeatherReferenceHeight),
+            SheetParameters = new Vector4(WeatherReferenceHeight, WeatherGraphicsResources.SheetGridSize, 64.0f, 30.0f),
+        };
+
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {
             shadowUniforms.ShadowViewProjection[cascade] = shadowViewProjections[cascade];
             shadowUniforms.ShadowProjection[cascade] = shadowProjections[cascade];
         }
 
-        resources.UniformBufferResources.Update(currentFrame, cameraUniforms, temporalUniforms, sceneUniforms, shadowUniforms);
+        resources.UniformBufferResources.Update(currentFrame, cameraUniforms, temporalUniforms, sceneUniforms, shadowUniforms, weatherUniforms);
+        if (weatherMap.Refresh)
+            RecordWeatherDepth(commandBuffer, uniformDescriptorSet, terrainMesh, pathMesh, waterMesh, trackMesh,
+                rideSupportMesh, rideEntranceExitMesh, parkRegions);
 
         var skyImageOldLayout = skyViewInitialized ? ImageLayout.ShaderReadOnlyOptimal : ImageLayout.Undefined;
 
@@ -257,14 +299,14 @@ internal sealed unsafe class FrameRenderer(
 
         var irradianceAccess = AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit;
         RecordImageBarrier(commandBuffer, resources.SkyTargets.SkyIrradianceImage, ImageLayout.General, ImageLayout.General,
-            PipelineStageFlags.ComputeShaderBit, irradianceAccess,
+            PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit, irradianceAccess,
             PipelineStageFlags.ComputeShaderBit, irradianceAccess);
 
         deferredPassResources.SkyIrradiance.Dispatch(commandBuffer, 0, uniformDescriptorSet, new Vector2D<uint>(16, 16));
 
         RecordImageBarrier(commandBuffer, resources.SkyTargets.SkyIrradianceImage, ImageLayout.General, ImageLayout.General,
             PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
-            PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
+            PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit, AccessFlags.ShaderReadBit);
 
         var mainGeometryStart = Profile.Timestamp();
         var clearValues = stackalloc ClearValue[5];
@@ -770,9 +812,41 @@ internal sealed unsafe class FrameRenderer(
                 }
             }
         }
+        if (weatherMap.Ready && ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction > 0.0001f) {
+            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet);
+            Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
+        }
         Vk.CmdEndRenderPass(commandBuffer);
 
         Profile.AddMainGeometryTime(mainGeometryStart);
+        if (ui.VolumetricEnabled) {
+            var volumetricOutput = deferredTargets.Primary(0).Image;
+            RecordImageBarrier(commandBuffer, volumetricOutput, ImageLayout.ShaderReadOnlyOptimal, ImageLayout.General,
+                PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.ColorAttachmentOutputBit,
+                AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit | AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit,
+                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit);
+            deferredPassResources.Volumetric.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
+            RecordImageBarrier(commandBuffer, volumetricOutput, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
+                PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit,
+                PrimaryReaderStages, AccessFlags.ShaderReadBit);
+        }
+
+        if (weatherMap.Ready && ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction < 0.9999f) {
+            deferredPassResources.RainScene.Record(commandBuffer, uniformDescriptorSet);
+            RecordImageBarrier(commandBuffer, deferredTargets.ForwardDepthImage,
+                ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.DepthStencilAttachmentOptimal,
+                PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+                AccessFlags.ShaderReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
+                PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
+                AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit, deferredTargets.DepthAspects);
+            var rainStart = Profile.Timestamp();
+            Vk.CmdBeginRenderPass(commandBuffer, in waterRenderPassInfo, SubpassContents.Inline);
+            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, false, deferredPassResources.RainScene.DescriptorSet);
+            Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
+            Vk.CmdEndRenderPass(commandBuffer);
+            Profile.AddMainGeometryTime(rainStart);
+        }
+
         if (ui.TaaEnabled)
             RecordTaa(commandBuffer, uniformDescriptorSet, renderDimensions, deferredTargets, deferredPassResources);
 
@@ -807,6 +881,16 @@ internal sealed unsafe class FrameRenderer(
 
     public void FrameSubmitted()
     {
+        if (pendingWeatherMap) {
+            weatherMapTileX = pendingWeatherMapTileX;
+            weatherMapTileY = pendingWeatherMapTileY;
+            weatherMapSlope = pendingWeatherMapSlope;
+            weatherMapCenter = pendingWeatherMapCenter;
+            weatherMapViewProjection = pendingWeatherMapViewProjection;
+            weatherMapCommitted = true;
+            weatherDepthInitialized = true;
+            pendingWeatherMap = false;
+        }
         cameraPositionLast = cameraPositionCurrent;
         viewRotationLast = viewRotationCurrent;
         projectionLast = projectionCurrent;
@@ -842,6 +926,8 @@ internal sealed unsafe class FrameRenderer(
     {
         shadowMapInitialized = false;
     }
+
+    public void InvalidateWeatherMap() => weatherMapCommitted = false;
 
     private void RecordTaa(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions,
         DeferredRenderTargets deferredTargets, DeferredPassResources deferredPassResources)

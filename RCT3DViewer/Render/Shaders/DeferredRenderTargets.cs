@@ -26,6 +26,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
     public ImageView VehicleMotionView { get; private set; }
     public ImageView DepthView => _depthView;
     public Image DepthImage => _depthImage;
+    public ImageView ForwardDepthView => _forwardDepthView;
     public Image ForwardDepthImage => _forwardDepthImage;
     public ImageAspectFlags DepthAspects => DepthFormat == Format.D32Sfloat
         ? ImageAspectFlags.DepthBit : ImageAspectFlags.DepthBit | ImageAspectFlags.StencilBit;
@@ -189,7 +190,7 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         if (_context.Api.CreateImageView(_context.LogicalDevice, in depthViewInfo, null, out _depthView) != Result.Success)
             throw new Exception("Failed to create deferred depth image view.");
 
-        imageInfo.Usage = ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.TransferDstBit;
+        imageInfo.Usage = ImageUsageFlags.DepthStencilAttachmentBit | ImageUsageFlags.TransferDstBit | ImageUsageFlags.SampledBit;
         if (_context.Api.CreateImage(_context.LogicalDevice, in imageInfo, null, out _forwardDepthImage) != Result.Success)
             throw new Exception("Failed to create forward depth image.");
 
@@ -350,9 +351,11 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
             new SubpassDependency {
                 SrcSubpass = Vk.SubpassExternal,
                 DstSubpass = 0,
-                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.TransferBit,
+                SrcStageMask = PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.TransferBit
+                    | PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
                 DstStageMask = PipelineStageFlags.ColorAttachmentOutputBit | PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
-                SrcAccessMask = AccessFlags.ShaderWriteBit | AccessFlags.TransferWriteBit,
+                SrcAccessMask = AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit | AccessFlags.TransferWriteBit
+                    | AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentWriteBit,
                 DstAccessMask = AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit | AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit,
             },
             new SubpassDependency {

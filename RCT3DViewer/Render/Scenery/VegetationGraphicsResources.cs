@@ -1,6 +1,7 @@
 using RCT3D.Render.Buffers;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Terrain;
+using RCT3D.Render.Shaders;
 using Silk.NET.Vulkan;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -91,6 +92,23 @@ internal sealed unsafe class VegetationGraphicsResources : IDisposable
     }
 
     private Dictionary<RenderRegionCoordinate, uint[]> MaterialSlotsByRegion { get; } = new();
+
+    public void DrawWeatherDepth(CommandBuffer commandBuffer, ReadOnlySpan<ParkRenderRegion> regions, Pipeline pipeline,
+        PipelineLayout layout)
+    {
+        var vk = context.Api;
+        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
+        var push = stackalloc uint[2] { 0, WeatherGraphicsResources.DepthPassIndex };
+        vk.CmdPushConstants(commandBuffer, layout, ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit, 0, 2 * sizeof(uint), push);
+        var buffers = stackalloc Buffer[2] { graphics.VertexBuffer, graphics.InstanceBuffer };
+        var offsets = stackalloc ulong[2];
+        vk.CmdBindVertexBuffers(commandBuffer, 0, 2, buffers, offsets);
+        vk.CmdBindIndexBuffer(commandBuffer, graphics.IndexBuffer, 0, IndexType.Uint32);
+        foreach (var region in regions) {
+            if (!region.WeatherVisible || region.Vegetation is not { InstanceCount: > 0 } batch) continue;
+            vk.CmdDrawIndexed(commandBuffer, graphics.IndexCount, batch.InstanceCount, 0, 0, batch.FirstInstance);
+        }
+    }
 
     public uint Draw(CommandBuffer commandBuffer, uint currentFrame, ReadOnlySpan<ParkRenderRegion> regions,
         RendererFrameProfile profile, DescriptorSet uniformDescriptorSet, Pipeline shadowPipeline = default, int cascade = -1, bool wireframe = false)

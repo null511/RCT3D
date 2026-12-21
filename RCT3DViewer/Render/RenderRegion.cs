@@ -62,10 +62,13 @@ internal sealed class ParkRenderRegion(RenderRegionCoordinate coordinate)
     public AxisAlignedBounds Bounds => hasStaticBounds
         ? hasDynamicBounds ? staticBounds.Encapsulate(dynamicBounds) : staticBounds
         : dynamicBounds;
+    public AxisAlignedBounds StaticBounds => staticBounds;
+    public bool HasStaticBounds => hasStaticBounds;
     public bool HasBounds => hasStaticBounds || hasDynamicBounds;
     public bool HasDynamicBounds => hasDynamicBounds;
     public bool CameraVisible { get; set; }
     public bool ShadowVisible { get; set; }
+    public bool WeatherVisible { get; set; }
     public uint ShadowVisibilityMask { get; set; }
     public bool VehicleInstancesVisible { get; set; }
     public bool RidesInRange { get; set; }

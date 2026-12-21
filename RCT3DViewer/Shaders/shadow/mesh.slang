@@ -1,7 +1,7 @@
 import lib.uniforms;
 import lib.shadow;
 
-//[[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 
 struct ShadowPushConstants {
 	uint baseTextureIndex;
@@ -23,7 +23,7 @@ struct VertexOutput {
 VertexOutput vertexMain(VertexInput input)
 {
 	VertexOutput output;
-	output.position = mul(float4(input.position, 1.0), shadowUniforms.shadowViewProjection[shadowPushConstants.cascadeIndex]);
+	output.position = mul(float4(input.position, 1.0), getShadowTransform(shadowPushConstants.cascadeIndex, weatherUniforms.mapViewProjection));
 	return output;
 }
 

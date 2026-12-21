@@ -31,7 +31,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
         ShadowPipelineLayout = layout;
     }
 
-    private Pipeline CreatePipeline(RenderPass pass, PipelineLayout layout, bool shadow, bool wireframe, uint colorCount)
+    private Pipeline CreatePipeline(RenderPass pass, PipelineLayout layout, bool shadow, bool wireframe, uint colorCount, bool weather = false)
     {
         var vk = context.Api; var device = context.LogicalDevice;
         ShaderModule vert = default, frag = default;
@@ -71,7 +71,7 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
             var vertex = new PipelineVertexInputStateCreateInfo { SType = StructureType.PipelineVertexInputStateCreateInfo, VertexBindingDescriptionCount = 1, PVertexBindingDescriptions = &binding, VertexAttributeDescriptionCount = 5, PVertexAttributeDescriptions = attributes };
             var assembly = new PipelineInputAssemblyStateCreateInfo { SType = StructureType.PipelineInputAssemblyStateCreateInfo, Topology = PrimitiveTopology.TriangleList };
             var viewport = new PipelineViewportStateCreateInfo { SType = StructureType.PipelineViewportStateCreateInfo, ViewportCount = 1, ScissorCount = 1 };
-            var raster = new PipelineRasterizationStateCreateInfo { SType = StructureType.PipelineRasterizationStateCreateInfo, PolygonMode = wireframe ? PolygonMode.Line : PolygonMode.Fill, CullMode = CullModeFlags.BackBit, FrontFace = FrontFace.CounterClockwise, LineWidth = 1 };
+            var raster = new PipelineRasterizationStateCreateInfo { SType = StructureType.PipelineRasterizationStateCreateInfo, PolygonMode = wireframe ? PolygonMode.Line : PolygonMode.Fill, CullMode = weather ? CullModeFlags.None : CullModeFlags.BackBit, FrontFace = FrontFace.CounterClockwise, LineWidth = 1 };
             var samples = new PipelineMultisampleStateCreateInfo { SType = StructureType.PipelineMultisampleStateCreateInfo, RasterizationSamples = SampleCountFlags.Count1Bit };
             var depth = new PipelineDepthStencilStateCreateInfo { SType = StructureType.PipelineDepthStencilStateCreateInfo, DepthTestEnable = true, DepthWriteEnable = true, DepthCompareOp = shadow ? CompareOp.Less : CompareOp.LessOrEqual, MaxDepthBounds = 1 };
             var colors = new PipelineColorBlendAttachmentState[colorCount];

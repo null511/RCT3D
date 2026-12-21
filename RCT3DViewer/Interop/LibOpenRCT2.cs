@@ -8,7 +8,7 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 67;
+    private const uint ExpectedAbiVersion = 68;
     private const int DateTextCapacity = 1024;
     private const int StatusTextCapacity = 1024;
     private const int ExpectedTrackElementDataSize = 41;
@@ -281,8 +281,8 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
             if (Marshal.SizeOf<RctPaletteEntry>() != 4)
                 throw new InvalidOperationException("RCTPaletteEntry must be 4 bytes to match the OpenRCT2 adapter ABI.");
-            if (Marshal.SizeOf<RctParkStatus>() != 36)
-                throw new InvalidOperationException("RCTParkStatus must be 36 bytes to match the OpenRCT2 adapter ABI.");
+            if (Marshal.SizeOf<RctParkStatus>() != 37)
+                throw new InvalidOperationException("RCTParkStatus must be 37 bytes to match the OpenRCT2 adapter ABI.");
             if (Marshal.SizeOf<RctVehicleAudio>() != 30 || Marshal.SizeOf<RctRideAudio>() != 56
                 || Marshal.OffsetOf<RctRideAudio>(nameof(RctRideAudio.MusicStoppedByBreakdown)).ToInt32() != 55)
                 throw new InvalidOperationException("Managed audio snapshots do not match the OpenRCT2 adapter ABI.");

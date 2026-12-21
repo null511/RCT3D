@@ -2,6 +2,7 @@ import lib.common;
 import lib.uniforms;
 import lib.shadow;
 
+[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 1)]] Texture2DArray<float4> pathColors[64];
 [[vk::binding(3, 1)]] SamplerState pathSampler;
 
@@ -28,7 +29,7 @@ struct VertexOutput {
 VertexOutput vertexMain(VertexInput input)
 {
 	VertexOutput output;
-	output.position = mul(float4(input.position, 1.0), shadowUniforms.shadowViewProjection[shadowPushConstants.cascadeIndex]);
+	output.position = mul(float4(input.position, 1.0), getShadowTransform(shadowPushConstants.cascadeIndex, weatherUniforms.mapViewProjection));
 	output.texCoord = input.texCoord;
 	output.descriptorIndex = input.descriptorIndex;
 	output.layer = input.layer;
