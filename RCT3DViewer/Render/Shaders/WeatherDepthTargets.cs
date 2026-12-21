@@ -90,8 +90,8 @@ internal sealed unsafe class WeatherDepthTargets : IDisposable
     {
         var info = new SamplerCreateInfo {
             SType = StructureType.SamplerCreateInfo,
-            MagFilter = Filter.Nearest,
-            MinFilter = Filter.Nearest,
+            MagFilter = Filter.Linear,
+            MinFilter = Filter.Linear,
             MipmapMode = SamplerMipmapMode.Nearest,
             AddressModeU = SamplerAddressMode.ClampToBorder,
             AddressModeV = SamplerAddressMode.ClampToBorder,

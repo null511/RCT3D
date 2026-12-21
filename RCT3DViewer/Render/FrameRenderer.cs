@@ -702,6 +702,9 @@ internal sealed unsafe partial class FrameRenderer(
         primaryReadIndex = 0;
         var compositeOutput = deferredTargets.Primary(primaryReadIndex).Image;
         BeginPostWrite(commandBuffer, compositeOutput, primaryInitialized[primaryReadIndex], PrimaryReaderStages);
+        var weatherDepthSet = resources.WeatherGraphicsResources!.DepthDescriptorSet;
+        Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
+            2, 1, in weatherDepthSet, 0, null);
         deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;

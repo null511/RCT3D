@@ -27,6 +27,8 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
     private Pipeline snowPipeline;
     private bool disposed;
 
+    public DescriptorSet DepthDescriptorSet => depthSet;
+
     public WeatherGraphicsResources(VulkanDeviceContext context, CommandPool commandPool, RenderPass renderPass,
         DescriptorSetLayout uniformLayout, WeatherDepthTargets depthTargets)
     {
@@ -254,6 +256,17 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         }
     }
 
+    public static DescriptorSetLayout CreateDepthDescriptorLayout(VulkanDeviceContext context)
+    {
+        var bindings = stackalloc DescriptorSetLayoutBinding[2] {
+            new() { Binding = 0, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit },
+            new() { Binding = 1, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit | ShaderStageFlags.ComputeBit },
+        };
+        var info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 2, PBindings = bindings };
+        Check(context.Api.CreateDescriptorSetLayout(context.LogicalDevice, in info, null, out var layout), "weather depth descriptor layout");
+        return layout;
+    }
+
     private void CreateDescriptors()
     {
         var vk = context.Api;
@@ -266,14 +279,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
             var info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 2, PBindings = bindings };
             Check(vk.CreateDescriptorSetLayout(device, in info, null, out textureLayout), "weather texture descriptor layout");
         }
-        var depthBindings = new[] {
-            new DescriptorSetLayoutBinding { Binding = 0, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
-            new DescriptorSetLayoutBinding { Binding = 1, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
-        };
-        fixed (DescriptorSetLayoutBinding* bindings = depthBindings) {
-            var info = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 2, PBindings = bindings };
-            Check(vk.CreateDescriptorSetLayout(device, in info, null, out depthLayout), "weather depth descriptor layout");
-        }
+        depthLayout = CreateDepthDescriptorLayout(context);
         var sizes = new[] {
             new DescriptorPoolSize { Type = DescriptorType.SampledImage, DescriptorCount = 3 },
             new DescriptorPoolSize { Type = DescriptorType.Sampler, DescriptorCount = 2 },

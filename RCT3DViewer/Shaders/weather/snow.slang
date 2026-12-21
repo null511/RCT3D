@@ -1,9 +1,18 @@
-import lib.weather;
 import lib.common;
 import lib.shadow;
 import lib.sky;
 import lib.sky_transmit;
 import lib.sky_irradiance;
+import lib.uniforms;
+import lib.weather;
+
+[[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
+[[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
+//[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
+[[vk::binding(0, 1)]] Texture2D<float4> weatherTextures[2];
+[[vk::binding(1, 1)]] SamplerState weatherSampler;
+[[vk::binding(0, 2)]] Texture2D<float> weatherDepth;
+[[vk::binding(1, 2)]] SamplerState weatherDepthSampler;
 
 [[vk::binding(1, 3)]] SamplerState skySampler;
 [[vk::binding(2, 3)]] Texture2DArray<float> snowShadowDepth;
@@ -14,7 +23,13 @@ import lib.sky_irradiance;
 [shader("vertex")]
 WeatherVertexOutput vertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
-	return getWeatherVertex(vertexId, instanceId);
+    WeatherVertexOutput output;
+    output.worldPosition = getWeatherVertex(vertexId, instanceId, cameraUniforms.cameraPosition.xyz, output.texCoord, output.planeNormal);
+    output.position = mul(float4(output.worldPosition, 1.0), cameraUniforms.viewProjection);
+
+    output.position.xy += (sceneUniforms.taa_jitter / sceneUniforms.renderDimensions) * (2.0 * output.position.w);
+
+    return output;
 }
 
 [shader("fragment")]
@@ -25,7 +40,7 @@ float4 fragmentMain(WeatherVertexOutput input)
 
 	float cameraDistance;
 	float3 viewDirection;
-	float alpha = getWeatherAlpha(input, particleMask, saturate(weatherUniforms.snowFraction), cameraDistance, viewDirection);
+	float alpha = getWeatherAlpha(input, cameraUniforms.cameraPosition.xyz, particleMask, saturate(weatherUniforms.snowFraction), cameraDistance, viewDirection);
 
     if (alpha < 1.0 / 255.0) discard;
 

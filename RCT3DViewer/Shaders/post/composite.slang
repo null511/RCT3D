@@ -11,10 +11,11 @@ import lib.sky_transmit;
 import lib.sky_view;
 import lib.sky_irradiance;
 import lib.shadow;
+import lib.weather;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
-[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
+//[[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 //[[vk::binding(3, 0)]] ConstantBuffer<ShadowUniforms> shadowUniforms;
 
 [[vk::binding(0, 1)]] Texture2D<float4> defer_albedo;
@@ -58,6 +59,23 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float metalness = specularMap.g;
         float sss = specularMap.b;
         float emission = fract(specularMap.a);
+        float3 f0 = lerp(0.04, albedo, metalness);
+
+        // weather
+        float weatherOcclusion = weatherUniforms.mapReady > 0.5 ? getWeatherOcclusion(worldPosition) : 0.0;
+        float upF = max(texNormal.y, 0.0);
+
+        // disable weather for billboards
+        // TODO: this is a quick hack! we need a mask that includes vehicles too
+        if (geoNormal.y == 0.0 && texNormal.y == 1.0) upF = 0.0;
+
+        // rain
+        float wetness = weatherUniforms.precipitation * upF * (1.0 - weatherOcclusion);
+        albedo = pow(albedo * (1.0 - 0.15 * wetness), 1.0 + wetness);
+
+        // snow
+        float snowF = weatherUniforms.snowFraction * upF * (1.0 - weatherOcclusion);
+        albedo = lerp(albedo, float3(1.0), saturate(snowF));
 
         float3 sunDir = normalize(sceneUniforms.sunDirection.xyz);
         float shadowVisibility = 1.0;
@@ -93,7 +111,6 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float smoothness = 1.0 - roughness;
         //smoothness = pow2(smoothness);
 
-        float3 f0 = lerp(0.04, albedo, metalness);
         float3 fresnel_sun = FresnelSchlick(sun_HoV, f0);
         float distribution = DistributionGgx(sun_NoH, roughness);
         float geometry = GeometrySchlickGgx(NoV, roughness) * GeometrySchlickGgx(sun_NoL, roughness);

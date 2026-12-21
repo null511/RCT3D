@@ -25,8 +25,8 @@ internal sealed unsafe partial class FrameRenderer
             cameraPosition.Z + (cameraPosition.Y - WeatherReferenceHeight) * slope.Y);
         var tileX = (int)MathF.Floor(projected.X / WorldUnits.TileSize);
         var tileY = (int)MathF.Floor(projected.Y / WorldUnits.TileSize);
-        if (!wet)
-            return new WeatherMapPlan(weatherMapCommitted, false, weatherMapViewProjection, weatherMapCenter);
+        if (!wet && weatherMapCommitted)
+            return new WeatherMapPlan(true, false, weatherMapViewProjection, weatherMapCenter);
 
         var refresh = !weatherMapCommitted || tileX != weatherMapTileX || tileY != weatherMapTileY || slope != weatherMapSlope;
         if (!refresh)
@@ -74,7 +74,7 @@ internal sealed unsafe partial class FrameRenderer
         RecordImageBarrier(commandBuffer, depthTargets.Image,
             weatherDepthInitialized ? ImageLayout.DepthStencilReadOnlyOptimal : ImageLayout.Undefined,
             ImageLayout.DepthStencilAttachmentOptimal,
-            weatherDepthInitialized ? PipelineStageFlags.FragmentShaderBit : PipelineStageFlags.TopOfPipeBit,
+            weatherDepthInitialized ? PipelineStageFlags.FragmentShaderBit | PipelineStageFlags.ComputeShaderBit : PipelineStageFlags.TopOfPipeBit,
             weatherDepthInitialized ? AccessFlags.ShaderReadBit : AccessFlags.None,
             PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
             AccessFlags.DepthStencilAttachmentWriteBit, ImageAspectFlags.DepthBit);

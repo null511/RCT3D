@@ -48,21 +48,21 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
     float cosTheta = dot(localViewDir, localSunDir);
     float miePhaseValue = getMiePhase(cosTheta);
-    float rayleighPhaseValue = getRayleighPhase(-cosTheta);
+    //float rayleighPhaseValue = getRayleighPhase(-cosTheta);
 
-    float mieScattering;
-    float3 rayleighScattering, extinction;
-    getScatteringValues(sky_viewPos, rayleighScattering, mieScattering, extinction);
+    float altitude_KM = getSkyAltitudeKM(sky_viewPos);
+    MieSample mie = MieSample.build(altitude_KM);
+    mie = mie * (0.000001 * (weatherUniforms.precipitation * 666.0 + 1.0));
 
-    float density = 0.000001 * (weatherUniforms.precipitation * 666.0 + 1.0);
+    float extinction = mie.scattering + mie.absorption;
 
     float stepDist = traceDistance / VL_SampleCount;
-    float3 sampleTransmittance = exp(-density * stepDist * extinction);
+    float sampleTransmittance = exp(-stepDist * extinction);
 
     float dither = IGN::getAnimated(globalPos, sceneUniforms.frameCounter);
 
     float3 scattering = 0.0;
-    float3 transmittance = 1.0;
+    float transmittance = 1.0;
 
     for (int i = 0; i < VL_SampleCount; i++) {
         float stepF = (i + dither) / VL_SampleCount;
@@ -83,9 +83,9 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         }
 
         float3 skyLightTransmittance = skyLight * shadowF;
-        float3 rayleighInScattering = rayleighScattering * (rayleighPhaseValue * skyLightTransmittance + psiMS);
-        float3 mieInScattering = mieScattering * (miePhaseValue * skyLightTransmittance + psiMS);
-        float3 inScattering = (rayleighInScattering + mieInScattering);
+        //float3 rayleighInScattering = rayleighScattering * (rayleighPhaseValue * skyLightTransmittance + psiMS);
+        float3 mieInScattering = mie.scattering * (miePhaseValue * skyLightTransmittance + psiMS);
+        float3 inScattering = mieInScattering;// (rayleighInScattering + mieInScattering);
 
         float3 scatteringIntegral = (inScattering - inScattering * sampleTransmittance) / extinction;
 

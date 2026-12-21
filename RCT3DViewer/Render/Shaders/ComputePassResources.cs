@@ -11,6 +11,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
     private readonly DescriptorSetLayout _uniformDescriptorSetLayout;
 
     private DescriptorPool descriptorPool;
+    private DescriptorSetLayout weatherDepthLayout;
     private Sampler _sampler;
     private Sampler _comparisonSampler;
     private DescriptorSet[] _descriptorSets = Array.Empty<DescriptorSet>();
@@ -314,7 +315,11 @@ internal sealed unsafe class ComputePassResources : IDisposable
                     throw new Exception($"Failed to create {shaderName} compute shader module.");
             }
 
-            var descriptorLayouts = new[] { _uniformDescriptorSetLayout, _descriptorSetLayout };
+            if (shaderName == "post/composite")
+                weatherDepthLayout = WeatherGraphicsResources.CreateDepthDescriptorLayout(context);
+            var descriptorLayouts = weatherDepthLayout.Handle != 0
+                ? new[] { _uniformDescriptorSetLayout, _descriptorSetLayout, weatherDepthLayout }
+                : new[] { _uniformDescriptorSetLayout, _descriptorSetLayout };
 
             fixed (DescriptorSetLayout* descriptorLayoutsPointer = descriptorLayouts) {
                 var layoutInfo = new PipelineLayoutCreateInfo {
@@ -387,6 +392,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
         if (_sampler.Handle != 0) vk.DestroySampler(device, _sampler, null);
         if (_comparisonSampler.Handle != 0) vk.DestroySampler(device, _comparisonSampler, null);
         if (ownsPipeline && _descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
+        if (weatherDepthLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, weatherDepthLayout, null);
 
         Pipeline = default;
         PipelineLayout = default;

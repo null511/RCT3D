@@ -45,7 +45,7 @@ internal sealed class ViewerUiController(
     private float _smoothedSnowFraction;
     private int _manualWeatherKind;
     private float _windDirectionDegrees = 132.0f;
-    private float _windStrength = 0.10f;
+    private float _windStrength = 0.33f;
     private double _weatherAnimationSeconds;
     private float _manualGloom;
     private float? _gameTimeOfDayHours;

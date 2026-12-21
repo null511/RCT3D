@@ -47,22 +47,52 @@ float rayIntersectSphere(const in float3 center, const in float3 direction, cons
     return -b - sqrt(discr);
 }
 
+struct MieSample {
+    float scattering;
+    float absorption;
+
+    static MieSample build(float altitude_KM) {
+        float mieDensity = exp(-altitude_KM / 1.2);
+        return MieSample(mieScatteringBase, mieAbsorptionBase) * mieDensity;
+    }
+};
+
+static MieSample operator *(const MieSample a, const float b) {
+    return MieSample(a.scattering * b, a.absorption * b);
+}
+
+struct RayleighSample {
+    float3 scattering;
+    float3 absorption;
+
+    static RayleighSample build(float altitude_KM) {
+        float rayleighDensity = exp(-altitude_KM / 8.0);
+        return RayleighSample(rayleighScatteringBase * rayleighDensity, rayleighAbsorptionBase * rayleighDensity);
+    }
+};
+
+float getSkyAltitudeKM(float3 pos) {
+    return (length(pos) - GroundRadius_MM) * 1000.0;
+}
+
+void getScatteringValues(float3 pos, out RayleighSample rayleigh, out MieSample mie, out float3 ozoneAbsorption) {
+    float altitude_KM = getSkyAltitudeKM(pos);
+
+    rayleigh = RayleighSample.build(altitude_KM);
+    mie = MieSample.build(altitude_KM);
+
+    ozoneAbsorption = ozoneAbsorptionBase * max(0.0, 1.0 - abs(altitude_KM - 25.0) / 15.0);
+}
+
 void getScatteringValues(float3 pos, out float3 rayleighScattering, out float mieScattering, out float3 extinction) {
-    float altitude_KM = (length(pos) - GroundRadius_MM) * 1000.0;
+    MieSample mie;
+    RayleighSample rayleigh;
+    float3 ozoneAbsorption;
+    getScatteringValues(pos, rayleigh, mie, ozoneAbsorption);
 
-    // Note: Paper gets these switched up.
-    float rayleighDensity = exp(-altitude_KM / 8.0);
-    float mieDensity = exp(-altitude_KM / 1.2);
-
-    rayleighScattering = rayleighScatteringBase * rayleighDensity;
-    float rayleighAbsorption = rayleighAbsorptionBase * rayleighDensity;
-
-    mieScattering = mieScatteringBase * mieDensity;
-    float mieAbsorption = mieAbsorptionBase * mieDensity;
-
-    float3 ozoneAbsorption = ozoneAbsorptionBase * max(0.0, 1.0 - abs(altitude_KM - 25.0) / 15.0);
-
-    extinction = rayleighScattering + rayleighAbsorption + mieScattering + mieAbsorption + ozoneAbsorption;
+    mieScattering = mie.scattering;
+    rayleighScattering = rayleigh.scattering;
+    extinction = rayleigh.scattering + rayleigh.absorption + mie.scattering + mie.absorption + ozoneAbsorption;
 }
 
 float getMiePhase(float cosTheta) {
