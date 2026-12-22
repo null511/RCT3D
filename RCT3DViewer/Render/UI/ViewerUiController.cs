@@ -33,6 +33,7 @@ internal sealed class ViewerUiController(
     private const float WeatherSmoothingTimeSeconds = 1.0f;
     private const float WetnessRiseTimeSeconds = 3.0f;
     private const float WetnessDecayTimeSeconds = 15.0f;
+    private const double WindCycleSeconds = 120.0;
 
     private bool _showParkLoadError;
     private string? _uiSpriteError;
@@ -222,7 +223,7 @@ internal sealed class ViewerUiController(
         var elapsed = Math.Max(deltaTime, 0.0);
         _weatherAnimationSeconds = (_weatherAnimationSeconds + elapsed) % 1000000.0;
         if (isPaused == false)
-            _windAnimation = (_windAnimation + elapsed) % 1.0;
+            _windAnimation = (_windAnimation + elapsed / WindCycleSeconds) % 1.0;
         var weatherBlend = 1.0f - MathF.Exp(-(float)elapsed / WeatherSmoothingTimeSeconds);
         var targetPrecipitation = TargetPrecipitation;
         _smoothedPrecipitation += (targetPrecipitation - _smoothedPrecipitation) * weatherBlend;

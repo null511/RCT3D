@@ -112,7 +112,12 @@ internal sealed class TreeSceneryMeshBuilder(VegetationBuilder assets)
                 Regions.Add(region, regionBuilder);
             }
 
-            regionBuilder.Add(new ModelInstance(transform), TransformBounds(meshBounds, transform));
+            var bounds = TransformBounds(meshBounds, transform);
+            // Covers the 0.37-height shader displacement bound, with a small rounding margin.
+            var windExtent = 0.38f * MathF.Max(0.0f, bounds.Max.Y - transform.Translation.Y);
+            var windPadding = new Vector3(windExtent, 0.0f, windExtent);
+            bounds = new AxisAlignedBounds(bounds.Min - windPadding, bounds.Max + windPadding);
+            regionBuilder.Add(new ModelInstance(transform), bounds);
         }
     }
 

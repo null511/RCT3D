@@ -126,7 +126,24 @@ float getWeatherOcclusion(const in float3 worldPos, const in float dither) {
 }
 
 float2 getWindOffset(float3 originPos, float3 vertexPos) {
-    float windPhase = hash13(originPos);
-    float windTime = sin((weatherUniforms.windAnimation + windPhase) * (2.0 * PI));
-    return 0.3 * weatherUniforms.windStrength * vertexPos.y * windTime * weatherUniforms.windSlope;
+    float slopeLength = length(weatherUniforms.windSlope);
+    if (weatherUniforms.windStrength <= 0.0 || slopeLength <= 0.000001) return float2(0.0, 0.0);
+
+    float2 direction = weatherUniforms.windSlope / slopeLength;
+    float2 crosswind = float2(-direction.y, direction.x);
+
+    float time = weatherUniforms.windAnimation * (2.0 * PI);
+    float seed = hash13(originPos);
+    float phase = seed * (2.0 * PI);
+    float variation = 0.8 + 0.2 * seed;
+
+    float gustPhase = dot(originPos.xz, direction) * 0.10;
+    float gust = 0.75 + 0.125 * (sin(4.0 * time - gustPhase) + sin(7.0 * time - gustPhase * 0.7));
+    float downwind = 0.05 + variation * gust * (0.165 * sin(57.0 * time + phase)
+        + 0.105 * sin(87.0 * time + phase * 1.7));
+    float sideways = variation * (0.12 * sin(39.0 * time + phase * 0.7)
+        + 0.06 * sin(93.0 * time + phase * 1.3));
+
+    // The total horizontal offset is bounded by 0.37 times the height and strength.
+    return 0.5 * max(vertexPos.y, 0.0) * weatherUniforms.windStrength * (direction * downwind + crosswind * sideways);
 }
