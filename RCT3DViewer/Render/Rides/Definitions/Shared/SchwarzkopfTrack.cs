@@ -16,6 +16,8 @@ internal class SchwarzkopfTrack
 
     private const float BraceHalfThickness = 0.03f;
 
+    public const float CenterlineHeightOffset = 0.5f;
+
     private static readonly TrackRailSpecularData railSpecular = new(100, 0);
 
 
@@ -28,35 +30,34 @@ internal class SchwarzkopfTrack
         var railQuality = Math.Max(5 - lod, 3);
         var spineQuality = Math.Max(6 - lod, 4);
 
-        // left
+        // left rail
         part.AppendRailPart.Circle(-RailSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
-        // right
+        // right rail
         part.AppendRailPart.Circle( RailSeparation, RailCenterY, RailRadius, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Alternate;
             shape.Specular = railSpecular;
         });
 
-        // center
-        part.AppendRailPart.Circle(0.00f, -0.07f, 0.14f, spineQuality, shape => {
+        // center spine
+        part.AppendRailPart.Circle(0.0f, -0.11f, 0.18f, spineQuality, shape => {
             shape.Swatch = TrackRailSwatch.Main;
             shape.Specular = railSpecular;
         });
 
         if (lod < 2) {
-            var builder = new BraceMeshBuilder();
-
-            AppendBraceFace(builder, false);
-            AppendBraceFace(builder, true);
-            AppendBraceEdges(builder);
-
-            part.BraceParts.Add(builder.Build(shape => {
+            // braces
+            part.AppendBracePart.Build(builder => {
+                AppendBraceFace(builder, false);
+                AppendBraceFace(builder, true);
+                AppendBraceEdges(builder);
+            }, shape => {
                 shape.Swatch = TrackRailSwatch.Main;
                 shape.Specular = railSpecular;
-            }));
+            });
 
             if (track.HasChainLift != 0) {
                 // lift

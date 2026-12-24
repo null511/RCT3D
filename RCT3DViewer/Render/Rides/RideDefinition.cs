@@ -39,6 +39,7 @@ internal abstract class RideDefinition(RctRideType rideType)
     /// </summary>
     protected bool SmoothMovement = false;
 
+
     public TrackRideConfiguration Build()
     {
         var trackShapesByType = new ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift, int Lod), TrackPart>();

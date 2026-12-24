@@ -41,7 +41,7 @@ internal sealed class RideViewpointRenderer
                 activeRegions.Add(region);
 
             foreach (var seat in pose.Definition.Seats) {
-                var rotation = seat.RotationMatrix * pose.Rotation;
+                var rotation = seat.RotationMatrix * pose.ModelRotation;
                 var x = Vector3.TransformNormal(Vector3.UnitX * AxisLength, rotation);
                 var y = Vector3.TransformNormal(Vector3.UnitY * AxisLength, rotation);
                 var z = Vector3.TransformNormal(Vector3.UnitZ * AxisLength, rotation);

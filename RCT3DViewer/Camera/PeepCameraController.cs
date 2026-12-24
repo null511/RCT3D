@@ -69,8 +69,11 @@ internal sealed class PeepCameraController(CameraManager camera, CameraOrientati
             rideCameraRideId = rideId;
         }
 
-        var lookForward = Vector3.TransformNormal(Vector3.UnitZ, rotation);
-        var localForward = Vector3.TransformNormal(lookForward, Matrix4x4.Transpose(pose.Rotation));
+        var seat = seatIndex < pose.Definition.Seats.Length ? pose.Definition.Seats[seatIndex] : default;
+        var seatLocalRotation = seat.RotationMatrix * pose.Definition.ModelRotation;
+        var seatRotation = seat.RotationMatrix * pose.ModelRotation;
+        var lookForward = Vector3.TransformNormal(Vector3.UnitZ, seatLocalRotation * rotation);
+        var localForward = Vector3.TransformNormal(lookForward, Matrix4x4.Transpose(seatRotation));
         var lookAheadYaw = MathF.Atan2(localForward.X, localForward.Z) * 180.0f / MathF.PI;
         var lookAheadPitch = MathF.Asin(Math.Clamp(localForward.Y, -1.0f, 1.0f)) * 180.0f / MathF.PI;
 
@@ -82,8 +85,7 @@ internal sealed class PeepCameraController(CameraManager camera, CameraOrientati
             rideLookAheadPitch = lookAheadPitch;
         }
 
-        var seat = seatIndex < pose.Definition.Seats.Length ? pose.Definition.Seats[seatIndex] : default;
-        orientation.BaseRotation = seat.RotationMatrix * pose.Rotation;
+        orientation.BaseRotation = seatRotation;
         orientation.Update(camera);
         rideCameraAttached = true;
         camera.Position = pose.GetCameraPosition(seat.Position);

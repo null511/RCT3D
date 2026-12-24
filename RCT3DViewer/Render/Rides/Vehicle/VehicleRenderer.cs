@@ -132,7 +132,7 @@ internal sealed class VehicleRenderer
         public ReadOnlySpan<ModelRegionRange> RegionBatches => regionBatches.AsSpan(0, regionBatchCount);
 
         public Matrix4x4 GetTransform(VehiclePose pose) =>
-            Model.Definition.ModelRotation * pose.Rotation * Matrix4x4.CreateTranslation(pose.Position);
+            pose.ModelRotation * Matrix4x4.CreateTranslation(pose.Position);
 
         public void AddPose(RenderRegionCoordinate coordinate, VehiclePose pose, AxisAlignedBounds bounds)
         {

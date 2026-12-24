@@ -29,7 +29,7 @@ internal sealed unsafe partial class FrameRenderer(
     private const float WeatherReferenceHeight = 112.0f;
     private const float WeatherMapMinimumHeight = -32.0f;
     private const float WeatherMapMaximumHeight = 256.0f;
-    private const float WeatherMapExtent = 96.0f;
+    private const float WeatherMapExtent = 192.0f;
 
     private readonly List<ParkRenderRegion> visibleWaterRegions = new();
     private readonly WaterRegionDepthComparer waterRegionDepthComparer = new();

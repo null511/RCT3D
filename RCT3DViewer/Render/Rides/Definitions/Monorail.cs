@@ -34,7 +34,7 @@ internal class Monorail : RideDefinition
 
         var part = new TrackPart();
 
-        if (lod == 0) {
+        if (lod < 2) {
             AppendMain([
                 new Vector2( beamHalfWidth, -beamHalfHeight),
                 new Vector2( beamHalfWidth, -0.10f),

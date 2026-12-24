@@ -143,6 +143,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
     public void LogUsage()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
         if (!_initialized)
             throw new InvalidOperationException("Model texture heap has not been initialized.");
 
@@ -206,6 +207,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
     {
         var vk = _context.Api;
         var device = _context.LogicalDevice;
+
         var imageBinding = new DescriptorSetLayoutBinding {
             Binding = 0,
             DescriptorType = DescriptorType.SampledImage,
@@ -259,7 +261,11 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         Check(vk.AllocateDescriptorSets(device, in imageAllocateInfo, out var imageSet), "model texture heap descriptor set");
         DescriptorSet = imageSet;
 
-        var samplerPoolSize = new DescriptorPoolSize { Type = DescriptorType.Sampler, DescriptorCount = 1 };
+        var samplerPoolSize = new DescriptorPoolSize {
+            Type = DescriptorType.Sampler,
+            DescriptorCount = 1,
+        };
+
         var samplerPoolInfo = new DescriptorPoolCreateInfo {
             SType = StructureType.DescriptorPoolCreateInfo,
             MaxSets = 1,
@@ -339,6 +345,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         Image image = default;
         DeviceMemory memory = default;
         ImageView view = default;
+
         try {
             AllocateBuffer(byteCount, out stagingBuffer, out stagingMemory);
             void* mapped;

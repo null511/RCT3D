@@ -5,7 +5,8 @@ import lib.uniforms;
 import lib.hash;
 
 static const int Weather_PcfSamples = 3;
-static const float Weather_PixelRadius = 2.0 / 512.0;
+static const float Weather_Resolution = 1024.0;
+static const float Weather_PixelRadius = 2.0 / Weather_Resolution;
 
 [[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
 [[vk::binding(0, 2)]] Texture2D<float> weatherDepth;

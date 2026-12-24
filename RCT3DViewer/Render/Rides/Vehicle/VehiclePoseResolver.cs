@@ -17,7 +17,9 @@ internal readonly record struct VehiclePose(
     public float LookAheadDistanceNative { get; init; }
     public float BodyYawRadians { get; init; }
 
-    public Vector3 GetCameraPosition(Vector3 offset) => Position + Vector3.TransformNormal(offset, Rotation);
+    public Matrix4x4 ModelRotation => Definition.ModelRotation * Rotation;
+
+    public Vector3 GetCameraPosition(Vector3 offset) => Position + Vector3.TransformNormal(offset, ModelRotation);
 }
 
 internal sealed class VehiclePoseResolver

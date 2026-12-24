@@ -5,6 +5,16 @@ namespace RCT3D.Render.Rides;
 
 internal class BracePartBuilder(List<TrackBracePart> braces)
 {
+    public TrackBracePart Build(Action<BraceMeshBuilder> buildAction, Action<TrackBracePart>? partAction = null)
+    {
+        var builder = new BraceMeshBuilder();
+        buildAction(builder);
+
+        var part = builder.Build(partAction);
+        braces.Add(part);
+        return part;
+    }
+
     public TrackBracePart Box(Vector3[] points, Action<TrackBracePart>? partAction = null)
     {
         ArgumentNullException.ThrowIfNull(points);
@@ -12,50 +22,14 @@ internal class BracePartBuilder(List<TrackBracePart> braces)
         if (points.Length != 8)
             throw new ArgumentException("A box requires exactly eight points.", nameof(points));
 
-        var a = points[0];
-        var b = points[1];
-        var c = points[2];
-        var d = points[3];
-        var e = points[4];
-        var f = points[5];
-        var g = points[6];
-        var h = points[7];
-
-        var vertices = new TrackBraceVertex[24];
-        var indices = new uint[36];
-        var nextVertex = 0;
-
-        AddFace(a, b, c, d);
-        AddFace(e, h, g, f);
-        AddFace(a, e, f, b);
-        AddFace(d, c, g, h);
-        AddFace(a, d, h, e);
-        AddFace(b, f, g, c);
-
-        var part = new TrackBracePart(vertices, indices);
-        partAction?.Invoke(part);
-        braces.Add(part);
-        return part;
-
-        void AddFace(Vector3 first, Vector3 second, Vector3 third, Vector3 fourth) {
-            var normal = Vector3.Normalize(Vector3.Cross(second - first, third - first));
-            var vertexOffset = nextVertex;
-            var indexOffset = vertexOffset / 4 * 6;
-
-            vertices[vertexOffset] = new TrackBraceVertex(first, normal);
-            vertices[vertexOffset + 1] = new TrackBraceVertex(second, normal);
-            vertices[vertexOffset + 2] = new TrackBraceVertex(third, normal);
-            vertices[vertexOffset + 3] = new TrackBraceVertex(fourth, normal);
-
-            indices[indexOffset] = (uint)vertexOffset;
-            indices[indexOffset + 1] = (uint)(vertexOffset + 2);
-            indices[indexOffset + 2] = (uint)(vertexOffset + 1);
-            indices[indexOffset + 3] = (uint)vertexOffset;
-            indices[indexOffset + 4] = (uint)(vertexOffset + 3);
-            indices[indexOffset + 5] = (uint)(vertexOffset + 2);
-
-            nextVertex += 4;
-        }
+        return Build(builder => {
+            builder.AppendQuad(points[0], points[1], points[2], points[3]);
+            builder.AppendQuad(points[4], points[7], points[6], points[5]);
+            builder.AppendQuad(points[0], points[4], points[5], points[1]);
+            builder.AppendQuad(points[3], points[2], points[6], points[7]);
+            builder.AppendQuad(points[0], points[3], points[7], points[4]);
+            builder.AppendQuad(points[1], points[5], points[6], points[2]);
+        }, partAction);
     }
 
     public TrackBracePart Box(Vector3 center, Vector3 halfSize, Action<TrackBracePart>? partAction = null)

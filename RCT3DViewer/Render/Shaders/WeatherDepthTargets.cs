@@ -4,7 +4,7 @@ namespace RCT3D.Render.Shaders;
 
 internal sealed unsafe class WeatherDepthTargets : IDisposable
 {
-    public const uint Resolution = 512;
+    public const uint Resolution = 1024;
     private readonly VulkanDeviceContext context;
     private Image image;
     private DeviceMemory memory;

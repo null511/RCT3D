@@ -10,7 +10,7 @@ internal sealed class LIMLaunchedRollerCoaster : RideDefinition
     public LIMLaunchedRollerCoaster() : base(RctRideType.LIMLaunchedRollerCoaster)
     {
         SmoothMovement = true;
-        CenterlineHeightOffset = 0.5f;
+        CenterlineHeightOffset = SchwarzkopfTrack.CenterlineHeightOffset;
 
         SupportStyle = RideSupportStyle.MetalTubes;
 
