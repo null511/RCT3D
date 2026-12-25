@@ -1,0 +1,7 @@
+{
+	"light": {
+		"offset": [ 0, 1.6, 0 ],
+		"color": "#B1AD94",
+		"range": 12
+	}
+}

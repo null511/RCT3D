@@ -708,6 +708,9 @@ internal sealed unsafe partial class FrameRenderer(
         var weatherDepthSet = resources.WeatherGraphicsResources!.DepthDescriptorSet;
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
             2, 1, in weatherDepthSet, 0, null);
+        var staticLightSet = resources.StaticLights!.DescriptorSet;
+        Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
+            3, 1, in staticLightSet, 0, null);
         deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;
@@ -756,10 +759,11 @@ internal sealed unsafe partial class FrameRenderer(
             && (waterResources.IndexCount > 0 || waterResources.TrackIndexCount > 0)) {
             Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, waterResources.Pipeline);
 
-            var waterDescriptorSets = stackalloc DescriptorSet[2];
+            var waterDescriptorSets = stackalloc DescriptorSet[3];
             waterDescriptorSets[0] = uniformDescriptorSet;
             waterDescriptorSets[1] = waterResources.SkyDescriptorSet;
-            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, waterResources.PipelineLayout, 0, 2, waterDescriptorSets, 0, null);
+            waterDescriptorSets[2] = resources.StaticLights!.DescriptorSet;
+            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, waterResources.PipelineLayout, 0, 3, waterDescriptorSets, 0, null);
 
             // Terrain water cannot visibly overlap itself or appear in front of track water.
             if (waterResources.IndexCount > 0) {
@@ -805,9 +809,11 @@ internal sealed unsafe partial class FrameRenderer(
         if (visibleTranslucentScenery.Count > 0) {
             translucentSceneryDepthComparer.CameraPosition = cameraPosition;
             visibleTranslucentScenery.Sort(translucentSceneryDepthComparer);
-            var skySet = geometry.WaterGraphicsResources!.SkyDescriptorSet;
+            var forwardSets = stackalloc DescriptorSet[2];
+            forwardSets[0] = geometry.WaterGraphicsResources!.SkyDescriptorSet;
+            forwardSets[1] = resources.StaticLights!.DescriptorSet;
             var pipelineLayout = visibleTranslucentScenery[0].Resources.PipelineLayout;
-            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 1, in skySet, 0, null);
+            Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 2, forwardSets, 0, null);
             var translucentDescriptorsBound = false;
             foreach (var batch in visibleTranslucentScenery) {
                 batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled);

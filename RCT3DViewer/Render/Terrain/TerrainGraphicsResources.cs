@@ -337,7 +337,7 @@ internal sealed unsafe class TerrainGraphicsResources(
         var descriptorLayouts = useTrackVertexColor
             ? new[] { uniformDescriptorSetLayout }
             : forwardLightingLayout.Handle != 0
-                ? new[] { uniformDescriptorSetLayout, _sharedModelMaterialDescriptorSetLayout, _sharedModelSamplerDescriptorSetLayout, forwardLightingLayout }
+                ? new[] { uniformDescriptorSetLayout, _sharedModelMaterialDescriptorSetLayout, _sharedModelSamplerDescriptorSetLayout, forwardLightingLayout, context.WaterPipeline!.StaticLightDescriptorSetLayout }
             : _sharedModelMaterialDescriptorSetLayout.Handle != 0
                 ? new[] { uniformDescriptorSetLayout, _sharedModelMaterialDescriptorSetLayout, _sharedModelSamplerDescriptorSetLayout }
                 : new[] { uniformDescriptorSetLayout, _descriptorSetLayout };

@@ -100,14 +100,24 @@ float getWeatherOcclusion(float3 worldPos) {
     return smoothstep(blockerDepth + contactBias, blockerDepth + contactBias + 0.00018, mapPosition.z);
 }
 
-float getWeatherOcclusion(const in float3 worldPos, const in float dither) {
+float getWeatherOcclusion(const in float3 worldPos, const in float3 geoNormal, const in float dither) {
     float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
     float3 mapPosition = projected.xyz / projected.w;
     float2 mapUv = mapPosition.xy * 0.5 + 0.5;
 
     if (any(mapUv < 0.0) || any(mapUv > 1.0) || mapPosition.z < 0.0 || mapPosition.z > 1.0) return 0.0;
 
-    const float bias = 0.00012;
+    const float bias = 0.00048;
+
+    float4 projectedUp = mul(float4(0.0, 1.0, 0.0, 0.0), weatherUniforms.mapViewProjection);
+    float2 mapSlope = projectedUp.xy * (0.5 * weatherUniforms.mapParameters.x);
+    float planeDenominator = geoNormal.y - dot(geoNormal.xz, mapSlope);
+    float2 depthGradient = 0.0;
+
+    // A receiver nearly parallel to the weather rays has no stable projected plane.
+    if (abs(planeDenominator) > 0.05 * length(float3(mapSlope.x, 1.0, mapSlope.y))) {
+        depthGradient = geoNormal.xz * (-projectedUp.z * weatherUniforms.mapParameters.x / planeDenominator);
+    }
 
     float2x2 rotation = GetRandomRotation(fract(dither));
 
@@ -119,8 +129,9 @@ float getWeatherOcclusion(const in float3 worldPos, const in float dither) {
         float2 pcfDiskOffset = r * float2(cos(theta), sin(theta));
         float2 pixelOffset = mul(rotation, pcfDiskOffset) * Weather_PixelRadius;
         float2 samplePos = mapUv + pixelOffset;
+        float sampleDepth = mapPosition.z + dot(depthGradient, pixelOffset) - bias;
 
-        occlusionFinal += 1.0 - weatherDepth.SampleCmpLevelZero(weatherDepthComparisonSampler, samplePos, mapPosition.z - bias);
+        occlusionFinal += 1.0 - weatherDepth.SampleCmpLevelZero(weatherDepthComparisonSampler, samplePos, sampleDepth);
     }
 
     return occlusionFinal / Weather_PcfSamples;

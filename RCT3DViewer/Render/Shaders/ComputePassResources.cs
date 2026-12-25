@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
+using RCT3D.Render.StaticLighting;
 
 namespace RCT3D.Render.Shaders;
 
@@ -12,6 +13,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
 
     private DescriptorPool descriptorPool;
     private DescriptorSetLayout weatherDepthLayout;
+    private DescriptorSetLayout staticLightLayout;
     private Sampler _sampler;
     private Sampler _comparisonSampler;
     private DescriptorSet[] _descriptorSets = Array.Empty<DescriptorSet>();
@@ -315,10 +317,12 @@ internal sealed unsafe class ComputePassResources : IDisposable
                     throw new Exception($"Failed to create {shaderName} compute shader module.");
             }
 
-            if (shaderName == "post/composite")
+            if (shaderName == "post/composite") {
                 weatherDepthLayout = WeatherGraphicsResources.CreateDepthDescriptorLayout(context);
+                staticLightLayout = StaticLightResources.CreateLayout(context);
+            }
             var descriptorLayouts = weatherDepthLayout.Handle != 0
-                ? new[] { _uniformDescriptorSetLayout, _descriptorSetLayout, weatherDepthLayout }
+                ? new[] { _uniformDescriptorSetLayout, _descriptorSetLayout, weatherDepthLayout, staticLightLayout }
                 : new[] { _uniformDescriptorSetLayout, _descriptorSetLayout };
 
             fixed (DescriptorSetLayout* descriptorLayoutsPointer = descriptorLayouts) {
@@ -393,6 +397,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
         if (_comparisonSampler.Handle != 0) vk.DestroySampler(device, _comparisonSampler, null);
         if (ownsPipeline && _descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
         if (weatherDepthLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, weatherDepthLayout, null);
+        if (staticLightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, staticLightLayout, null);
 
         Pipeline = default;
         PipelineLayout = default;

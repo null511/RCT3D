@@ -12,6 +12,7 @@ import lib.sky_view;
 import lib.sky_irradiance;
 import lib.shadow;
 import lib.weather;
+import lib.static_lighting;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -28,6 +29,10 @@ import lib.weather;
 [[vk::binding(9, 1)]] SamplerState linearSampler;
 [[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
 [[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+[[vk::binding(0, 3)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
+[[vk::binding(1, 3)]] StructuredBuffer<StaticLightBin> staticLightBins;
+[[vk::binding(2, 3)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(3, 3)]] StructuredBuffer<uint> staticLightIndices;
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -61,7 +66,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         // weather
         float weatherDither = IGN::getAnimated(globalPos, sceneUniforms.frameCounter);
-        float weatherOcclusion = weatherUniforms.mapReady > 0.5 ? getWeatherOcclusion(worldPosition, weatherDither) : 0.0;
+        float weatherOcclusion = weatherUniforms.mapReady > 0.5 ? getWeatherOcclusion(worldPosition, geoNormal, weatherDither) : 0.0;
         float upF = max(texNormal.y, 0.0);
 
         // disable weather for billboards
@@ -172,6 +177,9 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         if (ao > 0.0) {
             color += specular;
         }
+
+        color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+            worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
 
         // TODO: why does this exist?
         if (normalsMap.x < 0.0)

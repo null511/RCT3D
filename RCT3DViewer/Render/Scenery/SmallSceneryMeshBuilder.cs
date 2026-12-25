@@ -1,6 +1,7 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
 using RCT3D.Simulation;
+using RCT3D.Render.StaticLighting;
 using Serilog;
 using System.Numerics;
 
@@ -10,11 +11,13 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
 {
     private const float OpenRCT2UnitToWorld = WorldUnits.TileSize / 32.0f;
     private readonly Dictionary<ImportedModelMesh, Dictionary<SceneryRenderLayer, PathAccessoryMeshBuilder.BatchBuilder>> batchesByMesh = new(ReferenceEqualityComparer.Instance);
+    public List<StaticPointLight> Lights { get; } = [];
 
     public SmallSceneryBatch[] Build(ReadOnlySpan<RctSmallSceneryData> scenery, ReadOnlySpan<RctPaletteEntry> palette,
         int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
         batchesByMesh.Clear();
+        Lights.Clear();
         if (scenery.IsEmpty) {
             reportProgress?.Invoke(0, 0);
             return [];
@@ -53,6 +56,8 @@ internal sealed class SmallSceneryMeshBuilder(SmallSceneryAssetLibrary assets)
             var position = new Vector3(item.X, item.Z, item.Y) * OpenRCT2UnitToWorld;
             var yaw = item.Direction * (MathF.PI / 2.0f);
             var transform = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
+            if (definition.Metadata.Light is { } light)
+                Lights.Add(new StaticPointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
             var region = new RenderRegionCoordinate(tileX / RenderRegionLayout.RegionSizeInTiles, tileY / RenderRegionLayout.RegionSizeInTiles);
             var colors = (ToColor(palette[item.PrimaryPaletteIndex]), ToColor(palette[item.SecondaryPaletteIndex]), ToColor(palette[item.TertiaryPaletteIndex]));
 

@@ -1,5 +1,6 @@
 using RCT3D.Interop.Models;
 using RCT3D.Simulation;
+using RCT3D.Render.StaticLighting;
 using Serilog;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -14,11 +15,13 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
     private const byte EdgeNorthWest = 3;
 
     private readonly Dictionary<(PathAccessoryModel Model, int MeshIndex), BatchBuilder> _batches = new();
+    public List<StaticPointLight> Lights { get; } = [];
 
 
     public PathAccessoryBatch[] Build(ReadOnlySpan<RctTilePathData> paths, int mapWidth, int mapHeight, ObjectIdentityCatalog identities, Action<int, int>? reportProgress = null)
     {
         _batches.Clear();
+        Lights.Clear();
         var missingModelsLogged = new HashSet<uint>();
         var loadedModels = new Dictionary<PathAccessoryModelDefinition, PathAccessoryModel>();
 
@@ -64,6 +67,8 @@ internal sealed class PathAccessoryMeshBuilder(PathAccessoryAssetLibrary assets)
                 var yaw = edgeYaw * (MathF.PI / 180.0f);
                 var rotation = Matrix4x4.CreateRotationY(yaw);
                 var transform = rotation * Matrix4x4.CreateTranslation(position);
+                if (modelDefinition.Light is { } light)
+                    Lights.Add(new StaticPointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
 
                 for (var meshIndex = 0; meshIndex < model.Data.Meshes.Length; meshIndex++) {
                     var mesh = model.Data.Meshes[meshIndex];

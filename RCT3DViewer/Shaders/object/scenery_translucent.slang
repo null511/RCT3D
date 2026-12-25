@@ -10,6 +10,7 @@ import lib.sky;
 import lib.sky_transmit;
 import lib.sky_view;
 import lib.celestial;
+import lib.static_lighting;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -22,6 +23,10 @@ import lib.celestial;
 [[vk::binding(7, 3)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 3)]] SamplerState linearSampler;
 [[vk::binding(9, 3)]] SamplerComparisonState shadowSampler;
+[[vk::binding(0, 4)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
+[[vk::binding(1, 4)]] StructuredBuffer<StaticLightBin> staticLightBins;
+[[vk::binding(2, 4)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(3, 4)]] StructuredBuffer<uint> staticLightIndices;
 
 struct ModelMaterialPushConstants {
 	uint encodedTextureIndex;
@@ -164,10 +169,12 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 	diffuse *= color * (1.0 - metalness);
 	diffuse += color * pow2(fract(specularMap.a)) * EmissionLuminance;
 
-    float3 tint = color;//lerp(float3(1.0), color, albedo.a);
+	float3 tint = color;//lerp(float3(1.0), color, albedo.a);
+	float3 pointLight = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+		input.worldPosition, geoNormal, normal, viewDirection, color, roughness, metalness, f0);
 
 	ForwardOutput output;
-	output.color = float4((diffuse * (1.0 - fresnel) + specular) * albedo.a, 1.0);
+	output.color = float4((diffuse * (1.0 - fresnel) + specular + pointLight) * albedo.a, 1.0);
 	output.transmission = float4(tint * ((1.0 - albedo.a) * (1.0 - fresnel)), 1.0);
 	return output;
 }

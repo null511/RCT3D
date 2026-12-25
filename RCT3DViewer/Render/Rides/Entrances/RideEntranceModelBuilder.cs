@@ -1,5 +1,6 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
+using RCT3D.Render.StaticLighting;
 using RCT3D.Render.Terrain;
 using Serilog;
 using System.Numerics;
@@ -13,6 +14,7 @@ internal sealed class RideEntranceModelBuilder
     private static readonly uint noEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noentrance");
     private static readonly uint noPlatformNoEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noplatformnoentrance");
 
+    public List<StaticPointLight> Lights { get; } = [];
 
     static RideEntranceModelBuilder()
     {
@@ -28,7 +30,8 @@ internal sealed class RideEntranceModelBuilder
 
     public RideEntranceModelBatch[] Build(ReadOnlySpan<RctRideEntranceData> entrances, int mapWidth, int mapHeight)
     {
-        var models = new Dictionary<string, PathAccessoryMeshBuilder.BatchBuilder[]>();
+        Lights.Clear();
+        var models = new Dictionary<string, (PathAccessoryMeshBuilder.BatchBuilder[] Batches, LightMetadata? Light)>();
         var missingStyles = 0;
 
         foreach (ref readonly var entrance in entrances) {
@@ -48,11 +51,12 @@ internal sealed class RideEntranceModelBuilder
             if (entrance.Direction > 3)
                 throw new InvalidDataException($"OpenRCT2 returned an invalid ride entrance or exit direction {entrance.Direction}.");
 
-            if (!models.TryGetValue(relativePath, out var batches)) {
+            if (!models.TryGetValue(relativePath, out var asset)) {
                 var path = Path.Combine(AppContext.BaseDirectory, "Assets", relativePath);
                 var model = new SharpGltfModelLoader().Load(path);
-                batches = model.Meshes.Select(mesh => new PathAccessoryMeshBuilder.BatchBuilder(mesh)).ToArray();
-                models.Add(relativePath, batches);
+                asset = (model.Meshes.Select(mesh => new PathAccessoryMeshBuilder.BatchBuilder(mesh)).ToArray(),
+                    LightMetadata.LoadFile(Path.ChangeExtension(path, ".json")));
+                models.Add(relativePath, asset);
             }
 
             var position = new Vector3(
@@ -68,14 +72,16 @@ internal sealed class RideEntranceModelBuilder
                 entrance.TileX / RenderRegionLayout.RegionSizeInTiles,
                 entrance.TileY / RenderRegionLayout.RegionSizeInTiles);
 
-            foreach (var batch in batches)
+            foreach (var batch in asset.Batches)
                 batch.AddInstance(region, transform);
+            if (asset.Light is { } light)
+                Lights.Add(new StaticPointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
         }
 
         if (missingStyles > 0)
             Log.Warning("Station style unavailable for {Count} ride entrances or exits; using plain models", missingStyles);
 
-        return models.Values.SelectMany(batches => batches).Select(batch => new RideEntranceModelBatch(
+        return models.Values.SelectMany(asset => asset.Batches).Select(batch => new RideEntranceModelBatch(
             batch.Mesh,
             batch.Regions.Select(region => new ModelRegionBatch(
                 region.Key, region.Value.Bounds, region.Value.Instances.ToArray())).ToArray())).ToArray();

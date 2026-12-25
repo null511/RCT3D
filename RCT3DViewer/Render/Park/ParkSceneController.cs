@@ -11,6 +11,7 @@ using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
+using RCT3D.Render.StaticLighting;
 using RCT3D.Render.Peep;
 using RCT3D.Render.Terrain;
 using RCT3D.Render.UI;
@@ -218,17 +219,19 @@ internal sealed class ParkSceneController(
                     .Concat(stalls.Models).Concat(mazeModels).ToArray();
                 task.Complete();
 
+                var staticLights = StaticLightGrid.Build(pathAccessoryMeshBuilder.Lights.Concat(smallSceneryMeshBuilder.Lights)
+                    .Concat(stalls.Lights).Concat(rideEntranceModelBuilder.Lights).ToArray());
                 return (Terrain: terrain, CenterHeight: centerHeight,
                     PathSurfaceMaterials: pathSurfaceMaterials, Paths: paths, Navigation: navigation,
                     PathAccessories: pathAccessories, Trees: trees, SmallScenery: smallScenery, Walls: walls, Tracks: tracks,
-                    Vehicles: vehicleModels, RideEntrances: rideEntrances, RideEntranceModels: rideEntranceModels);
+                    Vehicles: vehicleModels, RideEntrances: rideEntrances, RideEntranceModels: rideEntranceModels, StaticLights: staticLights);
             });
 
             return new ParkLoadResult(
                 parkPath, snapshot.Width, snapshot.Height, meshData.CenterHeight,
                 meshData.Terrain.Terrain, meshData.Terrain.Water, meshData.Tracks.Water, meshData.Paths, meshData.PathSurfaceMaterials, meshData.Navigation, meshData.PathAccessories,
                 meshData.Tracks.Tracks, meshData.Tracks.RideSupports, meshData.RideEntrances, meshData.RideEntranceModels, meshData.Trees, meshData.SmallScenery, meshData.Walls, meshData.Tracks.TrackElements, snapshot.RideEntranceData,
-                meshData.Tracks.Centerlines, snapshot.PaletteData, snapshot.WaterColour, meshData.Vehicles);
+                meshData.Tracks.Centerlines, snapshot.PaletteData, snapshot.WaterColour, meshData.Vehicles) { StaticLights = meshData.StaticLights };
         }
         catch (Exception ex) {
             throw new InvalidOperationException($"Failed to load '{parkPath}': {ex.Message}", ex);
@@ -241,6 +244,7 @@ internal sealed class ParkSceneController(
             new("Preparing GPU uploads...", () => {
                 if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
                     throw new InvalidOperationException("Could not wait for the Vulkan device before replacing terrain buffers.");
+                targets.StaticLights!.Upload(result.StaticLights);
             })
         };
         steps.AddRange(geometry.GetUploadSteps(result.Terrain, result.Paths, result.Water, result.Tracks,
@@ -760,5 +764,8 @@ internal sealed class ParkSceneController(
         PathSurfaceMaterials PathSurfaceMaterials, PathNavigation Navigation, PathAccessoryBatch[] PathAccessories, TrackMeshData Tracks, RideSupportMeshData RideSupports,
         RideEntranceExitMeshData RideEntrances, RideEntranceModelBatch[] RideEntranceModels, TreeSceneryBatch[] Trees, SmallSceneryBatch[] SmallScenery, WallModelBatch[] Walls,
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,
-        TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, RctPaletteEntry WaterColour, VehicleModel[] Vehicles);
+        TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, RctPaletteEntry WaterColour, VehicleModel[] Vehicles)
+    {
+        public StaticLightData StaticLights { get; init; } = StaticLightGrid.Build([]);
+    }
 }

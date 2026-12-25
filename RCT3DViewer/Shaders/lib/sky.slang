@@ -8,7 +8,7 @@ static const bool planetSurfaceEnabled = true;
 
 static const float SunLux = 40.0;
 static const float SunLuminance = 800.0;
-static const float MoonLux = 0.8;
+static const float MoonLux = 1.2;
 static const float MoonLuminance = 20.0;
 //static const float3 MoonColor = 0.2;// * transformer.fromGamma(1.0);
 

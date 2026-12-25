@@ -1,4 +1,5 @@
 using RCT3D.Render.Terrain;
+using RCT3D.Render.StaticLighting;
 using System.Numerics;
 
 namespace RCT3D.Render.Paths;
@@ -60,5 +61,8 @@ internal sealed class PathAccessoryAssetLibrary(IReadOnlyDictionary<uint, PathAc
     }
 }
 
-internal sealed record PathAccessoryModelDefinition(string ObjectId, string Directory, string ModelPath);
+internal sealed record PathAccessoryModelDefinition(string ObjectId, string Directory, string ModelPath)
+{
+    public LightMetadata? Light { get; } = LightMetadata.Load(Directory);
+}
 internal sealed record PathAccessoryModel(string AssetPath, ImportedModelData Data);

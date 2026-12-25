@@ -1,3 +1,4 @@
+using RCT3D.Render.StaticLighting;
 using RCT3D.Render.Terrain;
 using System.Numerics;
 
@@ -62,4 +63,7 @@ internal sealed class StallAssetLibrary(IReadOnlyDictionary<uint, StallModelDefi
     }
 }
 
-internal sealed record StallModelDefinition(string ObjectId, string Directory, string ModelPath);
+internal sealed record StallModelDefinition(string ObjectId, string Directory, string ModelPath)
+{
+    public LightMetadata? Light { get; } = LightMetadata.Load(Directory);
+}

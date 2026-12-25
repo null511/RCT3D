@@ -9,6 +9,7 @@ import lib.ggx;
 import lib.sky;
 import lib.sky_transmit;
 import lib.sky_view;
+import lib.static_lighting;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -20,6 +21,10 @@ import lib.sky_view;
 [[vk::binding(7, 1)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 1)]] SamplerState linearSampler;
 [[vk::binding(9, 1)]] SamplerComparisonState linearShadowSampler;
+[[vk::binding(0, 2)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
+[[vk::binding(1, 2)]] StructuredBuffer<StaticLightBin> staticLightBins;
+[[vk::binding(2, 2)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(3, 2)]] StructuredBuffer<uint> staticLightIndices;
 
 struct VertexInput {
     float3 position : POSITION;
@@ -115,9 +120,11 @@ FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFron
     // float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
     color.rgb = reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
     color.a = fresnel_sky;
+    float3 pointSpecular = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+        input.worldPosition, normal, normal, viewDirection, 0.0, roughness, 0.0, f0);
 
     FragmentOutput output;
-    output.color = float4(color.rgb * color.a, 0.0);
+    output.color = float4(color.rgb * color.a + pointSpecular, 0.0);
     output.transmission = float4(srgbToLinear(sceneUniforms.waterColour.rgb) * (1.0 - color.a), 1.0);
     return output;
 }

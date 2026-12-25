@@ -237,17 +237,18 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
                 limits.MaxFragmentDualSrcAttachments >= 1 &&
                 limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity + 3 &&
                 limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity + 3 &&
-                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 11 &&
+                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 15 &&
                 limits.MaxPerStageDescriptorSamplers >= 4 && limits.MaxDescriptorSetSamplers >= 4 &&
-                limits.MaxPerStageDescriptorUniformBuffers >= 4 && limits.MaxDescriptorSetUniformBuffers >= 4 &&
-                limits.MaxBoundDescriptorSets >= 4) {
+                limits.MaxPerStageDescriptorUniformBuffers >= 5 && limits.MaxDescriptorSetUniformBuffers >= 5 &&
+                limits.MaxPerStageDescriptorStorageBuffers >= 4 && limits.MaxDescriptorSetStorageBuffers >= 4 &&
+                limits.MaxBoundDescriptorSets >= 5) {
                 PhysicalDevice = device;
                 SupportsModelTextureIndexing = true;
                 return;
             }
         }
 
-        throw new NotSupportedException($"No Vulkan physical device supports forward rendering: blendable, sampled and storage RGBA16F, dualSrcBlend with one dual-source attachment, dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity + 3} sampled images per stage and pipeline layout, {ModelTextureDescriptorCapacity + 11} per-stage resources, four samplers, four uniform buffers, and four bound descriptor sets are required.");
+        throw new NotSupportedException($"No Vulkan physical device supports forward rendering: blendable, sampled and storage RGBA16F, dualSrcBlend with one dual-source attachment, dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity + 3} sampled images per stage and pipeline layout, {ModelTextureDescriptorCapacity + 15} per-stage resources, four samplers, five uniform buffers, four storage buffers, and five bound descriptor sets are required.");
     }
 
     private void CreateLogicalDevice()
