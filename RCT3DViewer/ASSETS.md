@@ -32,6 +32,10 @@ All meshes in a vehicle model share one texture set. `<model>_color.png` selects
 
 The optional maps are `color`, `mask`, `normal`, `occlusion`, `height`, `roughness`, `metalness`, `sss`, and `emission` PNGs. Present maps must have matching dimensions. Color is RGBA albedo/opacity; mask RGB selects the primary, secondary, and tertiary palette colours. Normal is tangent-space XYZ in RGB; scalar maps use red. The renderer packs normal XY, occlusion, and height into normal RGBA, and roughness, metalness, SSS, and emission into specular RGBA. Neutral defaults are white color, black mask, normal XY (128, 128), occlusion and roughness 255, and height, metalness, SSS, and emission 0. Emission is capped at 254; height currently has no visual effect in walls. These unpacked maps are not `_n` or `_s` companions.
 
+## Maze wall textures
+
+Place each wall style's unpacked maps in `Assets/ride/rct2.hmaze/<style>/`, where `<style>` is `bricks`, `hedge`, `ice`, or `wood`. The top 8 of 64 rows cover wall tops and the lower 56 cover wall sides. Present maps must be 64 pixels high, at least 2 pixels wide, and have matching dimensions within each style. A missing `color.png` uses the missing texture and logs a warning; absent companion maps use the unpacked defaults above. All styles use the same procedural geometry and the existing dirt terrain texture for the floor. Maze meshes are built when a park is loaded; reload the park after changing its maze or textures.
+
 ## Path accessory models
 
 Use `Assets/footpath_item/<edition>.<name>/mesh.glb` and any unpacked texture maps in the same directory. `rct2.litter1` maps to `rct2.footpath_item.litter1`. Directories are indexed at startup; meshes and maps load only for objects used by a park. Root-level GLBs and old manifests are not used. The unrotated model is placed at the northwest path edge, with Y up and three world units per tile. Unmatched and unsupported accessories are skipped. Warnings use the available modern or legacy identity and hash; raw legacy DAT objects may lack a matching modern ID. Invalid assets report loading errors.

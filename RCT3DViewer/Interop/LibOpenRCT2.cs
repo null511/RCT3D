@@ -8,10 +8,10 @@ namespace RCT3D.Interop;
 public sealed unsafe class LibOpenRCT2 : IDisposable
 {
     private const string LibName = "libopenrct2";
-    private const uint ExpectedAbiVersion = 68;
+    private const uint ExpectedAbiVersion = 69;
     private const int DateTextCapacity = 1024;
     private const int StatusTextCapacity = 1024;
-    private const int ExpectedTrackElementDataSize = 41;
+    private const int ExpectedTrackElementDataSize = 44;
     private const int ExpectedPeepDataSize = 26;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -227,8 +227,10 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
         var trackElementDataSize = Marshal.SizeOf<RctTrackElementData>();
         if (trackElementDataSize != ExpectedTrackElementDataSize
             || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.ObjectIdHash)).ToInt32() != 36
-            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.Invisible)).ToInt32() != 40)
-            throw new InvalidOperationException($"Managed track element data has an invalid layout for adapter ABI {ExpectedAbiVersion}; expected {ExpectedTrackElementDataSize} bytes, ObjectIdHash at offset 36, and Invisible at offset 40.");
+            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.Invisible)).ToInt32() != 40
+            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.MazeEntry)).ToInt32() != 41
+            || Marshal.OffsetOf<RctTrackElementData>(nameof(RctTrackElementData.MazeStyle)).ToInt32() != 43)
+            throw new InvalidOperationException($"Managed track element data has an invalid layout for adapter ABI {ExpectedAbiVersion}; expected {ExpectedTrackElementDataSize} bytes, ObjectIdHash at offset 36, Invisible at offset 40, MazeEntry at offset 41, and MazeStyle at offset 43.");
 
         var peepDataSize = Marshal.SizeOf<RctPeepData>();
         if (peepDataSize != ExpectedPeepDataSize)

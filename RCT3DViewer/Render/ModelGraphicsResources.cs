@@ -42,7 +42,7 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
         _usesRecolourMask = material.RecolourMaskTexture is not null;
 
         var packedMaterial = ModelMaterialLibrary.FromImportedMaterial(material);
-        _baseTextureIndex = textureHeap.AddMaterial(packedMaterial);
+        _baseTextureIndex = textureHeap.AddMaterial(material, packedMaterial);
 
         _graphicsResources = new TerrainGraphicsResources(
             context,

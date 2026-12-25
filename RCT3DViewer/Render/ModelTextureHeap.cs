@@ -13,6 +13,7 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
 
     private readonly VulkanDeviceContext _context;
     private readonly List<TextureResource> _textures = new();
+    private readonly Dictionary<ImportedModelMaterial, uint> _materialIndices = new(ReferenceEqualityComparer.Instance);
 
     private CommandPool _commandPool;
     private uint _nextTextureIndex;
@@ -85,6 +86,17 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
 
         _nextTextureIndex = FallbackTextureCount;
         _initialized = true;
+    }
+
+    public uint AddMaterial(ImportedModelMaterial source, ModelMaterialLibrary material)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_materialIndices.TryGetValue(source, out var index))
+            return index;
+
+        index = AddMaterial(material);
+        _materialIndices.Add(source, index);
+        return index;
     }
 
     public uint AddMaterial(ModelMaterialLibrary material)
@@ -191,6 +203,8 @@ internal sealed unsafe class ModelTextureHeap : IDisposable
         }
 
         _nextTextureIndex = _parkTextureStartIndex;
+        foreach (var material in _materialIndices.Where(entry => entry.Value >= _parkTextureStartIndex).Select(entry => entry.Key).ToArray())
+            _materialIndices.Remove(material);
     }
 
     public void SetParkTextureStartIndex()

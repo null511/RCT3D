@@ -23,12 +23,12 @@ internal class BracePartBuilder(List<TrackBracePart> braces)
             throw new ArgumentException("A box requires exactly eight points.", nameof(points));
 
         return Build(builder => {
-            builder.AppendQuad(points[0], points[1], points[2], points[3]);
-            builder.AppendQuad(points[4], points[7], points[6], points[5]);
-            builder.AppendQuad(points[0], points[4], points[5], points[1]);
-            builder.AppendQuad(points[3], points[2], points[6], points[7]);
-            builder.AppendQuad(points[0], points[3], points[7], points[4]);
-            builder.AppendQuad(points[1], points[5], points[6], points[2]);
+            builder.AppendQuad(points[0], points[3], points[2], points[1]);
+            builder.AppendQuad(points[4], points[5], points[6], points[7]);
+            builder.AppendQuad(points[0], points[1], points[5], points[4]);
+            builder.AppendQuad(points[3], points[7], points[6], points[2]);
+            builder.AppendQuad(points[0], points[4], points[7], points[3]);
+            builder.AppendQuad(points[1], points[2], points[6], points[5]);
         }, partAction);
     }
 

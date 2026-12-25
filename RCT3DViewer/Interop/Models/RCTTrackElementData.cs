@@ -34,6 +34,9 @@ public struct RctTrackElementData
     public byte IsShopOrFacility;
     public uint ObjectIdHash;
     public byte Invisible;
+    // Unrotated native mask and raw wall style (0 brick, 1 hedge, 2 ice, 3 wood); zero for non-maze tracks.
+    public ushort MazeEntry;
+    public byte MazeStyle;
 
     public bool IsInvisible => Invisible != 0;
 }

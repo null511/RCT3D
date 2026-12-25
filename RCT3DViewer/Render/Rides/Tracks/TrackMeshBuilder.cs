@@ -171,6 +171,14 @@ internal sealed class TrackMeshBuilder
 
         var platformTilesByRegion = ridePlatformBuilder.BuildTilesByRegion(
             filteredTrackElements, entrances, rideConfigurations, visibility, mapWidth, mapHeight);
+        var mazeTilesByRegion = validTrackElements
+            .Where(track => track.Part == RctTrackElementType.Maze && visibility.IsVisible(track))
+            .GroupBy(track => new RenderRegionCoordinate(
+                track.TileX / RenderRegionLayout.RegionSizeInTiles,
+                track.TileY / RenderRegionLayout.RegionSizeInTiles))
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        var mazeSupportBuilder = RideSupportMeshBuilders.Resolve(RideSupportStyle.WoodenTruss)!;
+        var mazeSupportPlacements = new List<TrackSupportPlacement>();
 
         var regionCount = RenderRegionLayout.GetRegionCount(mapWidth) * RenderRegionLayout.GetRegionCount(mapHeight);
         var completedRegions = 0;
@@ -180,7 +188,9 @@ internal sealed class TrackMeshBuilder
                 regionPieces = [];
             if (!platformTilesByRegion.TryGetValue(region, out var platformTiles))
                 platformTiles = [];
-            if (regionPieces.Count == 0 && platformTiles.Count == 0) {
+            if (!mazeTilesByRegion.TryGetValue(region, out var mazeTiles))
+                mazeTiles = [];
+            if (regionPieces.Count == 0 && platformTiles.Count == 0 && mazeTiles.Length == 0) {
                 reportProgress?.Invoke(++completedRegions, regionCount);
                 continue;
             }
@@ -190,6 +200,23 @@ internal sealed class TrackMeshBuilder
             waterGeometry.BeginRegion(region);
             foreach (var mesh in supportGeometry)
                 mesh.BeginRegion(region);
+
+            foreach (var track in mazeTiles) {
+                var surface = surfaces[checked(track.TileY * mapWidth + track.TileX)];
+                var trackBaseHeight = track.BaseHeight * WorldUnits.HeightPerBaseUnit;
+                var bottomHeight = GetLowestSurfaceCornerHeight(surface);
+                var position = new Vector3((track.TileX + 0.5f) * WorldUnits.TileSize, trackBaseHeight,
+                    (track.TileY + 0.5f) * WorldUnits.TileSize);
+                var anchor = new TrackSupportAnchor(position, TrackCenterlineGeometry.GetDirection(track.Direction), track.TileX, track.TileY);
+                if (occupancy.TryGetHighestIntersection(track.TileX, track.TileY, bottomHeight, trackBaseHeight, track, out var highestObstacleTop))
+                    anchor = anchor with { SupportBaseHeight = highestObstacleTop };
+                mazeSupportBuilder.GetDefaultSupportPlacements(track, mazeSupportPlacements);
+                foreach (var placement in mazeSupportPlacements) {
+                    var color = GetPaletteColor(track.SupportPaletteIndex, palette);
+                    for (var lod = 0; lod < supportGeometry.Length; lod++)
+                        mazeSupportBuilder.AddSupport(track, placement, anchor, supportGeometry[lod], surface, color, 0f, lod);
+                }
+            }
 
             foreach (ref readonly var platformTile in CollectionsMarshal.AsSpan(platformTiles)) {
                 var track = platformTile.Track;

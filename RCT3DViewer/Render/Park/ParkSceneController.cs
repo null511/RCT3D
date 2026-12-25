@@ -5,6 +5,7 @@ using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Entrances;
+using RCT3D.Render.Rides.Maze;
 using RCT3D.Render.Rides.Stalls;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
@@ -212,8 +213,9 @@ internal sealed class ParkSceneController(
 
                 task = progress.BeginTask(ParkLoadPhase.Scene, 15, taskCount, "Generating ride entrances...");
                 var rideEntrances = rideEntranceExitMeshBuilder.Build(stalls.Placeholders);
+                var mazeModels = new MazeMeshBuilder().Build(tracks.VisibleTrackElements, snapshot.Width, snapshot.Height);
                 var rideEntranceModels = rideEntranceModelBuilder.Build(snapshot.RideEntranceData, snapshot.Width, snapshot.Height)
-                    .Concat(stalls.Models).ToArray();
+                    .Concat(stalls.Models).Concat(mazeModels).ToArray();
                 task.Complete();
 
                 return (Terrain: terrain, CenterHeight: centerHeight,
