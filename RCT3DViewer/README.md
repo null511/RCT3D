@@ -43,4 +43,6 @@ $env:RCT3D_PARK = 'D:\Parks\MyPark.park'
 
 The viewer stores `OPENRCT2_DATA` per user in `RCT3DViewer/game-paths.json` under the platform's local application data directory. Relative paths resolve from the app output directory. Graphics and audio options persist separately in `graphics-options.json` and `audio-options.json`.
 
+**Graphics Options** opens centered in the viewer with Effects, View, Render Distance, Shadows, and Advanced tabs. The contents scroll on smaller windows while Apply and Cancel remain below the tabs. Apply saves changes; Cancel or closing the window restores unapplied changes. Effects includes Point Lights and Weather Occlusion, both enabled by default. Disabling Weather Occlusion removes overhead sheltering for rain, snow, and surface wetness/snow without disabling weather itself.
+
 Park loading reports weighted overall work and current-task progress, not time remaining. Opaque work such as native park-file loading has no percentage. GPU uploads yield between work units, although a single native or driver call can still pause repainting. **File > Return to Menu** unloads park resources but leaves the window and device alive. Park replacement serializes teardown and initialization, failures return to Menu, and exit waits for owned loading work to finish.

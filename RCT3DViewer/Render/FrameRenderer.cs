@@ -49,6 +49,7 @@ internal sealed unsafe partial class FrameRenderer(
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
     private bool pointLightsEnabledLastFrame = true;
+    private bool weatherOcclusionEnabledLastFrame = true;
     private bool bloomInitialized;
     private int primaryReadIndex;
     private int taaHistoryReadIndex = 1;
@@ -116,10 +117,12 @@ internal sealed unsafe partial class FrameRenderer(
         SectionMetrics = (0, 0);
         recordedTaaHistoryWriteIndex = null;
 
-        if (taaEnabledLastFrame != ui.TaaEnabled || pointLightsEnabledLastFrame != ui.PointLightsEnabled) {
+        if (taaEnabledLastFrame != ui.TaaEnabled || pointLightsEnabledLastFrame != ui.PointLightsEnabled
+            || weatherOcclusionEnabledLastFrame != ui.WeatherOcclusionEnabled) {
             taaHistoryValid = false;
             taaEnabledLastFrame = ui.TaaEnabled;
             pointLightsEnabledLastFrame = ui.PointLightsEnabled;
+            weatherOcclusionEnabledLastFrame = ui.WeatherOcclusionEnabled;
         }
 
         var extent = resources.SwapchainExtent;
@@ -267,7 +270,7 @@ internal sealed unsafe partial class FrameRenderer(
             Precipitation = ui.EffectivePrecipitation,
             Gloom = ui.EffectiveGloom,
             SnowFraction = ui.EffectiveSnowFraction,
-            MapReady = weatherMap.Ready ? 1.0f : 0.0f,
+            MapReady = ui.WeatherOcclusionEnabled && weatherMap.Ready ? 1.0f : 0.0f,
             MapViewProjection = weatherMap.ViewProjection,
             WindSlope = weatherSlope,
             TexturePhase = ui.WeatherTexturePhase,
@@ -827,7 +830,7 @@ internal sealed unsafe partial class FrameRenderer(
                 }
             }
         }
-        if (weatherMap.Ready && ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction > 0.0001f) {
+        if (ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction > 0.0001f) {
             resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet);
             Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
         }
@@ -846,7 +849,7 @@ internal sealed unsafe partial class FrameRenderer(
                 PrimaryReaderStages, AccessFlags.ShaderReadBit);
         }
 
-        if (weatherMap.Ready && ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction < 0.9999f) {
+        if (ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction < 0.9999f) {
             deferredPassResources.RainScene.Record(commandBuffer, uniformDescriptorSet);
             RecordImageBarrier(commandBuffer, deferredTargets.ForwardDepthImage,
                 ImageLayout.DepthStencilReadOnlyOptimal, ImageLayout.DepthStencilAttachmentOptimal,

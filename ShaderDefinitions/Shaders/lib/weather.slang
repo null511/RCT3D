@@ -66,9 +66,9 @@ float3 getWeatherVertex(uint vertexId, uint instanceId, float3 cameraPosition, o
 }
 
 float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float particleMask, float typeVisibility, out float cameraDistance, out float3 viewDirection) {
-	if (weatherUniforms.mapReady < 0.5 || weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
+	if (weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
 
-    float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
+	float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
 
 	//float mapExtent = weatherUniforms.mapParameters.x;
 	//float2 distanceFromCenter = (mapUv - 0.5) * mapExtent;
@@ -88,6 +88,8 @@ float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float pa
 }
 
 float getWeatherOcclusion(float3 worldPos) {
+    if (weatherUniforms.mapReady < 0.5) return 0.0;
+
     float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
     float3 mapPosition = projected.xyz / projected.w;
     float2 mapUv = mapPosition.xy * 0.5 + 0.5;
@@ -101,6 +103,8 @@ float getWeatherOcclusion(float3 worldPos) {
 }
 
 float getWeatherOcclusion(const in float3 worldPos, const in float3 geoNormal, const in float dither) {
+    if (weatherUniforms.mapReady < 0.5) return 0.0;
+
     float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
     float3 mapPosition = projected.xyz / projected.w;
     float2 mapUv = mapPosition.xy * 0.5 + 0.5;

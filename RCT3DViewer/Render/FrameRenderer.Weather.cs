@@ -20,6 +20,12 @@ internal sealed unsafe partial class FrameRenderer
     private WeatherMapPlan PlanWeatherMap(Vector3 cameraPosition, bool wet, out Vector2 slope)
     {
         slope = CalculateWeatherSlope(ui.WindDirectionDegrees, ui.WindStrength);
+        if (!ui.WeatherOcclusionEnabled && weatherDepthInitialized) {
+            weatherMapCommitted = false;
+            return new WeatherMapPlan(false, false, weatherMapViewProjection, weatherMapCenter);
+        }
+
+        // Initialize the bound depth image once even when occlusion starts disabled.
         var projected = new Vector2(
             cameraPosition.X + (cameraPosition.Y - WeatherReferenceHeight) * slope.X,
             cameraPosition.Z + (cameraPosition.Y - WeatherReferenceHeight) * slope.Y);

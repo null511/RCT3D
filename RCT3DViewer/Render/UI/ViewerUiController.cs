@@ -71,6 +71,7 @@ internal sealed class ViewerUiController(
     public bool VolumetricEnabled => settings.VolumetricEnabled;
     public bool SsaoEnabled => settings.SsaoEnabled;
     public bool PointLightsEnabled => settings.PointLightsEnabled;
+    public bool WeatherOcclusionEnabled => settings.WeatherOcclusionEnabled;
     public float BloomStrength => settings.BloomStrength;
     public bool ProfilingEnabled => profiler.ProfilingEnabled;
     public string? LoadedParkName => _loadedParkPath is null ? null : Path.GetFileName(_loadedParkPath);

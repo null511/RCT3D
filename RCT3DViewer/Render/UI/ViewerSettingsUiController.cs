@@ -1,6 +1,7 @@
 using ImGuiNET;
 using Microsoft.Extensions.Logging;
 using RCT3D.Configuration;
+using System.Numerics;
 using System.Text.Json;
 
 namespace RCT3D.Render.UI;
@@ -24,6 +25,7 @@ internal sealed class ViewerSettingsUiController
     private bool volumetricEnabled;
     private bool ssaoEnabled;
     private bool pointLightsEnabled;
+    private bool weatherOcclusionEnabled;
     private float bloomStrength;
     private bool performanceOverlay;
     private float fieldOfView;
@@ -49,6 +51,7 @@ internal sealed class ViewerSettingsUiController
     public bool SsaoSupported { get; set; }
     public bool SsaoEnabled => SsaoSupported && ssaoEnabled;
     public bool PointLightsEnabled => pointLightsEnabled;
+    public bool WeatherOcclusionEnabled => weatherOcclusionEnabled;
     public float BloomStrength => bloomStrength;
     public bool PerformanceOverlay => performanceOverlay;
     public float LookAheadDistance => lookAheadDistance;
@@ -95,6 +98,7 @@ internal sealed class ViewerSettingsUiController
         volumetricEnabled = settings.VolumetricEnabled;
         ssaoEnabled = settings.SsaoEnabled;
         pointLightsEnabled = settings.PointLightsEnabled;
+        weatherOcclusionEnabled = settings.WeatherOcclusionEnabled;
         bloomStrength = settings.BloomStrength;
         performanceOverlay = settings.PerformanceOverlay;
         fieldOfView = settings.FieldOfView;
@@ -154,48 +158,90 @@ internal sealed class ViewerSettingsUiController
             if (!editingGraphicsOptions)
                 BeginGraphicsOptionsEdit();
             var graphicsOptionsWereOpen = showGraphicsOptions;
+            var viewport = ImGui.GetMainViewport();
             UiMessages.ConstrainWindowToViewport();
-            var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref showGraphicsOptions, ImGuiWindowFlags.AlwaysAutoResize);
+            ImGui.SetNextWindowPos(viewport.WorkPos + viewport.WorkSize * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f));
+            ImGui.SetNextWindowSize(Vector2.Min(new Vector2(560.0f, 460.0f), Vector2.Max(viewport.WorkSize * 0.9f, Vector2.One)), ImGuiCond.Always);
+            var graphicsOptionsVisible = ImGui.Begin("Graphics Options", ref showGraphicsOptions,
+                ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse);
             if (graphicsOptionsVisible) {
-                ImGui.Checkbox("TAA", ref taaEnabled);
-                ImGui.Checkbox("Bloom", ref bloomEnabled);
-                ImGui.Checkbox("Volumetric Lighting", ref volumetricEnabled);
-                ImGui.Checkbox("Point Lights", ref pointLightsEnabled);
-                ImGui.BeginDisabled(!SsaoSupported);
-                var displayedSsao = SsaoEnabled;
-                if (ImGui.Checkbox("SSAO", ref displayedSsao))
-                    ssaoEnabled = displayedSsao;
-                ImGui.EndDisabled();
-                if (!SsaoSupported)
-                    ImGui.TextDisabled("SSAO requires GPU support for its Vulkan storage images.");
-                ImGui.SliderFloat("Bloom Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.Checkbox("Performance Overlay", ref performanceOverlay);
-                if (ImGui.SliderFloat("FOV", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
-                    applyFieldOfView(fieldOfView);
-                ImGui.SliderFloat("Look-Ahead Distance", ref lookAheadDistance, 0.0f, 12.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.SliderFloat("Sharpening", ref sharpening, 0.0f, 1.0f, "%.2f");
-                ImGui.SliderFloat("Mip Bias", ref mipBias, -2.0f, 0.0f, "%.2f");
-                ImGui.SeparatorText("Render Distance");
-                ImGui.SliderFloat("Rides", ref ridesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.SliderFloat("Ride Vehicles", ref rideVehiclesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.SliderFloat("Supports", ref supportsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.SliderFloat("Scenery", ref sceneryRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.SliderFloat("Peeps", ref peepsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
-                ImGui.TextDisabled("World-space units; 0.0 = unlimited. Supports includes path supports.");
-                ImGui.SeparatorText("Shadows");
-                ImGui.Checkbox("Shadow Mapping", ref shadowMappingEnabled);
-                var shadowResolutionIndex = selectedShadowResolution switch {
-                    512 => 0,
-                    1024 => 1,
-                    2048 => 2,
-                    4096 => 3,
-                    _ => 2
-                };
-                if (ImGui.Combo("Resolution", ref shadowResolutionIndex, ShadowResolutionOptions, ShadowResolutionOptions.Length))
-                    selectedShadowResolution = (uint)(512 << shadowResolutionIndex);
-                ImGui.SliderFloat("Radius", ref shadowRadius, 16.0f, 512.0f, "%.0f");
-                if (graphicsOptionsSaveError is not null)
-                    UiMessages.TextWrapped($"Settings are active but could not be saved: {graphicsOptionsSaveError}");
+                var footerHeight = ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y;
+                if (ImGui.BeginChild("Graphics settings", new Vector2(0.0f, -footerHeight))) {
+                    ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X * 0.6f);
+                    if (ImGui.BeginTabBar("Graphics tabs", ImGuiTabBarFlags.FittingPolicyScroll)) {
+                        if (ImGui.BeginTabItem("Effects")) {
+                            ImGui.SeparatorText("Lighting");
+                            ImGui.Checkbox("Volumetric Lighting", ref volumetricEnabled);
+                            ImGui.Checkbox("Point Lights", ref pointLightsEnabled);
+                            ImGui.SetItemTooltip("Local illumination from lamps and scenery; other lighting remains active.");
+                            ImGui.BeginDisabled(!SsaoSupported);
+                            var displayedSsao = SsaoEnabled;
+                            if (ImGui.Checkbox("SSAO", ref displayedSsao))
+                                ssaoEnabled = displayedSsao;
+                            ImGui.EndDisabled();
+                            if (!SsaoSupported)
+                                UiMessages.TextWrapped("SSAO requires GPU support for its Vulkan storage images.");
+                            ImGui.Checkbox("Weather Occlusion", ref weatherOcclusionEnabled);
+                            ImGui.SetItemTooltip("Overhead geometry shelters rain, snow and surface effects. Disabling this does not disable weather.");
+                            ImGui.SeparatorText("Image Quality");
+                            ImGui.Checkbox("TAA", ref taaEnabled);
+                            ImGui.SetItemTooltip("Temporal anti-aliasing reduces jagged edges using previous frames.");
+                            ImGui.Checkbox("Bloom", ref bloomEnabled);
+                            ImGui.BeginDisabled(!bloomEnabled);
+                            ImGui.SliderFloat("Bloom Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.EndDisabled();
+                            ImGui.SliderFloat("Sharpening", ref sharpening, 0.0f, 1.0f, "%.2f");
+                            ImGui.SliderFloat("Mip Bias", ref mipBias, -2.0f, 0.0f, "%.2f");
+                            ImGui.SetItemTooltip("More negative values use sharper texture detail, but may increase shimmering.");
+                            ImGui.EndTabItem();
+                        }
+                        if (ImGui.BeginTabItem("View")) {
+                            ImGui.SeparatorText("Camera");
+                            if (ImGui.SliderFloat("Field of View", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
+                                applyFieldOfView(fieldOfView);
+                            ImGui.SliderFloat("Look-Ahead Distance", ref lookAheadDistance, 0.0f, 12.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.EndTabItem();
+                        }
+                        if (ImGui.BeginTabItem("Render Distance")) {
+                            ImGui.SeparatorText("Visibility");
+                            ImGui.SliderFloat("Rides", ref ridesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SliderFloat("Ride Vehicles", ref rideVehiclesRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SliderFloat("Supports", ref supportsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SliderFloat("Scenery", ref sceneryRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SliderFloat("Peeps", ref peepsRenderDistance, 0.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            UiMessages.TextWrapped("World-space units; 0.0 = unlimited. Supports includes path supports.");
+                            ImGui.EndTabItem();
+                        }
+                        if (ImGui.BeginTabItem("Shadows")) {
+                            ImGui.SeparatorText("Shadow Quality");
+                            ImGui.Checkbox("Shadow Mapping", ref shadowMappingEnabled);
+                            var shadowResolutionIndex = selectedShadowResolution switch {
+                                512 => 0,
+                                1024 => 1,
+                                2048 => 2,
+                                4096 => 3,
+                                _ => 2
+                            };
+                            if (ImGui.Combo("Resolution", ref shadowResolutionIndex, ShadowResolutionOptions, ShadowResolutionOptions.Length))
+                                selectedShadowResolution = (uint)(512 << shadowResolutionIndex);
+                            ImGui.SliderFloat("Radius", ref shadowRadius, 16.0f, 512.0f, "%.0f");
+                            ImGui.SetItemTooltip("World-space shadow coverage around the camera; larger values spread the available detail over more area.");
+                            ImGui.EndTabItem();
+                        }
+                        if (ImGui.BeginTabItem("Advanced")) {
+                            ImGui.SeparatorText("Diagnostics");
+                            ImGui.Checkbox("Performance Overlay", ref performanceOverlay);
+                            ImGui.EndTabItem();
+                        }
+                        ImGui.EndTabBar();
+                    }
+                    ImGui.PopItemWidth();
+                    if (graphicsOptionsSaveError is not null) {
+                        ImGui.Separator();
+                        UiMessages.TextWrapped($"Settings are active but could not be saved: {graphicsOptionsSaveError}");
+                    }
+                }
+                ImGui.EndChild();
                 ImGui.Separator();
                 ImGui.BeginDisabled(!HasPendingGraphicsOptions);
                 if (ImGui.Button("Apply"))
@@ -254,6 +300,7 @@ internal sealed class ViewerSettingsUiController
         volumetricEnabled = appliedGraphicsOptions.VolumetricEnabled;
         ssaoEnabled = appliedGraphicsOptions.SsaoEnabled;
         pointLightsEnabled = appliedGraphicsOptions.PointLightsEnabled;
+        weatherOcclusionEnabled = appliedGraphicsOptions.WeatherOcclusionEnabled;
         bloomStrength = appliedGraphicsOptions.BloomStrength;
         performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
         fieldOfView = appliedGraphicsOptions.FieldOfView;
@@ -297,6 +344,7 @@ internal sealed class ViewerSettingsUiController
         VolumetricEnabled = volumetricEnabled,
         SsaoEnabled = ssaoEnabled,
         PointLightsEnabled = pointLightsEnabled,
+        WeatherOcclusionEnabled = weatherOcclusionEnabled,
         BloomStrength = bloomStrength,
         PerformanceOverlay = performanceOverlay,
         FieldOfView = fieldOfView,
