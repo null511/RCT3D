@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using RCT3D.Render.StaticLighting;
-using RCT3D.ShaderDefinitions;
+using ShaderDefinitions.Internal;
 
 namespace RCT3D.Render.Shaders;
 
@@ -23,10 +23,11 @@ internal sealed unsafe class ComputePassResources : IDisposable
     private readonly bool ownsPipeline;
     private readonly int sampledImageCount;
     private readonly int storageImageCount;
+    private Dictionary<ShaderFeatures, Pipeline> variantPipelines = new();
+    private ShaderFeatures supportedFeatures;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
-    public Pipeline PipelineWithoutPointLights { get; private set; }
 
     public bool MatchesLayout(int sampledImages, int storageImages, bool comparisonSampler) =>
         sampledImageCount == sampledImages && storageImageCount == storageImages && _useComparisonSampler == comparisonSampler;
@@ -80,7 +81,8 @@ internal sealed unsafe class ComputePassResources : IDisposable
         _descriptorSetLayout = sharedPipeline._descriptorSetLayout;
         PipelineLayout = sharedPipeline.PipelineLayout;
         Pipeline = sharedPipeline.Pipeline;
-        PipelineWithoutPointLights = sharedPipeline.PipelineWithoutPointLights;
+        variantPipelines = sharedPipeline.variantPipelines;
+        supportedFeatures = sharedPipeline.supportedFeatures;
 
         try {
             CreateDescriptors(sampledImageSets, storageImageSets, sampledImageLayouts);
@@ -304,6 +306,8 @@ internal sealed unsafe class ComputePassResources : IDisposable
         var device = context.LogicalDevice;
 
         var shaderPath = ShaderFile.Get(shaderName, "comp");
+        var shaderStage = ShaderCatalog.Get(shaderName, "comp");
+        supportedFeatures = shaderStage.Features;
 
         ShaderModule shaderModule = default;
         ShaderModule disabledModule = default;
@@ -359,8 +363,9 @@ internal sealed unsafe class ComputePassResources : IDisposable
                 throw new Exception($"Failed to create {shaderName} compute pipeline.");
 
             Pipeline = pipeline;
-            if (shaderName == "post/composite") {
-                var disabledPath = ShaderFile.GetVariant(shaderName, "comp", ShaderFeatures.None);
+            foreach (var features in shaderStage.Variants) {
+                if (features == supportedFeatures) continue;
+                var disabledPath = ShaderFile.GetVariant(shaderName, "comp", features);
                 var disabledCode = context.Shaders.Get(disabledPath);
                 fixed (byte* codePointer = disabledCode) {
                     var moduleInfo = new ShaderModuleCreateInfo {
@@ -369,10 +374,16 @@ internal sealed unsafe class ComputePassResources : IDisposable
                     if (vk.CreateShaderModule(device, in moduleInfo, null, out disabledModule) != Result.Success)
                         throw new InvalidOperationException($"Failed to create {disabledPath} shader module.");
                 }
-                pipelineInfo.Stage.Module = disabledModule;
-                if (vk.CreateComputePipelines(device, default, 1, in pipelineInfo, null, out var disabledPipeline) != Result.Success)
-                    throw new InvalidOperationException("Failed to create composite pipeline without point lights.");
-                PipelineWithoutPointLights = disabledPipeline;
+                try {
+                    pipelineInfo.Stage.Module = disabledModule;
+                    if (vk.CreateComputePipelines(device, default, 1, in pipelineInfo, null, out var variant) != Result.Success)
+                        throw new InvalidOperationException($"Failed to create {shaderName} compute variant {features}.");
+                    variantPipelines.Add(features, variant);
+                }
+                finally {
+                    vk.DestroyShaderModule(device, disabledModule, null);
+                    disabledModule = default;
+                }
             }
         }
         finally {
@@ -386,15 +397,18 @@ internal sealed unsafe class ComputePassResources : IDisposable
     }
 
     public void Dispatch(CommandBuffer commandBuffer, int descriptorSetIndex, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions) =>
-        DispatchWithPointLights(commandBuffer, descriptorSetIndex, uniformDescriptorSet, renderDimensions, true);
+        DispatchWithFeatures(commandBuffer, descriptorSetIndex, uniformDescriptorSet, renderDimensions, true, true, true);
 
-    public void DispatchWithPointLights(CommandBuffer commandBuffer, int descriptorSetIndex, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions, bool enabled)
+    public void DispatchWithFeatures(CommandBuffer commandBuffer, int descriptorSetIndex, DescriptorSet uniformDescriptorSet, Vector2D<uint> renderDimensions, bool enabled, bool shadows, bool weatherOcclusion)
     {
         if ((uint)descriptorSetIndex >= _descriptorSets.Length)
             throw new ArgumentOutOfRangeException(nameof(descriptorSetIndex));
 
         var vk = context.Api;
-        var pipeline = enabled ? Pipeline : PipelineWithoutPointLights;
+        var features = ((enabled ? ShaderFeatures.PointLights : ShaderFeatures.None)
+            | (shadows ? ShaderFeatures.Shadows : ShaderFeatures.None)
+            | (weatherOcclusion ? ShaderFeatures.WeatherOcclusion : ShaderFeatures.None)) & supportedFeatures;
+        var pipeline = features == supportedFeatures ? Pipeline : variantPipelines[features];
         if (pipeline.Handle == 0) throw new InvalidOperationException("Requested compute pipeline variant is unavailable.");
         vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Compute, pipeline);
 
@@ -417,7 +431,8 @@ internal sealed unsafe class ComputePassResources : IDisposable
         var device = context.LogicalDevice;
 
         if (ownsPipeline && Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
-        if (ownsPipeline && PipelineWithoutPointLights.Handle != 0) vk.DestroyPipeline(device, PipelineWithoutPointLights, null);
+        if (ownsPipeline)
+            foreach (var variant in variantPipelines.Values) vk.DestroyPipeline(device, variant, null);
         if (ownsPipeline && PipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, PipelineLayout, null);
         if (descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, descriptorPool, null);
         if (_sampler.Handle != 0) vk.DestroySampler(device, _sampler, null);

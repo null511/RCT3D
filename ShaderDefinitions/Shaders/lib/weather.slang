@@ -4,6 +4,8 @@ import lib.common;
 import lib.uniforms;
 import lib.hash;
 
+extern static const bool WeatherOcclusionEnabled = true;
+
 static const int Weather_PcfSamples = 3;
 static const float Weather_Resolution = 1024.0;
 static const float Weather_PixelRadius = 2.0 / Weather_Resolution;
@@ -88,7 +90,7 @@ float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float pa
 }
 
 float getWeatherOcclusion(float3 worldPos) {
-    if (weatherUniforms.mapReady < 0.5) return 0.0;
+    if (!WeatherOcclusionEnabled || weatherUniforms.mapReady < 0.5) return 0.0;
 
     float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
     float3 mapPosition = projected.xyz / projected.w;
@@ -103,7 +105,7 @@ float getWeatherOcclusion(float3 worldPos) {
 }
 
 float getWeatherOcclusion(const in float3 worldPos, const in float3 geoNormal, const in float dither) {
-    if (weatherUniforms.mapReady < 0.5) return 0.0;
+    if (!WeatherOcclusionEnabled || weatherUniforms.mapReady < 0.5) return 0.0;
 
     float4 projected = mul(float4(worldPos, 1.0), weatherUniforms.mapViewProjection);
     float3 mapPosition = projected.xyz / projected.w;

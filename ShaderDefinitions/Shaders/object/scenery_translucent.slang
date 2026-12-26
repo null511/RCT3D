@@ -12,6 +12,9 @@ import lib.sky_view;
 import lib.celestial;
 import lib.static_lighting;
 
+extern static const bool PointLightsEnabled = true;
+extern static const bool ShadowsEnabled = true;
+
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 [[vk::binding(4, 0)]] ConstantBuffer<WeatherUniforms> weatherUniforms;
@@ -23,12 +26,10 @@ import lib.static_lighting;
 [[vk::binding(7, 3)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 3)]] SamplerState linearSampler;
 [[vk::binding(9, 3)]] SamplerComparisonState shadowSampler;
-#if POINT_LIGHTS
 [[vk::binding(0, 4)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
 [[vk::binding(1, 4)]] StructuredBuffer<StaticLightBin> staticLightBins;
 [[vk::binding(2, 4)]] StructuredBuffer<StaticGpuLight> staticLights;
 [[vk::binding(3, 4)]] StructuredBuffer<uint> staticLightIndices;
-#endif
 
 struct ModelMaterialPushConstants {
 	uint encodedTextureIndex;
@@ -146,7 +147,7 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 	skySpecular *= lerp(1.0, color, metalness);
 	float shadowVisibility = 1.0;
 
-	if (sceneUniforms.shadowMappingEnabled != 0) {
+	if (ShadowsEnabled) {
 		int cascade = getShadowCascade(-input.viewPositionZ);
 
 		if (cascade >= 0) {
@@ -173,10 +174,9 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 
 	float3 tint = color;//lerp(float3(1.0), color, albedo.a);
 	float3 pointLight = 0.0;
-#if POINT_LIGHTS
+if (PointLightsEnabled)
 	pointLight = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
 		input.worldPosition, geoNormal, normal, viewDirection, color, roughness, metalness, f0);
-#endif
 
 	ForwardOutput output;
 	output.color = float4((diffuse * (1.0 - fresnel) + specular + pointLight) * albedo.a, 1.0);

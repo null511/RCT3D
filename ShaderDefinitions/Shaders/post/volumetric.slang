@@ -7,6 +7,8 @@ import lib.sky_multiscatter;
 import lib.shadow;
 import lib.ign;
 
+extern static const bool ShadowsEnabled = true;
+
 static const float VL_SampleCount = 16;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
@@ -71,7 +73,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 traceWorldPos = stepF * cameraToFragment + cameraUniforms.cameraPosition.xyz;
 
         float shadowF = 1.0;
-        if (sceneUniforms.shadowMappingEnabled != 0) {
+        if (ShadowsEnabled) {
             float traceViewDepth = stepF * -viewPosition.z;
             int cascade = getShadowCascade(traceViewDepth);
 

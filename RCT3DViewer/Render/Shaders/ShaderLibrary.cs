@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using RCT3D.ShaderDefinitions;
 using Serilog;
+using ShaderDefinitions.Internal;
 
 namespace RCT3D.Render.Shaders;
 

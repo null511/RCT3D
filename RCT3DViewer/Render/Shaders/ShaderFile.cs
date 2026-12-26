@@ -1,4 +1,4 @@
-﻿using RCT3D.ShaderDefinitions;
+﻿using ShaderDefinitions.Internal;
 
 namespace RCT3D.Render.Shaders;
 

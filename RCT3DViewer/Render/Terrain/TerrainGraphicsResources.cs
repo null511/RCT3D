@@ -4,8 +4,8 @@ using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Shaders;
-using RCT3D.ShaderDefinitions;
 using Serilog;
+using ShaderDefinitions.Internal;
 using Silk.NET.Vulkan;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -62,6 +62,7 @@ internal sealed unsafe class TerrainGraphicsResources(
     private DeviceMemory _indexBufferMemory;
     private int _currentInstanceBuffer;
     private bool ownsPipeline = true;
+    private Dictionary<ShaderFeatures, (Pipeline Fill, Pipeline Wireframe)> translucentVariants = new();
 
     private readonly record struct PipelineConfiguration(ulong RenderPass, ulong UniformLayout, bool Instances, string Shader,
         bool Wireframe, uint ColorAttachments, bool TrackVertex, ulong ModelLayout, ulong SamplerLayout,
@@ -71,8 +72,6 @@ internal sealed unsafe class TerrainGraphicsResources(
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
     public Pipeline WireframePipeline { get; private set; }
-    public Pipeline PipelineWithoutPointLights { get; private set; }
-    public Pipeline WireframeWithoutPointLights { get; private set; }
     public DescriptorSet DescriptorSet { get; private set; }
     public DescriptorSetLayout TextureDescriptorSetLayout => _descriptorSetLayout;
     public Buffer VertexBuffer => _vertexBuffer;
@@ -95,8 +94,7 @@ internal sealed unsafe class TerrainGraphicsResources(
             PipelineLayout = shared.PipelineLayout;
             Pipeline = shared.Pipeline;
             WireframePipeline = shared.WireframePipeline;
-            PipelineWithoutPointLights = shared.PipelineWithoutPointLights;
-            WireframeWithoutPointLights = shared.WireframeWithoutPointLights;
+            translucentVariants = shared.translucentVariants;
             ownsPipeline = false;
             return;
         }
@@ -106,9 +104,6 @@ internal sealed unsafe class TerrainGraphicsResources(
         var fragPath = $"{shaderPath}.frag.spv";
 
         using var modules = new GraphicsShaderModules(context, vertPath, fragPath);
-        using var disabledModules = forwardLightingLayout.Handle != 0
-            ? new GraphicsShaderModules(context, vertPath, ShaderFile.GetVariant("object/scenery_translucent", "frag", ShaderFeatures.None))
-            : null;
         var vertStageInfo = new PipelineShaderStageCreateInfo {
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = ShaderStageFlags.VertexBit,
@@ -415,22 +410,37 @@ internal sealed unsafe class TerrainGraphicsResources(
                 WireframePipeline = wireframePipeline;
             }
 
-            if (disabledModules is not null) {
-                stagePointer[1].Module = disabledModules.Fragment;
-                rasterizer.PolygonMode = PolygonMode.Fill;
-                result = vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var disabledPipeline);
-                if (result != Result.Success || disabledPipeline.Handle == 0)
-                    throw new InvalidOperationException($"Failed to create translucent pipeline without point lights: {result}.");
-                PipelineWithoutPointLights = disabledPipeline;
-                if (createWireframePipeline && context.SupportsWireframe) {
-                    rasterizer.PolygonMode = PolygonMode.Line;
-                    result = vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var disabledWireframe);
-                    if (result != Result.Success || disabledWireframe.Handle == 0)
-                        throw new InvalidOperationException($"Failed to create translucent wireframe pipeline without point lights: {result}.");
-                    WireframeWithoutPointLights = disabledWireframe;
+            if (forwardLightingLayout.Handle != 0) {
+                var catalog = ShaderCatalog.Get("object/scenery_translucent", "frag");
+                foreach (var features in catalog.Variants) {
+                    if (features == catalog.Features) continue;
+                    using var variantModules = new GraphicsShaderModules(context, vertPath, ShaderFile.GetVariant(catalog.Name, "frag", features));
+                    stagePointer[1].Module = variantModules.Fragment;
+                    rasterizer.PolygonMode = PolygonMode.Fill;
+                    result = vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var fill);
+                    if (result != Result.Success || fill.Handle == 0)
+                        throw new InvalidOperationException($"Failed to create translucent pipeline {features}: {result}.");
+                    translucentVariants.Add(features, (fill, default));
+                    if (createWireframePipeline && context.SupportsWireframe) {
+                        rasterizer.PolygonMode = PolygonMode.Line;
+                        result = vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var wireframe);
+                        if (result != Result.Success || wireframe.Handle == 0)
+                            throw new InvalidOperationException($"Failed to create translucent wireframe pipeline {features}: {result}.");
+                        translucentVariants[features] = (fill, wireframe);
+                    }
                 }
             }
         }
+    }
+
+    public Pipeline GetTranslucentPipeline(bool pointLights, bool shadows, bool wireframe)
+    {
+        var features = (pointLights ? ShaderFeatures.PointLights : ShaderFeatures.None)
+            | (shadows ? ShaderFeatures.Shadows : ShaderFeatures.None);
+        if (features == (ShaderFeatures.PointLights | ShaderFeatures.Shadows))
+            return wireframe && WireframePipeline.Handle != 0 ? WireframePipeline : Pipeline;
+        var variant = translucentVariants[features];
+        return wireframe && variant.Wireframe.Handle != 0 ? variant.Wireframe : variant.Fill;
     }
 
     public void CreateTextureResources(CommandPool commandPool)
@@ -1101,10 +1111,11 @@ internal sealed unsafe class TerrainGraphicsResources(
         if (ownsPipeline && WireframePipeline.Handle != 0)
             vk.DestroyPipeline(device, WireframePipeline, null);
 
-        if (ownsPipeline && PipelineWithoutPointLights.Handle != 0)
-            vk.DestroyPipeline(device, PipelineWithoutPointLights, null);
-        if (ownsPipeline && WireframeWithoutPointLights.Handle != 0)
-            vk.DestroyPipeline(device, WireframeWithoutPointLights, null);
+        if (ownsPipeline)
+            foreach (var variant in translucentVariants.Values) {
+                if (variant.Fill.Handle != 0) vk.DestroyPipeline(device, variant.Fill, null);
+                if (variant.Wireframe.Handle != 0) vk.DestroyPipeline(device, variant.Wireframe, null);
+            }
 
         if (ownsPipeline && PipelineLayout.Handle != 0)
             vk.DestroyPipelineLayout(device, PipelineLayout, null);

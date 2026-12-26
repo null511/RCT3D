@@ -123,15 +123,14 @@ internal sealed unsafe class ModelGraphicsResources : IDisposable
         _context.Api.CmdDrawIndexed(commandBuffer, IndexCount, region.InstanceCount, 0, 0, region.FirstInstance);
     }
 
-    public void DrawTranslucent(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, ModelRegionRange region, ref bool descriptorsBound, bool wireframe, bool pointLights)
+    public void DrawTranslucent(CommandBuffer commandBuffer, DescriptorSet uniformDescriptorSet, ModelRegionRange region, ref bool descriptorsBound, bool wireframe, bool pointLights, bool shadows)
     {
         if (IndexCount == 0 || region.InstanceCount == 0) return;
         BindInstanced(commandBuffer, uniformDescriptorSet, ref descriptorsBound, wireframe);
-        if (!pointLights) {
+        if (!pointLights || !shadows) {
             var graphics = _sharedPipeline ?? _graphicsResources;
-            var pipeline = wireframe && graphics.WireframeWithoutPointLights.Handle != 0
-                ? graphics.WireframeWithoutPointLights : graphics.PipelineWithoutPointLights;
-            if (pipeline.Handle == 0) throw new InvalidOperationException("Translucent pipeline without point lights is unavailable.");
+            var pipeline = graphics.GetTranslucentPipeline(pointLights, shadows, wireframe);
+            if (pipeline.Handle == 0) throw new InvalidOperationException("Requested translucent pipeline variant is unavailable.");
             _context.Api.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
         }
         _context.Api.CmdDrawIndexed(commandBuffer, IndexCount, region.InstanceCount, 0, 0, region.FirstInstance);

@@ -49,6 +49,7 @@ internal sealed unsafe partial class FrameRenderer(
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
     private bool pointLightsEnabledLastFrame = true;
+    private bool shadowsEnabledLastFrame = true;
     private bool weatherOcclusionEnabledLastFrame = true;
     private bool bloomInitialized;
     private int primaryReadIndex;
@@ -111,6 +112,7 @@ internal sealed unsafe partial class FrameRenderer(
             Profile.Reset();
             weatherMapCommitted = false;
         }
+
         Profile.BeginFrame(ui.PerformanceStatistics?.Enabled == true, ui.ShadowMappingEnabled);
         Profile.SetScenerySubmissionMode(geometry.SceneryIndirectBuffer is not null);
         var recordingStart = Profile.Timestamp();
@@ -118,10 +120,11 @@ internal sealed unsafe partial class FrameRenderer(
         recordedTaaHistoryWriteIndex = null;
 
         if (taaEnabledLastFrame != ui.TaaEnabled || pointLightsEnabledLastFrame != ui.PointLightsEnabled
-            || weatherOcclusionEnabledLastFrame != ui.WeatherOcclusionEnabled) {
+            || shadowsEnabledLastFrame != ui.ShadowMappingEnabled || weatherOcclusionEnabledLastFrame != ui.WeatherOcclusionEnabled) {
             taaHistoryValid = false;
             taaEnabledLastFrame = ui.TaaEnabled;
             pointLightsEnabledLastFrame = ui.PointLightsEnabled;
+            shadowsEnabledLastFrame = ui.ShadowMappingEnabled;
             weatherOcclusionEnabledLastFrame = ui.WeatherOcclusionEnabled;
         }
 
@@ -129,6 +132,8 @@ internal sealed unsafe partial class FrameRenderer(
         var deferredTargets = resources.DeferredTargets!;
         var ssaoEnabled = ui.SsaoEnabled && deferredTargets.Ssao is not null;
         var pointLightsEnabled = ui.PointLightsEnabled;
+        var shadowsEnabled = ui.ShadowMappingEnabled;
+        var weatherOcclusionEnabled = ui.WeatherOcclusionEnabled;
         var deferredPassResources = resources.DeferredPassResources!;
         var aspect = (float)extent.Width / extent.Height;
         var view = camera.GetViewMatrix();
@@ -143,8 +148,8 @@ internal sealed unsafe partial class FrameRenderer(
 
         CalculateSunDirection(out _, out var sunDirection);
         var shadowLightDirection = sunDirection.Y < MoonShadowSunYThreshold
-            ? -sunDirection
-            : sunDirection;
+            ? -sunDirection : sunDirection;
+
         var cameraPosition = camera.Position;
         var viewRotation = view;
         viewRotation.M41 = 0.0f;
@@ -717,7 +722,7 @@ internal sealed unsafe partial class FrameRenderer(
         var staticLightSet = resources.StaticLights!.DescriptorSet;
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
             3, 1, in staticLightSet, 0, null);
-        deferredPassResources.Composite.DispatchWithPointLights(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions, pointLightsEnabled);
+        deferredPassResources.Composite.DispatchWithFeatures(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions, pointLightsEnabled, shadowsEnabled, weatherOcclusionEnabled);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;
 
@@ -822,7 +827,7 @@ internal sealed unsafe partial class FrameRenderer(
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 2, forwardSets, 0, null);
             var translucentDescriptorsBound = false;
             foreach (var batch in visibleTranslucentScenery) {
-                batch.Resources.DrawTranslucent(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled, pointLightsEnabled);
+                batch.Resources.DrawTranslucent(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled, pointLightsEnabled, shadowsEnabled);
                 if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
                     Profile.CountDraw(RendererWorkCategory.Scenery, batch.Resources.IndexCount, batch.Batch.InstanceCount);
                     Profile.CountSceneryBindings(batch.Resources);
@@ -831,7 +836,7 @@ internal sealed unsafe partial class FrameRenderer(
             }
         }
         if (ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction > 0.0001f) {
-            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet);
+            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet, staticLightSet, pointLightsEnabled, shadowsEnabled, weatherOcclusionEnabled);
             Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
         }
         Vk.CmdEndRenderPass(commandBuffer);
@@ -843,7 +848,7 @@ internal sealed unsafe partial class FrameRenderer(
                 PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.ColorAttachmentOutputBit,
                 AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit | AccessFlags.ColorAttachmentReadBit | AccessFlags.ColorAttachmentWriteBit,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit);
-            deferredPassResources.Volumetric.Dispatch(commandBuffer, 0, uniformDescriptorSet, renderDimensions);
+            deferredPassResources.Volumetric.DispatchWithFeatures(commandBuffer, 0, uniformDescriptorSet, renderDimensions, false, shadowsEnabled, false);
             RecordImageBarrier(commandBuffer, volumetricOutput, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit | AccessFlags.ShaderWriteBit,
                 PrimaryReaderStages, AccessFlags.ShaderReadBit);
@@ -859,7 +864,7 @@ internal sealed unsafe partial class FrameRenderer(
                 AccessFlags.DepthStencilAttachmentReadBit | AccessFlags.DepthStencilAttachmentWriteBit, deferredTargets.DepthAspects);
             var rainStart = Profile.Timestamp();
             Vk.CmdBeginRenderPass(commandBuffer, in waterRenderPassInfo, SubpassContents.Inline);
-            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, false, deferredPassResources.RainScene.DescriptorSet);
+            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, false, deferredPassResources.RainScene.DescriptorSet, default, false, shadowsEnabled, weatherOcclusionEnabled);
             Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
             Vk.CmdEndRenderPass(commandBuffer);
             Profile.AddMainGeometryTime(rainStart);

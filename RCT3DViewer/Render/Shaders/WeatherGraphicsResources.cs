@@ -1,4 +1,6 @@
 using RCT3D.Render.Buffers;
+using RCT3D.Render.StaticLighting;
+using ShaderDefinitions.Internal;
 using Silk.NET.Vulkan;
 using StbImageSharp;
 using System.Runtime.InteropServices;
@@ -22,9 +24,12 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
     private DescriptorSet depthSet;
     private Sampler textureSampler;
     private DescriptorSetLayout rainSceneLayout;
+    private DescriptorSetLayout staticLightLayout;
     private PipelineLayout pipelineLayout;
     private Pipeline pipeline;
     private Pipeline snowPipeline;
+    private readonly Dictionary<ShaderFeatures, Pipeline> rainVariants = new();
+    private readonly Dictionary<ShaderFeatures, Pipeline> snowVariants = new();
     private bool disposed;
 
     public DescriptorSet DepthDescriptorSet => depthSet;
@@ -321,10 +326,11 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var vk = context.Api;
         var device = context.LogicalDevice;
         rainSceneLayout = RainSceneResources.CreateSampleLayout(context);
-        var layouts = stackalloc DescriptorSetLayout[4] { uniformLayout, textureLayout, depthLayout, rainSceneLayout };
+        staticLightLayout = StaticLightResources.CreateLayout(context);
+        var layouts = stackalloc DescriptorSetLayout[5] { uniformLayout, textureLayout, depthLayout, rainSceneLayout, staticLightLayout };
         var layoutInfo = new PipelineLayoutCreateInfo {
             SType = StructureType.PipelineLayoutCreateInfo,
-            SetLayoutCount = 4,
+            SetLayoutCount = 5,
             PSetLayouts = layouts,
         };
         Check(vk.CreatePipelineLayout(device, in layoutInfo, null, out pipelineLayout), "weather pipeline layout");
@@ -332,6 +338,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var fragment = default(ShaderModule);
         var snowVertex = default(ShaderModule);
         var snowFragment = default(ShaderModule);
+        var snowFragmentWithoutPointLights = default(ShaderModule);
         var entry = Marshal.StringToHGlobalAnsi("main");
         try {
             fragment = CreateShader("rain.frag.spv");
@@ -374,17 +381,43 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
                 Subpass = 0,
             };
             Check(vk.CreateGraphicsPipelines(device, default, 1, in create, null, out pipeline), "rain sheet pipeline");
+            var rainStage = ShaderCatalog.Get("weather/rain", "frag");
+            foreach (var features in rainStage.Variants) {
+                if (features == rainStage.Features) continue;
+                var variantModule = CreateShader(Path.GetFileName(ShaderFile.GetVariant(rainStage.Name, "frag", features)));
+                try {
+                    stages[1].Module = variantModule;
+                    Check(vk.CreateGraphicsPipelines(device, default, 1, in create, null, out var variant), $"rain pipeline {features}");
+                    rainVariants.Add(features, variant);
+                }
+                finally { vk.DestroyShaderModule(device, variantModule, null); }
+            }
             snowVertex = CreateShader("snow.vert.spv");
             snowFragment = CreateShader("snow.frag.spv");
             stages[0].Module = snowVertex;
             stages[1].Module = snowFragment;
             attachment.BlendEnable = true;
             Check(vk.CreateGraphicsPipelines(device, default, 1, in create, null, out snowPipeline), "snow sheet pipeline");
+            var snowStage = ShaderCatalog.Get("weather/snow", "frag");
+            foreach (var features in snowStage.Variants) {
+                if (features == snowStage.Features) continue;
+                snowFragmentWithoutPointLights = CreateShader(Path.GetFileName(ShaderFile.GetVariant(snowStage.Name, "frag", features)));
+                try {
+                    stages[1].Module = snowFragmentWithoutPointLights;
+                    Check(vk.CreateGraphicsPipelines(device, default, 1, in create, null, out var variant), $"snow pipeline {features}");
+                    snowVariants.Add(features, variant);
+                }
+                finally {
+                    vk.DestroyShaderModule(device, snowFragmentWithoutPointLights, null);
+                    snowFragmentWithoutPointLights = default;
+                }
+            }
         }
         finally {
             Marshal.FreeHGlobal(entry);
             if (snowVertex.Handle != 0) vk.DestroyShaderModule(device, snowVertex, null);
             if (snowFragment.Handle != 0) vk.DestroyShaderModule(device, snowFragment, null);
+            if (snowFragmentWithoutPointLights.Handle != 0) vk.DestroyShaderModule(device, snowFragmentWithoutPointLights, null);
             if (fragment.Handle != 0) vk.DestroyShaderModule(device, fragment, null);
             vk.DestroyShaderModule(device, vertex, null);
         }
@@ -400,12 +433,20 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         }
     }
 
-    public void Draw(CommandBuffer commandBuffer, DescriptorSet uniforms, Extent2D extent, bool snow, DescriptorSet rainScene)
+    public void Draw(CommandBuffer commandBuffer, DescriptorSet uniforms, Extent2D extent, bool snow, DescriptorSet rainScene, DescriptorSet staticLights, bool pointLights, bool shadows, bool weatherOcclusion)
     {
         var vk = context.Api;
-        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, snow ? snowPipeline : pipeline);
+        var features = (shadows ? ShaderFeatures.Shadows : ShaderFeatures.None)
+            | (weatherOcclusion ? ShaderFeatures.WeatherOcclusion : ShaderFeatures.None);
+        if (snow && pointLights) features |= ShaderFeatures.PointLights;
+        var stage = ShaderCatalog.Get(snow ? "weather/snow" : "weather/rain", "frag");
+        var selected = features == stage.Features ? (snow ? snowPipeline : pipeline)
+            : (snow ? snowVariants[features] : rainVariants[features]);
+        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, selected);
         var sets = stackalloc DescriptorSet[4] { uniforms, textureSet, depthSet, rainScene };
         vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 0, 4, sets, 0, null);
+        if (snow && pointLights)
+            vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 4, 1, in staticLights, 0, null);
         var viewport = new Viewport { Width = extent.Width, Height = extent.Height, MinDepth = 0.0f, MaxDepth = 1.0f };
         var scissor = new Rect2D { Extent = extent };
         vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
@@ -427,8 +468,11 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var device = context.LogicalDevice;
         if (pipeline.Handle != 0) vk.DestroyPipeline(device, pipeline, null);
         if (snowPipeline.Handle != 0) vk.DestroyPipeline(device, snowPipeline, null);
+        foreach (var variant in rainVariants.Values) vk.DestroyPipeline(device, variant, null);
+        foreach (var variant in snowVariants.Values) vk.DestroyPipeline(device, variant, null);
         if (pipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, pipelineLayout, null);
         if (rainSceneLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, rainSceneLayout, null);
+        if (staticLightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, staticLightLayout, null);
         if (descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, descriptorPool, null);
         if (textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
         if (depthLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, depthLayout, null);

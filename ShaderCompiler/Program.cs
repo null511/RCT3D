@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using RCT3D.ShaderDefinitions;
+using ShaderDefinitions.Internal;
 
 namespace ShaderCompiler
 {
@@ -80,12 +80,21 @@ namespace ShaderCompiler
 
         private static bool CompileStage(string file, string importRoot, string outputPath, string stage, string entry, ShaderFeatures supported, ShaderFeatures features)
         {
+            var tempDirectory = Path.Combine(Path.GetTempPath(), "rct3d-shader-" + Guid.NewGuid().ToString("N"));
             try {
-                var args = new List<string> { file, "-I", importRoot, "-stage", stage, "-entry", entry, "-target", "spirv" };
-                foreach (var feature in ShaderCatalog.Features) {
-                    if ((supported & feature.Flag) != 0)
-                        args.Add($"-D{feature.Define}={((features & feature.Flag) != 0 ? 1 : 0)}");
+                var args = new List<string> { file, "-I", importRoot, "-stage", stage, "-entry", entry };
+                if (supported != ShaderFeatures.None) {
+                    Directory.CreateDirectory(tempDirectory);
+                    var sourcePath = Path.Combine(tempDirectory, "features.slang");
+                    var modulePath = Path.Combine(tempDirectory, "features.slang-module");
+                    var declarations = ShaderCatalog.Features.Where(feature => (supported & feature.Flag) != 0)
+                        .Select(feature => $"export static const bool {feature.ConstantName} = {((features & feature.Flag) != 0 ? "true" : "false")};");
+                    File.WriteAllLines(sourcePath, declarations);
+                    var module = Slangc.NET.SlangCompiler.Compile(new[] { sourcePath, "-o", modulePath });
+                    File.WriteAllBytes(modulePath, module);
+                    args.Add(modulePath);
                 }
+                args.AddRange(["-target", "spirv"]);
                 var bytes = Slangc.NET.SlangCompiler.Compile(args.ToArray());
                 if (bytes is not { Length: > 0 }) {
                     Console.WriteLine($" Warning: {stage} compile produced no output for {file}");
@@ -98,6 +107,10 @@ namespace ShaderCompiler
             }
             catch (Exception ex) {
                 Console.WriteLine($" Error: {stage} compile failed for {file}: {ex.Message}");
+            }
+            finally {
+                if (Directory.Exists(tempDirectory))
+                    Directory.Delete(tempDirectory, true);
             }
 
             try {

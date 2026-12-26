@@ -14,6 +14,9 @@ import lib.shadow;
 import lib.weather;
 import lib.static_lighting;
 
+extern static const bool PointLightsEnabled = true;
+extern static const bool ShadowsEnabled = true;
+
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 
@@ -29,12 +32,10 @@ import lib.static_lighting;
 [[vk::binding(9, 1)]] SamplerState linearSampler;
 [[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
 [[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
-#if POINT_LIGHTS
 [[vk::binding(0, 3)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
 [[vk::binding(1, 3)]] StructuredBuffer<StaticLightBin> staticLightBins;
 [[vk::binding(2, 3)]] StructuredBuffer<StaticGpuLight> staticLights;
 [[vk::binding(3, 3)]] StructuredBuffer<uint> staticLightIndices;
-#endif
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -88,7 +89,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float shadowVisibility = 1.0;
         int cascade = -1;
 
-        if (sceneUniforms.shadowMappingEnabled != 0) {
+        if (ShadowsEnabled) {
             cascade = getShadowCascade(-viewPosition.z);
 
             if (cascade >= 0) {
@@ -184,10 +185,9 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             color += specular;
         }
 
-        #if POINT_LIGHTS
-                color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
-                    worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
-        #endif
+        if (PointLightsEnabled)
+            color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+                worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
 
                 // TODO: why does this exist?
         if (normalsMap.x < 0.0)

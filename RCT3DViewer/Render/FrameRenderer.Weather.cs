@@ -1,10 +1,7 @@
-using RCT3D.Render.Buffers;
-using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
-using RCT3D.Render.Scenery;
 using RCT3D.Render.Shaders;
 using RCT3D.Render.Terrain;
 using Silk.NET.Vulkan;
@@ -29,8 +26,10 @@ internal sealed unsafe partial class FrameRenderer
         var projected = new Vector2(
             cameraPosition.X + (cameraPosition.Y - WeatherReferenceHeight) * slope.X,
             cameraPosition.Z + (cameraPosition.Y - WeatherReferenceHeight) * slope.Y);
+
         var tileX = (int)MathF.Floor(projected.X / WorldUnits.TileSize);
         var tileY = (int)MathF.Floor(projected.Y / WorldUnits.TileSize);
+
         if (!wet && weatherMapCommitted)
             return new WeatherMapPlan(true, false, weatherMapViewProjection, weatherMapCenter);
 
@@ -40,12 +39,14 @@ internal sealed unsafe partial class FrameRenderer
 
         var center = new Vector2((tileX + 0.5f) * WorldUnits.TileSize, (tileY + 0.5f) * WorldUnits.TileSize);
         var viewProjection = CreateWeatherMapViewProjection(center, slope);
+
         pendingWeatherMap = true;
         pendingWeatherMapTileX = tileX;
         pendingWeatherMapTileY = tileY;
         pendingWeatherMapSlope = slope;
         pendingWeatherMapCenter = center;
         pendingWeatherMapViewProjection = viewProjection;
+
         return new WeatherMapPlan(true, true, viewProjection, center);
     }
 
@@ -53,6 +54,7 @@ internal sealed unsafe partial class FrameRenderer
     {
         var windStrength = Math.Clamp(strength, 0.0f, 1.0f);
         if (windStrength == 0.0f) return Vector2.Zero;
+
         var direction = ((directionDegrees % 360.0f) + 360.0f) % 360.0f * (MathF.PI / 180.0f);
         var horizontalSlope = MathF.Tan(windStrength * (MathF.PI / 4.0f));
         return new Vector2(MathF.Cos(direction), MathF.Sin(direction)) * horizontalSlope;
@@ -62,6 +64,7 @@ internal sealed unsafe partial class FrameRenderer
     {
         var scale = 2.0f / WeatherMapExtent;
         var heightRange = WeatherMapMaximumHeight - WeatherMapMinimumHeight;
+
         return new Matrix4x4(
             scale, 0.0f, 0.0f, 0.0f,
             scale * slope.X, scale * slope.Y, -1.0f / heightRange, 0.0f,
@@ -77,6 +80,7 @@ internal sealed unsafe partial class FrameRenderer
     {
         var depthTargets = resources.WeatherDepthTargets!;
         var shadow = resources.ShadowGraphicsResources!;
+
         RecordImageBarrier(commandBuffer, depthTargets.Image,
             weatherDepthInitialized ? ImageLayout.DepthStencilReadOnlyOptimal : ImageLayout.Undefined,
             ImageLayout.DepthStencilAttachmentOptimal,
@@ -85,7 +89,13 @@ internal sealed unsafe partial class FrameRenderer
             PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit,
             AccessFlags.DepthStencilAttachmentWriteBit, ImageAspectFlags.DepthBit);
 
-        var clear = new ClearValue { DepthStencil = new ClearDepthStencilValue { Depth = 1.0f, Stencil = 0 } };
+        var clear = new ClearValue {
+            DepthStencil = new ClearDepthStencilValue {
+                Depth = 1.0f,
+                Stencil = 0,
+            },
+        };
+
         var begin = new RenderPassBeginInfo {
             SType = StructureType.RenderPassBeginInfo,
             RenderPass = depthTargets.RenderPass,
@@ -94,9 +104,20 @@ internal sealed unsafe partial class FrameRenderer
             ClearValueCount = 1,
             PClearValues = &clear,
         };
+
         Vk.CmdBeginRenderPass(commandBuffer, in begin, SubpassContents.Inline);
-        var viewport = new Viewport { Width = WeatherDepthTargets.Resolution, Height = WeatherDepthTargets.Resolution, MinDepth = 0.0f, MaxDepth = 1.0f };
-        var scissor = new Rect2D { Extent = depthTargets.Extent };
+
+        var viewport = new Viewport {
+            Width = WeatherDepthTargets.Resolution,
+            Height = WeatherDepthTargets.Resolution,
+            MinDepth = 0.0f,
+            MaxDepth = 1.0f,
+        };
+
+        var scissor = new Rect2D {
+            Extent = depthTargets.Extent,
+        };
+
         Vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
         Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
 
@@ -162,35 +183,32 @@ internal sealed unsafe partial class FrameRenderer
         }
 
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, shadow.PipelineLayout, 0, 3, modelSets, 0, null);
-        DrawWeatherModelCollection(commandBuffer, models.RideEntranceModelResources,
-            shadow.WeatherModelPipeline, shadow.PipelineLayout);
+        DrawWeatherModelCollection(commandBuffer, models.RideEntranceModelResources, shadow.WeatherModelPipeline, shadow.PipelineLayout);
+
         foreach (var (_, model) in models.PathAccessoryGraphicsResources)
             DrawWeatherModels(commandBuffer, model, shadow.WeatherModelPipeline, shadow.PipelineLayout);
+
         foreach (var (_, model) in models.TreeSceneryGraphicsResources)
             DrawWeatherModels(commandBuffer, model, shadow.WeatherModelPipeline, shadow.PipelineLayout);
-        DrawWeatherModelCollection(commandBuffer, models.SmallSceneryGraphicsResources,
-            shadow.WeatherModelPipeline, shadow.PipelineLayout);
-        DrawWeatherModelCollection(commandBuffer, models.WallGraphicsResources,
-            shadow.WeatherModelPipeline, shadow.PipelineLayout);
-        DrawWeatherModelCollection(commandBuffer, models.TranslucentSceneryGraphicsResources,
-            shadow.WeatherModelPipeline, shadow.PipelineLayout);
-        models.VegetationGraphicsResources?.DrawWeatherDepth(commandBuffer, parkRegions,
-            shadow.WeatherVegetationPipeline, shadow.PipelineLayout);
+
+        DrawWeatherModelCollection(commandBuffer, models.SmallSceneryGraphicsResources, shadow.WeatherModelPipeline, shadow.PipelineLayout);
+        DrawWeatherModelCollection(commandBuffer, models.WallGraphicsResources, shadow.WeatherModelPipeline, shadow.PipelineLayout);
+        DrawWeatherModelCollection(commandBuffer, models.TranslucentSceneryGraphicsResources, shadow.WeatherModelPipeline, shadow.PipelineLayout);
+        models.VegetationGraphicsResources?.DrawWeatherDepth(commandBuffer, parkRegions, shadow.WeatherVegetationPipeline, shadow.PipelineLayout);
 
         Vk.CmdEndRenderPass(commandBuffer);
     }
 
-    private void DrawWeatherModelCollection(CommandBuffer commandBuffer, IEnumerable<ModelGraphicsResources> collection,
-        Pipeline pipeline, PipelineLayout layout)
+    private void DrawWeatherModelCollection(CommandBuffer commandBuffer, IEnumerable<ModelGraphicsResources> collection, Pipeline pipeline, PipelineLayout layout)
     {
         foreach (var model in collection)
             DrawWeatherModels(commandBuffer, model, pipeline, layout);
     }
 
-    private void DrawWeatherModels(CommandBuffer commandBuffer, ModelGraphicsResources model,
-        Pipeline pipeline, PipelineLayout layout)
+    private void DrawWeatherModels(CommandBuffer commandBuffer, ModelGraphicsResources model, Pipeline pipeline, PipelineLayout layout)
     {
         if (model.IndexCount == 0 || model.RegionBatches.IsEmpty || model.InstanceBuffer.Handle == 0) return;
+
         var hasVisibleInstances = false;
         foreach (var batch in model.RegionBatches) {
             if (batch.InstanceCount > 0 && regionsByCoordinate.TryGetValue(batch.Region, out var region) && region.WeatherVisible) {
@@ -198,6 +216,7 @@ internal sealed unsafe partial class FrameRenderer
                 break;
             }
         }
+
         if (!hasVisibleInstances) return;
 
         BindShadowModel(commandBuffer, pipeline, layout, model, WeatherGraphicsResources.DepthPassIndex);
@@ -219,8 +238,10 @@ internal sealed unsafe partial class FrameRenderer
         ulong offset = 0;
         Vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertexBuffer, in offset);
         Vk.CmdBindIndexBuffer(commandBuffer, indexBuffer, 0, IndexType.Uint32);
+
         foreach (var region in parkRegions) {
             if (!region.WeatherVisible || getRange(region) is not { } range || range.IndexCount == 0) continue;
+
             Vk.CmdDrawIndexed(commandBuffer, range.IndexCount, 1, range.FirstIndex, 0, 0);
             Profile.CountDraw(RendererWorkCategory.Other, range.IndexCount);
         }

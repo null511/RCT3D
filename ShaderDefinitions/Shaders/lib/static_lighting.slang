@@ -29,22 +29,31 @@ struct StaticGpuLight {
 	uint color;
 };
 
+bool getStaticLightBin(StructuredBuffer<StaticLightGridParameters> grids,
+	StructuredBuffer<StaticLightBin> bins, float3 worldPosition, float3 geoNormal, out StaticLightBin bin)
+{
+	bin = { 0, 0 };
+	StaticLightGridParameters grid = grids[0];
+	uint3 dimensions = uint3(grid.width, grid.height, grid.depth);
+	if (any(dimensions == 0)) return false;
+
+	float3 lookup = worldPosition + geoNormal * grid.lookupBias;
+	float3 gridPosition = floor((lookup - grid.originAndInverseBinSize.xyz) * grid.originAndInverseBinSize.w);
+	if (any(gridPosition < 0.0) || any(gridPosition >= float3(dimensions))) return false;
+
+	uint3 cell = uint3(gridPosition);
+	uint binIndex = (cell.z * dimensions.y + cell.y) * dimensions.x + cell.x;
+	bin = bins[binIndex];
+	return true;
+}
+
 float3 sampleStaticLights(StructuredBuffer<StaticLightGridParameters> grids,
 	StructuredBuffer<StaticLightBin> bins, StructuredBuffer<StaticGpuLight> lights,
 	StructuredBuffer<uint> lightIndices, float3 worldPosition, float3 geoNormal,
 	float3 normal, float3 viewDirection, float3 albedo, float roughness, float metalness, float3 f0)
 {
-	StaticLightGridParameters grid = grids[0];
-	uint3 dimensions = uint3(grid.width, grid.height, grid.depth);
-	if (any(dimensions == 0)) return 0.0;
-
-	float3 lookup = worldPosition + geoNormal * grid.lookupBias;
-	float3 gridPosition = floor((lookup - grid.originAndInverseBinSize.xyz) * grid.originAndInverseBinSize.w);
-	if (any(gridPosition < 0.0) || any(gridPosition >= float3(dimensions))) return 0.0;
-
-	uint3 cell = uint3(gridPosition);
-	uint binIndex = (cell.z * dimensions.y + cell.y) * dimensions.x + cell.x;
-	StaticLightBin bin = bins[binIndex];
+	StaticLightBin bin;
+	if (!getStaticLightBin(grids, bins, worldPosition, geoNormal, bin)) return 0.0;
 
 	float NoV = max(dot(normal, viewDirection), 0.0001);
 
@@ -82,6 +91,27 @@ float3 sampleStaticLights(StructuredBuffer<StaticLightGridParameters> grids,
 		result += (diffuse + specular) * srgbToLinear(srgb) * attenuation * NoL;
 	}
 
+	return result;
+}
+
+float3 sampleStaticLightsDiffuse(StructuredBuffer<StaticLightGridParameters> grids,
+	StructuredBuffer<StaticLightBin> bins, StructuredBuffer<StaticGpuLight> lights,
+	StructuredBuffer<uint> lightIndices, float3 worldPosition)
+{
+	StaticLightBin bin;
+	if (!getStaticLightBin(grids, bins, worldPosition, float3(0.0), bin)) return 0.0;
+
+	float3 result = 0.0;
+	for (uint i = 0; i < bin.count; i++) {
+		StaticGpuLight light = lights[lightIndices[bin.offset + i]];
+		float3 toLight = float3(light.positionX, light.positionY, light.positionZ) - worldPosition;
+		float distanceSquared = dot(toLight, toLight);
+		float rangeSquared = pow2(light.range);
+		if (distanceSquared >= rangeSquared || distanceSquared < 0.000001) continue;
+
+		float3 srgb = float3((light.color >> 16) & 255, (light.color >> 8) & 255, light.color & 255) / 255.0;
+		result += srgbToLinear(srgb) * getLightAttenuation(distanceSquared, rangeSquared) / PI;
+	}
 	return result;
 }
 

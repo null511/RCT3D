@@ -8,7 +8,7 @@ namespace RCT3D.Render.UI;
 
 internal sealed class ViewerSettingsUiController
 {
-    private static readonly string[] ShadowResolutionOptions = { "512", "1024", "2048", "4096" };
+    private static readonly string[] ShadowResolutionOptions = ["512", "1024", "2048", "4096"];
 
     private readonly ILogger logger;
     private readonly GraphicsOptionsStore graphicsOptionsStore;

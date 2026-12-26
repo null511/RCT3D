@@ -1,6 +1,6 @@
 using RCT3D.Render.Shaders;
 using RCT3D.Render.StaticLighting;
-using RCT3D.ShaderDefinitions;
+using ShaderDefinitions.Internal;
 using Silk.NET.Vulkan;
 using System.Runtime.InteropServices;
 using Buffer = Silk.NET.Vulkan.Buffer;

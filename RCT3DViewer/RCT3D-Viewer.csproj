@@ -77,7 +77,7 @@
   </Target>
 
   <ItemGroup>
-    <UpToDateCheckInput Include="..\ShaderDefinitions\Shaders\**\*.slang;..\ShaderDefinitions\*.cs;..\ShaderDefinitions\*.csproj;..\ShaderCompiler\*.cs;..\ShaderCompiler\*.csproj" Set="Shaders" />
+    <UpToDateCheckInput Include="..\ShaderDefinitions\Shaders\**\*.slang;..\ShaderDefinitions\Internal\**\*.cs;..\ShaderDefinitions\*.cs;..\ShaderDefinitions\*.csproj;..\ShaderCompiler\*.cs;..\ShaderCompiler\*.csproj" Set="Shaders" />
     <None Include="..\licenses\XeGTAO.txt" Link="licenses\XeGTAO.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <UpToDateCheckOutput Include="$(IntermediateOutputPath)ShaderCompilation.stamp" Set="Shaders" />
     <UpToDateCheckInput Include="..\OpenRCT2\src\rct3dviewer\*.cpp;..\OpenRCT2\src\rct3dviewer\*.h" Set="OpenRCT2Adapter" />

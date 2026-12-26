@@ -10,6 +10,8 @@ import lib.sky_transmit;
 import lib.uniforms;
 import lib.weather;
 
+extern static const bool ShadowsEnabled = true;
+
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
 [[vk::binding(0, 1)]] Texture2D<float4> weatherTextures[2];
@@ -70,7 +72,7 @@ float4 fragmentMain(WeatherVertexOutput input)
 
 	float shadowVisibility = 1.0;
 
-	if (sceneUniforms.shadowMappingEnabled != 0) {
+	if (ShadowsEnabled) {
 		int cascade = getShadowCascade(-viewPosition.z);
 
 		if (cascade >= 0) {
