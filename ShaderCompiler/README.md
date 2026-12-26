@@ -5,7 +5,7 @@ This .NET 10 build tool compiles the viewer's Slang shaders into SPIR-V using Sl
 To compile shaders manually from the repository root:
 
 ```powershell
-dotnet run --project .\ShaderCompiler\ShaderCompiler.csproj -- .\RCT3DViewer\Shaders .\artifacts\shaders
+dotnet run --project .\ShaderCompiler\ShaderCompiler.csproj -- .\ShaderDefinitions\Shaders .\artifacts\shaders
 ```
 
-The tool accepts a single `.slang` file or a directory and an output directory. In a normal viewer build, the compiled stages and the generated `Shaders/manifest.txt` must accompany the executable. See [viewer development](../RCT3DViewer/README.md) for the full build.
+The tool accepts the shader source directory or a catalogued `.slang` file and an output directory. Single-file compilation writes that shader's stages and variants directly to the output directory. `ShaderDefinitions` provides the shared stage, feature, and supported-variant catalog used by both the compiler and viewer. The normal viewer build generates `Shaders/manifest.txt`; it and every declared compiled variant must accompany the executable. See [viewer development](../RCT3DViewer/README.md) for the full build.

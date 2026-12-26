@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using RCT3D.ShaderDefinitions;
 
 namespace ShaderCompiler
 {
@@ -6,7 +7,6 @@ namespace ShaderCompiler
     {
         private static int Main(string[] args)
         {
-            // New usage: ShaderCompiler <inputPathOrDirectory> <outputDirectory>
             if (args.Length < 2) {
                 Console.WriteLine("Usage: ShaderCompiler <input.slang|shadersDir> <outputDir>");
                 return 1;
@@ -24,47 +24,41 @@ namespace ShaderCompiler
             }
 
             try {
-                string[] files;
+                var singleFile = File.Exists(input);
+                var fullInput = Path.GetFullPath(input);
+                var shaders = ShaderCatalog.Stages;
                 string importRoot;
-
-                if (Directory.Exists(input)) {
-                    files = Directory.GetFiles(input, "*.slang", SearchOption.AllDirectories);
-                    importRoot = Path.GetFullPath(input);
+                if (singleFile) {
+                    var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                    shaders = shaders.Where(shader => fullInput.EndsWith(Path.DirectorySeparatorChar + shader.SourcePath, comparison)).ToArray();
+                    if (shaders.Count == 0) {
+                        Console.WriteLine($"ERROR: Shader file is not in the catalog: {input}");
+                        return 1;
+                    }
+                    importRoot = fullInput[..^(shaders[0].SourcePath.Length + 1)];
                 }
-                else if (File.Exists(input)) {
-                    files = [input];
-                    importRoot = Path.GetDirectoryName(Path.GetFullPath(input))!;
+                else if (Directory.Exists(input)) {
+                    importRoot = fullInput;
                 }
                 else {
                     Console.WriteLine($"Input path not found: {input}");
                     return 1;
                 }
-
-                files = files.Where(file => !IsModuleSource(file)).ToArray();
-
-                foreach (var file in files) {
-                    Console.WriteLine($"[Slang BuildTime] Processing shader file: {file}");
-
-                    var rel = Path.GetRelativePath(input, file);
-                    var outDir = Path.Combine(outputBase, Path.GetDirectoryName(rel) ?? string.Empty);
-                    if (!Directory.Exists(outDir)) Directory.CreateDirectory(outDir);
-
-                    if (IsComputeShader(file)) {
-                        var computeOk = CompileStage(file, importRoot, outDir, "compute", "main", "comp");
-                        anyCompiled |= computeOk;
-                        if (!computeOk) {
-                            Console.WriteLine($"ERROR: Shader file '{file}' failed to compile.");
-                            hasCompilationFailures = true;
-                        }
+                foreach (var shader in shaders) {
+                    var file = Path.Combine(importRoot, shader.SourcePath);
+                    if (!File.Exists(file)) {
+                        Console.WriteLine($"ERROR: Shader source not found: {file}");
+                        hasCompilationFailures = true;
                         continue;
                     }
-
-                    var vertOk = CompileStage(file, importRoot, outDir, "vertex", "vertexMain", "vert");
-                    var fragOk = CompileStage(file, importRoot, outDir, "fragment", "fragmentMain", "frag");
-                    anyCompiled |= vertOk || fragOk;
-                    if (!vertOk || !fragOk) {
-                        Console.WriteLine($"ERROR: Shader file '{file}' failed to compile both stages cleanly.");
-                        hasCompilationFailures = true;
+                    foreach (var features in shader.Variants) {
+                        var relativeOutput = shader.OutputPath(features);
+                        var outputPath = Path.Combine(outputBase, singleFile ? Path.GetFileName(relativeOutput) : relativeOutput);
+                        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+                        var stage = shader.Stage switch { "comp" => "compute", "vert" => "vertex", "frag" => "fragment", _ => throw new InvalidOperationException($"Unknown shader stage {shader.Stage}.") };
+                        var ok = CompileStage(file, importRoot, outputPath, stage, shader.EntryPoint, shader.Features, features);
+                        anyCompiled |= ok;
+                        hasCompilationFailures |= !ok;
                     }
                 }
 
@@ -84,12 +78,15 @@ namespace ShaderCompiler
             }
         }
 
-        private static bool CompileStage(string file, string importRoot, string outDir, string stage, string entry, string suffix)
+        private static bool CompileStage(string file, string importRoot, string outputPath, string stage, string entry, ShaderFeatures supported, ShaderFeatures features)
         {
-            var outputPath = Path.Combine(outDir, Path.GetFileNameWithoutExtension(file) + $".{suffix}.spv");
             try {
-                var args = new[] { file, "-I", importRoot, "-stage", stage, "-entry", entry, "-target", "spirv" };
-                var bytes = Slangc.NET.SlangCompiler.Compile(args);
+                var args = new List<string> { file, "-I", importRoot, "-stage", stage, "-entry", entry, "-target", "spirv" };
+                foreach (var feature in ShaderCatalog.Features) {
+                    if ((supported & feature.Flag) != 0)
+                        args.Add($"-D{feature.Define}={((features & feature.Flag) != 0 ? 1 : 0)}");
+                }
+                var bytes = Slangc.NET.SlangCompiler.Compile(args.ToArray());
                 if (bytes is not { Length: > 0 }) {
                     Console.WriteLine($" Warning: {stage} compile produced no output for {file}");
                 }
@@ -111,21 +108,6 @@ namespace ShaderCompiler
             }
             return false;
         }
-
-        private static bool IsModuleSource(string file)
-        {
-            foreach (var line in File.ReadLines(file)) {
-                var statement = line.Trim();
-                if (statement.StartsWith("module ", StringComparison.Ordinal) || statement.StartsWith("public module ", StringComparison.Ordinal)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool IsComputeShader(string file) =>
-            File.ReadLines(file).Any(line => line.Contains("[shader(\"compute\")]") || line.Contains("[shader(\"compute\" )]"));
 
         private static bool TryEnsureSlangNativeDependencies(out string message)
         {

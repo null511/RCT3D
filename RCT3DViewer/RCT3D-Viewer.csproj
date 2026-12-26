@@ -38,12 +38,16 @@
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\ShaderDefinitions\ShaderDefinitions.csproj" />
+  </ItemGroup>
+
   <Target Name="CompileShadersAtBuildTime" BeforeTargets="AssignTargetPaths">
     <Message Importance="High" Text="Executing Build-Time Shader Compilation via ShaderCompiler project..." />
     <PropertyGroup>
       <CompiledShadersDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'Shaders'))</CompiledShadersDir>
       <ShaderCompilerProject>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'ShaderCompiler', 'ShaderCompiler.csproj'))</ShaderCompilerProject>
-      <ShaderSourceDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Shaders'))</ShaderSourceDir>
+      <ShaderSourceDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'ShaderDefinitions', 'Shaders'))</ShaderSourceDir>
     </PropertyGroup>
 
     <RemoveDir Directories="$(CompiledShadersDir)" />
@@ -73,7 +77,7 @@
   </Target>
 
   <ItemGroup>
-    <UpToDateCheckInput Include="Shaders\**\*.slang" Set="Shaders" />
+    <UpToDateCheckInput Include="..\ShaderDefinitions\Shaders\**\*.slang;..\ShaderDefinitions\*.cs;..\ShaderDefinitions\*.csproj;..\ShaderCompiler\*.cs;..\ShaderCompiler\*.csproj" Set="Shaders" />
     <None Include="..\licenses\XeGTAO.txt" Link="licenses\XeGTAO.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <UpToDateCheckOutput Include="$(IntermediateOutputPath)ShaderCompilation.stamp" Set="Shaders" />
     <UpToDateCheckInput Include="..\OpenRCT2\src\rct3dviewer\*.cpp;..\OpenRCT2\src\rct3dviewer\*.h" Set="OpenRCT2Adapter" />

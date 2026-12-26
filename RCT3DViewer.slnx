@@ -25,4 +25,7 @@
   <Project Path="ShaderCompiler/ShaderCompiler.csproj">
     <BuildType Solution="ReleaseLTCG|*" Project="Release" />
   </Project>
+  <Project Path="ShaderDefinitions/ShaderDefinitions.csproj">
+    <BuildType Solution="ReleaseLTCG|*" Project="Release" />
+  </Project>
 </Solution>

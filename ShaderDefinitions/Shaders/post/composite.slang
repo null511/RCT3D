@@ -29,10 +29,12 @@ import lib.static_lighting;
 [[vk::binding(9, 1)]] SamplerState linearSampler;
 [[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
 [[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
+#if POINT_LIGHTS
 [[vk::binding(0, 3)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
 [[vk::binding(1, 3)]] StructuredBuffer<StaticLightBin> staticLightBins;
 [[vk::binding(2, 3)]] StructuredBuffer<StaticGpuLight> staticLights;
 [[vk::binding(3, 3)]] StructuredBuffer<uint> staticLightIndices;
+#endif
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -182,10 +184,12 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             color += specular;
         }
 
-        color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
-            worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
+        #if POINT_LIGHTS
+                color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+                    worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
+        #endif
 
-        // TODO: why does this exist?
+                // TODO: why does this exist?
         if (normalsMap.x < 0.0)
             color = albedo;
 

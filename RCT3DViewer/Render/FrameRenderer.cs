@@ -48,6 +48,7 @@ internal sealed unsafe partial class FrameRenderer(
     private Matrix4x4 projectionLast = Matrix4x4.Identity;
     private bool taaHistoryValid;
     private bool taaEnabledLastFrame = true;
+    private bool pointLightsEnabledLastFrame = true;
     private bool bloomInitialized;
     private int primaryReadIndex;
     private int taaHistoryReadIndex = 1;
@@ -115,14 +116,16 @@ internal sealed unsafe partial class FrameRenderer(
         SectionMetrics = (0, 0);
         recordedTaaHistoryWriteIndex = null;
 
-        if (taaEnabledLastFrame != ui.TaaEnabled) {
+        if (taaEnabledLastFrame != ui.TaaEnabled || pointLightsEnabledLastFrame != ui.PointLightsEnabled) {
             taaHistoryValid = false;
             taaEnabledLastFrame = ui.TaaEnabled;
+            pointLightsEnabledLastFrame = ui.PointLightsEnabled;
         }
 
         var extent = resources.SwapchainExtent;
         var deferredTargets = resources.DeferredTargets!;
         var ssaoEnabled = ui.SsaoEnabled && deferredTargets.Ssao is not null;
+        var pointLightsEnabled = ui.PointLightsEnabled;
         var deferredPassResources = resources.DeferredPassResources!;
         var aspect = (float)extent.Width / extent.Height;
         var view = camera.GetViewMatrix();
@@ -711,7 +714,7 @@ internal sealed unsafe partial class FrameRenderer(
         var staticLightSet = resources.StaticLights!.DescriptorSet;
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
             3, 1, in staticLightSet, 0, null);
-        deferredPassResources.Composite.Dispatch(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions);
+        deferredPassResources.Composite.DispatchWithPointLights(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions, pointLightsEnabled);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;
 
@@ -757,7 +760,7 @@ internal sealed unsafe partial class FrameRenderer(
 
         if (waterMesh is not null && geometry.WaterGraphicsResources is { } waterResources
             && (waterResources.IndexCount > 0 || waterResources.TrackIndexCount > 0)) {
-            Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, waterResources.Pipeline);
+            Vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pointLightsEnabled ? waterResources.Pipeline : waterResources.PipelineWithoutPointLights);
 
             var waterDescriptorSets = stackalloc DescriptorSet[3];
             waterDescriptorSets[0] = uniformDescriptorSet;
@@ -816,7 +819,7 @@ internal sealed unsafe partial class FrameRenderer(
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 2, forwardSets, 0, null);
             var translucentDescriptorsBound = false;
             foreach (var batch in visibleTranslucentScenery) {
-                batch.Resources.DrawInstanced(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled);
+                batch.Resources.DrawTranslucent(commandBuffer, uniformDescriptorSet, batch.Batch, ref translucentDescriptorsBound, ui.WireframeEnabled, pointLightsEnabled);
                 if (batch.Resources.IndexCount != 0 && batch.Batch.InstanceCount != 0) {
                     Profile.CountDraw(RendererWorkCategory.Scenery, batch.Resources.IndexCount, batch.Batch.InstanceCount);
                     Profile.CountSceneryBindings(batch.Resources);

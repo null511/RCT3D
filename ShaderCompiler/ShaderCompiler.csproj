@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Slangc.NET" Version="2026.14.1" GeneratePathProperty="true" />
+    <ProjectReference Include="..\ShaderDefinitions\ShaderDefinitions.csproj" />
   </ItemGroup>
 
   <Target Name="CopySlangNativeRuntimes" AfterTargets="Build">

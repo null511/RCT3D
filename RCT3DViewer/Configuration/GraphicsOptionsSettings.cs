@@ -6,6 +6,7 @@ internal sealed record GraphicsOptionsSettings
     public bool BloomEnabled { get; init; } = true;
     public bool VolumetricEnabled { get; init; } = true;
     public bool SsaoEnabled { get; init; } = true;
+    public bool PointLightsEnabled { get; init; } = true;
     public float BloomStrength { get; init; } = 2.0f;
     public bool PerformanceOverlay { get; init; } = false;
     public float FieldOfView { get; init; } = 45.0f;

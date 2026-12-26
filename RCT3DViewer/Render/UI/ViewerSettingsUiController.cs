@@ -23,6 +23,7 @@ internal sealed class ViewerSettingsUiController
     private bool bloomEnabled;
     private bool volumetricEnabled;
     private bool ssaoEnabled;
+    private bool pointLightsEnabled;
     private float bloomStrength;
     private bool performanceOverlay;
     private float fieldOfView;
@@ -47,6 +48,7 @@ internal sealed class ViewerSettingsUiController
     public bool VolumetricEnabled => volumetricEnabled;
     public bool SsaoSupported { get; set; }
     public bool SsaoEnabled => SsaoSupported && ssaoEnabled;
+    public bool PointLightsEnabled => pointLightsEnabled;
     public float BloomStrength => bloomStrength;
     public bool PerformanceOverlay => performanceOverlay;
     public float LookAheadDistance => lookAheadDistance;
@@ -92,6 +94,7 @@ internal sealed class ViewerSettingsUiController
         bloomEnabled = settings.BloomEnabled;
         volumetricEnabled = settings.VolumetricEnabled;
         ssaoEnabled = settings.SsaoEnabled;
+        pointLightsEnabled = settings.PointLightsEnabled;
         bloomStrength = settings.BloomStrength;
         performanceOverlay = settings.PerformanceOverlay;
         fieldOfView = settings.FieldOfView;
@@ -157,6 +160,7 @@ internal sealed class ViewerSettingsUiController
                 ImGui.Checkbox("TAA", ref taaEnabled);
                 ImGui.Checkbox("Bloom", ref bloomEnabled);
                 ImGui.Checkbox("Volumetric Lighting", ref volumetricEnabled);
+                ImGui.Checkbox("Point Lights", ref pointLightsEnabled);
                 ImGui.BeginDisabled(!SsaoSupported);
                 var displayedSsao = SsaoEnabled;
                 if (ImGui.Checkbox("SSAO", ref displayedSsao))
@@ -249,6 +253,7 @@ internal sealed class ViewerSettingsUiController
         bloomEnabled = appliedGraphicsOptions.BloomEnabled;
         volumetricEnabled = appliedGraphicsOptions.VolumetricEnabled;
         ssaoEnabled = appliedGraphicsOptions.SsaoEnabled;
+        pointLightsEnabled = appliedGraphicsOptions.PointLightsEnabled;
         bloomStrength = appliedGraphicsOptions.BloomStrength;
         performanceOverlay = appliedGraphicsOptions.PerformanceOverlay;
         fieldOfView = appliedGraphicsOptions.FieldOfView;
@@ -291,6 +296,7 @@ internal sealed class ViewerSettingsUiController
         BloomEnabled = bloomEnabled,
         VolumetricEnabled = volumetricEnabled,
         SsaoEnabled = ssaoEnabled,
+        PointLightsEnabled = pointLightsEnabled,
         BloomStrength = bloomStrength,
         PerformanceOverlay = performanceOverlay,
         FieldOfView = fieldOfView,

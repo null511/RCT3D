@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using RCT3D.ShaderDefinitions;
 using Serilog;
 
 namespace RCT3D.Render.Shaders;
@@ -30,6 +31,12 @@ internal sealed class ShaderLibrary
 
         if (shaders.Count == 0)
             throw new InvalidDataException($"No SPIR-V shaders found in {root}.");
+        foreach (var stage in ShaderCatalog.Stages)
+        foreach (var variant in stage.Variants) {
+            var path = Path.GetFullPath(Path.Combine(root, stage.OutputPath(variant)));
+            if (!shaders.ContainsKey(path))
+                throw new InvalidDataException($"Required shader variant missing from manifest: {path}");
+        }
     }
 
     public byte[] Get(string path)

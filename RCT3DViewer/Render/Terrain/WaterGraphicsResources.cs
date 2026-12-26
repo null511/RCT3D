@@ -1,5 +1,6 @@
 using RCT3D.Render.Shaders;
 using RCT3D.Render.StaticLighting;
+using RCT3D.ShaderDefinitions;
 using Silk.NET.Vulkan;
 using System.Runtime.InteropServices;
 using Buffer = Silk.NET.Vulkan.Buffer;
@@ -22,6 +23,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
+    public Pipeline PipelineWithoutPointLights { get; private set; }
     public DescriptorSet SkyDescriptorSet { get; private set; }
     public DescriptorSetLayout SkyDescriptorSetLayout => _skyDescriptorSetLayout;
     public DescriptorSetLayout StaticLightDescriptorSetLayout => _staticLightDescriptorSetLayout;
@@ -58,6 +60,7 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             CreateSkyDescriptors();
             PipelineLayout = shared.PipelineLayout;
             Pipeline = shared.Pipeline;
+            PipelineWithoutPointLights = shared.PipelineWithoutPointLights;
             return;
         }
 
@@ -73,11 +76,13 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var fragCode = context.Shaders.Get(fragPath);
         ShaderModule vertModule = default;
         ShaderModule fragModule = default;
+        ShaderModule disabledFragModule = default;
         var entryPoint = IntPtr.Zero;
 
         try {
             vertModule = CreateShaderModule(vertCode);
             fragModule = CreateShaderModule(fragCode);
+            disabledFragModule = CreateShaderModule(context.Shaders.Get(ShaderFile.GetVariant("object/water", "frag", ShaderFeatures.None)));
             entryPoint = Marshal.StringToHGlobalAnsi("main");
 
             var shaderStages = new[] {
@@ -219,6 +224,10 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
                     throw new InvalidOperationException("Failed to create the water graphics pipeline.");
 
                 Pipeline = pipeline;
+                stagesPointer[1].Module = disabledFragModule;
+                if (vk.CreateGraphicsPipelines(device, default, 1, in pipelineInfo, null, out var disabledPipeline) != Result.Success)
+                    throw new InvalidOperationException("Failed to create the water pipeline without point lights.");
+                PipelineWithoutPointLights = disabledPipeline;
             }
         }
         finally {
@@ -230,6 +239,9 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
             if (fragModule.Handle != 0)
                 vk.DestroyShaderModule(device, fragModule, null);
+
+            if (disabledFragModule.Handle != 0)
+                vk.DestroyShaderModule(device, disabledFragModule, null);
         }
     }
 
@@ -563,6 +575,9 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
         if (ownsPipeline && Pipeline.Handle != 0)
             vk.DestroyPipeline(device, Pipeline, null);
+
+        if (ownsPipeline && PipelineWithoutPointLights.Handle != 0)
+            vk.DestroyPipeline(device, PipelineWithoutPointLights, null);
 
         if (ownsPipeline && PipelineLayout.Handle != 0)
             vk.DestroyPipelineLayout(device, PipelineLayout, null);

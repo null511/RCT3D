@@ -21,10 +21,12 @@ import lib.static_lighting;
 [[vk::binding(7, 1)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 1)]] SamplerState linearSampler;
 [[vk::binding(9, 1)]] SamplerComparisonState linearShadowSampler;
+#if POINT_LIGHTS
 [[vk::binding(0, 2)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
 [[vk::binding(1, 2)]] StructuredBuffer<StaticLightBin> staticLightBins;
 [[vk::binding(2, 2)]] StructuredBuffer<StaticGpuLight> staticLights;
 [[vk::binding(3, 2)]] StructuredBuffer<uint> staticLightIndices;
+#endif
 
 struct VertexInput {
     float3 position : POSITION;
@@ -120,8 +122,11 @@ FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFron
     // float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
     color.rgb = reflectColor;// + directSpecular * nDotL * shadowVisibility * sunLight;
     color.a = fresnel_sky;
-    float3 pointSpecular = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+    float3 pointSpecular = 0.0;
+#if POINT_LIGHTS
+    pointSpecular = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
         input.worldPosition, normal, normal, viewDirection, 0.0, roughness, 0.0, f0);
+#endif
 
     FragmentOutput output;
     output.color = float4(color.rgb * color.a + pointSpecular, 0.0);
