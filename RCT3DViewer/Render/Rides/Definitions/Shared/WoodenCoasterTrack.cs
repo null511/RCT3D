@@ -88,31 +88,9 @@ internal static class WoodenCoasterTrack
                 new Vector3(0.0f, baseBeamCenterY, 0.0f),
                 new Vector3(baseBeamHalfWidth, baseBeamHalfSize, baseBeamHalfSize),
                 shape => {
-                    shape.Swatch = TrackRailSwatch.Support;
+                    shape.Swatch = TrackRailSwatch.Main;
                     shape.Specular = WoodSpecular;
                 });
-
-            const float postCenterX = 1.5f - postHalfSize;
-
-            if (lod < 2) {
-                // left railing post
-                part.AppendBracePart.Box(
-                    new Vector3(-postCenterX, 0f, 0f),
-                    new Vector3(postHalfSize, 0.32f, postHalfSize),
-                    shape => {
-                        shape.Swatch = TrackRailSwatch.Support;
-                        shape.Specular = WoodSpecular;
-                    });
-
-                // right railing post
-                part.AppendBracePart.Box(
-                    new Vector3( postCenterX, 0f, 0f),
-                    new Vector3(postHalfSize, 0.32f, postHalfSize),
-                    shape => {
-                        shape.Swatch = TrackRailSwatch.Support;
-                        shape.Specular = WoodSpecular;
-                    });
-            }
 
             const float platformMinX = RailHalfSeparation - RailWoodInset;
             const float platformMaxX = 1.5f - 2f*postHalfSize;
@@ -149,6 +127,26 @@ internal static class WoodenCoasterTrack
                     shape.Swatch = TrackRailSwatch.Main;
                     shape.Specular = WoodSpecular;
                 });
+
+                const float postCenterX = 1.5f - postHalfSize;
+
+                // left railing post
+                part.AppendBracePart.Box(
+                    new Vector3(-postCenterX, 0f, 0f),
+                    new Vector3(postHalfSize, 0.32f, postHalfSize),
+                    shape => {
+                        shape.Swatch = TrackRailSwatch.Main;
+                        shape.Specular = WoodSpecular;
+                    });
+
+                // right railing post
+                part.AppendBracePart.Box(
+                    new Vector3( postCenterX, 0f, 0f),
+                    new Vector3(postHalfSize, 0.32f, postHalfSize),
+                    shape => {
+                        shape.Swatch = TrackRailSwatch.Main;
+                        shape.Specular = WoodSpecular;
+                    });
 
                 if (track.HasChainLift != 0) {
                     part.AppendRailPart.Box(0f, RailCenterY, 0.16f, 0.05f, shape => {

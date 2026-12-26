@@ -46,6 +46,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
     float3 viewPosition = reconstructViewPosition(globalPos, depth, sceneUniforms.renderDimensions,
         cameraUniforms.projectionInverse, sceneUniforms.taa_jitter);
     float3 worldPosition = mul(float4(viewPosition, 1.0), cameraUniforms.viewInverse).xyz;
+
     float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
 
     if (depth < 1.0) {
@@ -82,7 +83,6 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float snowF = weatherUniforms.snowFraction * upF * (1.0 - weatherOcclusion);
         albedo = lerp(albedo, float3(1.0), saturate(snowF));
 
-        float3 sunDir = normalize(sceneUniforms.sunDirection.xyz);
         float shadowVisibility = 1.0;
         int cascade = -1;
 
@@ -106,20 +106,24 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - worldPosition);
         float NoV = max(dot(texNormal, viewDirection), 0.0001);
 
-        float3 sun_halfDirection = normalize(sunDir + viewDirection);
-        float sun_NoL = max(dot(texNormal, sunDir), 0.0);
+        float sun_NoL = max(dot(texNormal, localSunDir), 0.0);
+        float moon_NoL = max(dot(texNormal, -localSunDir), 0.0);
+
+        float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? localSunDir : -localSunDir;
+        float sky_NoL = sceneUniforms.sunDirection.y > 0.0 ? sun_NoL : moon_NoL;
+
+        float3 sun_halfDirection = normalize(skyLightDirection + viewDirection);
         float sun_NoH = max(dot(texNormal, sun_halfDirection), 0.0);
         float sun_HoV = max(dot(sun_halfDirection, viewDirection), 0.0);
 
-        float moon_NoL = max(dot(texNormal, -sunDir), 0.0);
 
         float smoothness = 1.0 - roughness;
         //smoothness = pow2(smoothness);
 
         float3 fresnel_sun = FresnelSchlick(sun_HoV, f0);
         float distribution = DistributionGgx(sun_NoH, roughness);
-        float geometry = GeometrySchlickGgx(NoV, roughness) * GeometrySchlickGgx(sun_NoL, roughness);
-        float3 directSpecular = distribution * geometry * fresnel_sun / max(4.0 * NoV * sun_NoL, 0.0001);
+        float geometry = GeometrySchlickGgx(NoV, roughness) * GeometrySchlickGgx(sky_NoL, roughness);
+        float3 directSpecular = distribution * geometry * fresnel_sun / max(4.0 * NoV * sky_NoL, 0.0001);
 
         // Sky Reflections
         float3 reflectDir = normalize(reflect(-viewDirection, texNormal));
@@ -128,8 +132,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float3 skySpecular = reflectColor * fresnel_sky * smoothness;
         skySpecular *= lerp(1.0, albedo, metalness);
 
-        float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, sunDir);
-        float3 moonLight = MoonLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, -sunDir);
+        float3 sunLight = SunLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, localSunDir);
+        float3 moonLight = MoonLux * getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, -localSunDir);
 
         float3 skySpecularLight = sunLight * sun_NoL + moonLight * moon_NoL;
         float3 specular = directSpecular * skySpecularLight * shadowVisibility + skySpecular;

@@ -8,8 +8,10 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class MiniatureRailway : RideDefinition
 {
-    private const float RailHeight = 0.11f;
-    private const float RailHalfWidth = 0.042f;
+    private const float RailHalfHeight = 0.06f;
+    private const float RailHalfWidth = 0.04f;
+
+    private const float TieHalfHeight = 0.16f;
 
     private static readonly TrackRgba8 BallastColor = new(153, 152, 113, 255);
     private static readonly TrackRailSpecularData BallastSpecular = new(220, 0);
@@ -39,22 +41,8 @@ internal class MiniatureRailway : RideDefinition
             BraceInterval = 0.5f,
         };
 
-        if (lod == 0) {
-            part.RailProfiles.Add(CreateRailRectangle(-railHalfSeparation));
-            part.RailProfiles.Add(CreateRailRectangle( railHalfSeparation));
-        }
-        else {
-            const float railHalfHeight = 0.5f * RailHeight;
-
-            part.AppendRailPart.Box(-railHalfSeparation, -railHalfHeight, RailHalfWidth, railHalfHeight, shape => {
-                shape.Color = RailColor;
-                shape.Specular = RailSpecular;
-            });
-            part.AppendRailPart.Box( railHalfSeparation, -railHalfHeight, RailHalfWidth, railHalfHeight, shape => {
-                shape.Color = RailColor;
-                shape.Specular = RailSpecular;
-            });
-        }
+        BuildRail(part, lod, -railHalfSeparation);
+        BuildRail(part, lod,  railHalfSeparation);
 
         if (!track.Part.IsStationPlatform()) {
             // ballast
@@ -71,44 +59,38 @@ internal class MiniatureRailway : RideDefinition
                 Specular = BallastSpecular,
             });
 
-            const float TieHalfHeight = 0.16f;
+            if (lod < 2) {
+                const float tieCenterY = -2f * RailHalfHeight - TieHalfHeight;
 
-            var tieCenterY = -RailHeight - TieHalfHeight;
-
-            // ties
-            part.AppendBracePart.Box(
-                new Vector3(0f, tieCenterY, 0f),
-                new Vector3(0.64f, TieHalfHeight, 0.08f),
-                p => {
-                    p.Color = WoodColor;
-                    p.Specular = WoodSpecular;
-                });
+                // ties
+                part.AppendBracePart.Box(
+                    new Vector3(0f, tieCenterY, 0f),
+                    new Vector3(0.64f, TieHalfHeight, 0.08f),
+                    p => {
+                        p.Color = WoodColor;
+                        p.Specular = WoodSpecular;
+                    });
+            }
         }
 
         return part;
     }
 
-    private static TrackRailProfileShape CreateRailRectangle(float centerX)
+    private static void BuildRail(TrackPart part, int lod, float centerX)
     {
-        const float radius = 0.014f;
+        if (lod == 0) {
+            const float edgeRadius = 0.014f;
 
-        return new TrackRailProfileShape([
-            new Vector2(centerX + RailHalfWidth, -RailHeight),
-
-            new Vector2(centerX + RailHalfWidth, -2f*radius),
-            new Vector2(centerX + RailHalfWidth, -radius),
-            new Vector2(centerX + RailHalfWidth-radius, 0f),
-            new Vector2(centerX + RailHalfWidth-2f*radius, 0f),
-
-            new Vector2(centerX - RailHalfWidth+2f*radius, 0f),
-            new Vector2(centerX - RailHalfWidth+radius, 0f),
-            new Vector2(centerX - RailHalfWidth, -radius),
-            new Vector2(centerX - RailHalfWidth, -2f*radius),
-
-            new Vector2(centerX - RailHalfWidth, -RailHeight),
-        ], false) {
-            Color = RailColor,
-            Specular = RailSpecular,
-        };
+            part.AppendRailPart.BoxRounded(centerX, -RailHalfHeight, RailHalfWidth, RailHalfHeight, edgeRadius, shape => {
+                shape.Color = RailColor;
+                shape.Specular = RailSpecular;
+            });
+        }
+        else {
+            part.AppendRailPart.Box(centerX, -RailHalfHeight, RailHalfWidth, RailHalfHeight, shape => {
+                shape.Color = RailColor;
+                shape.Specular = RailSpecular;
+            });
+        }
     }
 }

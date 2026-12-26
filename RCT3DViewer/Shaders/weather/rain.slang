@@ -61,9 +61,11 @@ float4 fragmentMain(WeatherVertexOutput input)
 	float3 sharp = rainScene.SampleLevel(rainSceneSampler, sceneUv, 0.0).rgb;
 	float3 blurred = rainScene.SampleLevel(rainSceneSampler, refractedUv, lod).rgb;
 
-	float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
+    float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
 
-    float cosTheta = dot(-viewDirection, sunDirection);
+    float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? sunDirection : -sunDirection;
+    float cosTheta = dot(-viewDirection, skyLightDirection);
+
     float3 specular = 0.5 * dualHG(cosTheta, 0.85, -0.3, 0.7);
 
 	float shadowVisibility = 1.0;
@@ -82,9 +84,11 @@ float4 fragmentMain(WeatherVertexOutput input)
 
     shadowVisibility *= getWeatherSkyLightF(weatherUniforms.gloom);
 
-    float3 sunlight = SunLux * shadowVisibility * getValFromTLUT(rainSkyTransmit, rainSceneSampler, sky_viewPos, sunDirection);
+    float3 sunLight = SunLux * getValFromTLUT(rainSkyTransmit, rainSceneSampler, sky_viewPos, sunDirection);
+    float3 moonLight = MoonLux * getValFromTLUT(rainSkyTransmit, rainSceneSampler, sky_viewPos, -sunDirection);
+    float3 skyLight = shadowVisibility * (sunLight + moonLight);
 
     float3 color = lerp(sharp, blurred, alpha) * (1.0 - 0.2 * alpha);
 
-    return float4(color + specular * alpha, 1.0);
+    return float4(color + specular * skyLight * alpha, 1.0);
 }

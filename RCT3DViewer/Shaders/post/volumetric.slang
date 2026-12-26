@@ -46,7 +46,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
     float3 psiMS = getValFromMultiScattLUT(sky_multiscatter, linearSampler, sky_viewPos, localSunDir);
 
-    float cosTheta = dot(localViewDir, localSunDir);
+    float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? localSunDir : -localSunDir;
+    float cosTheta = dot(localViewDir, skyLightDirection);
     float miePhaseValue = getMiePhase(cosTheta);
     //float rayleighPhaseValue = getRayleighPhase(-cosTheta);
 

@@ -51,6 +51,34 @@ internal class RailPartBuilder(List<TrackRailProfileShape> list)
         }
     }
 
+    public void BoxRounded(float centerX, float centerY, float halfWidth, float halfHeight, float edgeRadius, Action<TrackRailProfileShape>? partAction)
+    {
+        var shape = new TrackRailProfileShape([
+            // bottom right
+            new Vector2(centerX + halfWidth - edgeRadius, centerY - halfHeight),
+            new Vector2(centerX + halfWidth, centerY - halfHeight),
+            new Vector2(centerX + halfWidth, centerY - halfHeight + edgeRadius),
+
+            // top right
+            new Vector2(centerX + halfWidth, centerY + halfHeight - edgeRadius),
+            new Vector2(centerX + halfWidth, centerY + halfHeight),
+            new Vector2(centerX + halfWidth - edgeRadius, centerY + halfHeight),
+
+            // top left
+            new Vector2(centerX - halfWidth + edgeRadius, centerY + halfHeight),
+            new Vector2(centerX - halfWidth, centerY + halfHeight),
+            new Vector2(centerX - halfWidth, centerY + halfHeight - edgeRadius),
+
+            // bottom left
+            new Vector2(centerX - halfWidth, centerY - halfHeight + edgeRadius),
+            new Vector2(centerX - halfWidth, centerY - halfHeight),
+            new Vector2(centerX - halfWidth + edgeRadius, centerY - halfHeight),
+        ], true);
+
+        partAction?.Invoke(shape);
+        list.Add(shape);
+    }
+
     public void Circle(float centerX, float centerY, float radius, int vertexCount, Action<TrackRailProfileShape>? partAction)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(vertexCount, 3);
