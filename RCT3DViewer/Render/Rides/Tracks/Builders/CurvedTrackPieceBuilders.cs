@@ -147,8 +147,14 @@ internal class DiagonalTrackPieceBuilder(RctTrackElementType pieceType) : CurveT
         var endPitch = transitionPitches?.End ?? risePerRun;
         var pitchedStartDirection = Vector3.Normalize(startDirection + Vector3.UnitY * startPitch);
         var pitchedEndDirection = Vector3.Normalize(endDirection + Vector3.UnitY * endPitch);
-        var points = TrackCenterlineGeometry.CreateCubicCurvePoints(start, end, pitchedStartDirection, pitchedEndDirection,
-            Vector3.Distance(start, end) * 0.4f, tracks.Length * TrackLod.SubdivisionsPerTile(lod));
+        Vector3[] points;
+        if (startPitch == endPitch) {
+            points = [start, end];
+        }
+        else {
+            points = TrackCenterlineGeometry.CreateCubicCurvePoints(start, end, pitchedStartDirection, pitchedEndDirection,
+                Vector3.Distance(start, end) * 0.4f, tracks.Length * TrackLod.SubdivisionsPerTile(lod));
+        }
 
         TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, paletteEntries, lod,
             TrackCenterlineGeometry.GetRollRadians(first.RollBegin, geometry.TrackBankAngleDegrees),
