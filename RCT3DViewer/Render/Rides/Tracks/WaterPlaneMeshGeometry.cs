@@ -47,7 +47,9 @@ internal sealed class WaterPlaneMeshGeometry
         for (var station = 0; station < centerline.Points.Length; station++) {
             var frame = centerline.Frames[station];
             foreach (var point in profile)
-                vertices.Add(new WaterVertex(centerline.Points[station] + frame.Side * point.X + frame.Up * point.Y, frame.Up));
+                vertices.Add(new WaterVertex(centerline.Points[station] + frame.Side * point.X + frame.Up * point.Y, frame.Up) {
+                    Flow = frame.Tangent * (0.6f + 8.0f * MathF.Max(0.0f, -frame.Tangent.Y)),
+                });
         }
 
         for (var station = 0; station < centerline.Points.Length - 1; station++) {

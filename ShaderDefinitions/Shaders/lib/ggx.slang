@@ -4,10 +4,12 @@ import lib.common;
 
 float DistributionGgx(float nDotH, float roughness) {
     float alpha = roughness * roughness;
-    float alphaSquared = alpha * alpha;
+    float alphaSquared = max(alpha * alpha, 0.000000000001);
+    float hSquared = pow2(saturate(nDotH));
 
-    float denominator = nDotH * nDotH * (alphaSquared - 1.0) + 1.0;
-    return alphaSquared / max(PI * denominator * denominator, 0.000001);
+    // Preserve the smooth-surface peak without cancellation near nDotH = 1.
+    float denominator = (1.0 - hSquared) + hSquared * alphaSquared;
+    return alphaSquared / (PI * denominator * denominator);
 }
 
 float GeometrySchlickGgx(float nDotDirection, float roughness) {

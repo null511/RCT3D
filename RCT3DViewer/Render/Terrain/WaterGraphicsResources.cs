@@ -20,6 +20,15 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
     private Sampler _skySampler;
     private Sampler _shadowSampler;
     private bool ownsPipeline = true;
+    private WaterNormalTexture? normalTexture;
+
+    public void InitializeNormalTexture(CommandPool commandPool)
+    {
+        if (normalTexture is not null)
+            throw new InvalidOperationException("Water normal texture is already initialized.");
+
+        normalTexture = new WaterNormalTexture(context, commandPool);
+    }
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -108,14 +117,15 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
 
             var attributes = stackalloc VertexInputAttributeDescription[] {
                 new VertexInputAttributeDescription { Binding = 0, Location = 0, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<WaterVertex>(nameof(WaterVertex.Position)) },
-                new VertexInputAttributeDescription { Binding = 0, Location = 1, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<WaterVertex>(nameof(WaterVertex.Normal)) }
+                new VertexInputAttributeDescription { Binding = 0, Location = 1, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<WaterVertex>(nameof(WaterVertex.Normal)) },
+                new VertexInputAttributeDescription { Binding = 0, Location = 2, Format = Format.R32G32B32Sfloat, Offset = (uint)Marshal.OffsetOf<WaterVertex>(nameof(WaterVertex.Flow)) }
             };
 
             PipelineVertexInputStateCreateInfo vertexInput = new() {
                 SType = StructureType.PipelineVertexInputStateCreateInfo,
                 VertexBindingDescriptionCount = 1,
                 PVertexBindingDescriptions = &binding,
-                VertexAttributeDescriptionCount = 2,
+                VertexAttributeDescriptionCount = 3,
                 PVertexAttributeDescriptions = attributes
             };
 
@@ -254,6 +264,8 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             new DescriptorSetLayoutBinding { Binding = 0, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 1, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 2, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
+            new DescriptorSetLayoutBinding { Binding = 3, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
+            new DescriptorSetLayoutBinding { Binding = 4, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding { Binding = 7, DescriptorType = DescriptorType.SampledImage, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit },
             new DescriptorSetLayoutBinding {
                 Binding = 8,
@@ -292,11 +304,11 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var poolSizes = new[] {
             new DescriptorPoolSize {
                 Type = DescriptorType.SampledImage,
-                DescriptorCount = 3,
+                DescriptorCount = 4,
             },
             new DescriptorPoolSize {
                 Type = DescriptorType.Sampler,
-                DescriptorCount = 3,
+                DescriptorCount = 4,
             },
         };
 
@@ -324,6 +336,16 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
             throw new InvalidOperationException("Failed to allocate the water sky descriptor set.");
 
         SkyDescriptorSet = descriptorSet;
+
+        var waterNormal = context.WaterPipeline?.normalTexture
+            ?? throw new InvalidOperationException("Shared water normal texture is unavailable.");
+        var normalImage = new DescriptorImageInfo { ImageView = waterNormal.View, ImageLayout = ImageLayout.ShaderReadOnlyOptimal };
+        var normalSampler = new DescriptorImageInfo { Sampler = waterNormal.Sampler };
+        var normalWrites = stackalloc WriteDescriptorSet[2] {
+            new() { SType = StructureType.WriteDescriptorSet, DstSet = SkyDescriptorSet, DstBinding = 3, DescriptorCount = 1, DescriptorType = DescriptorType.SampledImage, PImageInfo = &normalImage },
+            new() { SType = StructureType.WriteDescriptorSet, DstSet = SkyDescriptorSet, DstBinding = 4, DescriptorCount = 1, DescriptorType = DescriptorType.Sampler, PImageInfo = &normalSampler },
+        };
+        vk.UpdateDescriptorSets(device, 2, normalWrites, 0, null);
 
         var samplerInfo = new SamplerCreateInfo {
             SType = StructureType.SamplerCreateInfo,
@@ -572,6 +594,10 @@ internal sealed unsafe class WaterGraphicsResources(VulkanDeviceContext context,
         var vk = context.Api;
         var device = context.LogicalDevice;
         ClearMesh();
+        if (ownsPipeline) {
+            normalTexture?.Dispose();
+            normalTexture = null;
+        }
 
         if (ownsPipeline && Pipeline.Handle != 0)
             vk.DestroyPipeline(device, Pipeline, null);

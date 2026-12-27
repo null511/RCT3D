@@ -264,6 +264,8 @@ internal sealed unsafe partial class FrameRenderer(
             TaaEnabled = ui.TaaEnabled ? 1u : 0u,
             BloomStrength = ui.BloomStrength,
             SsaoEnabled = ssaoEnabled ? 1u : 0u,
+            WaterOffset = ui.WaterOffset,
+            WaterFlowPhase = ui.WaterFlowPhase,
         };
 
         ShadowUniforms shadowUniforms = new() {

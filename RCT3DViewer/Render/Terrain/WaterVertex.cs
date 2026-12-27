@@ -8,4 +8,5 @@ internal struct WaterVertex(Vector3 position, Vector3 normal)
 {
     public Vector3 Position = position;
     public Vector3 Normal = normal;
+    public Vector3 Flow;
 }

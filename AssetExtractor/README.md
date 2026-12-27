@@ -9,6 +9,19 @@ python -m venv .venv
 
 Set the paths in `configuration.py` for the commands you use. Relative `RAW_DIR` and `OUTPUT_DIR` paths resolve against the working directory. Commands below are run from the `AssetExtractor` directory. Exports are not automatically deployed to the viewer.
 
+## Generated water and weather textures
+
+Run these standalone generators from this directory with Python 3:
+
+```powershell
+python .\generate_water_textures.py
+python .\generate_weather_textures.py
+```
+
+They use only the standard library and write directly to the viewer's Assets directory, independently of the working directory or extraction configuration. The water generator writes `Assets\Water\normal.png`: a deterministic seamless 512x512 RGB tangent-space normal map derived from 96 periodic height modes across three frequency bands, with weaker fine-scale gradients. RGB encodes XYZ from [-1, 1] to [0, 1]; it is linear data, not sRGB.
+
+The weather generator writes `Assets\Weather\rain.png` and `snow.png`, preserving the original seeds, 1,150 rain streaks and 850 snowflakes. Rain RGB packs normal X/Y in R/G and opacity in B, with no alpha or colour data; +Y follows increasing texture V. Snow is a white RGBA opacity mask. The viewer loads these textures as linear data with repeating, mipmapped sampling. These maintained generators live here, not in the temporary AssetSource directory.
+
 ## Water texture references
 
 ```powershell

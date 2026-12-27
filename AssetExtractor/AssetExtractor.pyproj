@@ -24,6 +24,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="configuration.py" />
+    <Compile Include="generate_weather_textures.py" />
+    <Compile Include="generate_water_textures.py" />
     <Compile Include="exporter.py" />
     <Compile Include="exporters\BaseBlocks.py" />
     <Compile Include="exporters\object_utils.py" />

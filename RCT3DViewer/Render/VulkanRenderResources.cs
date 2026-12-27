@@ -84,6 +84,7 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
             sharedUniformBuffers.DescriptorSetLayout, null, null);
         try {
+            waterPipeline.InitializeNormalTexture(CommandPool);
             waterPipeline.CreatePipeline();
             DeviceContext.WaterPipeline = waterPipeline;
         }

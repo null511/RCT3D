@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 
 SIZE = 512
-OUT = Path(__file__).resolve().parents[2] / "RCT3DViewer" / "Assets" / "Weather"
+OUT = Path(__file__).resolve().parents[1] / "RCT3DViewer" / "Assets" / "Weather"
 
 
 def set_max(mask: bytearray, x: int, y: int, value: int) -> None:

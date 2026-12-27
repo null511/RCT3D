@@ -52,6 +52,9 @@ internal sealed class ViewerUiController(
     private float _windStrength = 0.33f;
     private double _weatherAnimationSeconds;
     private double _windAnimation;
+    private double _waterOffsetX;
+    private double _waterOffsetZ;
+    private double _waterFlowPhase;
     private float _manualGloom;
     private float? _gameTimeOfDayHours;
     private byte? _gameWeather;
@@ -106,6 +109,8 @@ internal sealed class ViewerUiController(
     public float WindDirectionDegrees => _windDirectionDegrees;
     public float WindStrength => _windStrength;
     public float WindAnimation => (float)_windAnimation;
+    public Vector2 WaterOffset => new((float)_waterOffsetX, (float)_waterOffsetZ);
+    public float WaterFlowPhase => (float)_waterFlowPhase;
     public Vector2 WeatherTexturePhase => new(
         (float)((_weatherAnimationSeconds * 3.2) % 1.0),
         (float)((_weatherAnimationSeconds * 0.55) % 1.0));
@@ -224,8 +229,15 @@ internal sealed class ViewerUiController(
             ? parkStatus.Status.WeatherGloom / 2.0f : _manualGloom;
         var elapsed = Math.Max(deltaTime, 0.0);
         _weatherAnimationSeconds = (_weatherAnimationSeconds + elapsed) % 1000000.0;
-        if (isPaused == false)
+        if (isPaused == false) {
             _windAnimation = (_windAnimation + elapsed / WindCycleSeconds) % 1.0;
+            var windRadians = _windDirectionDegrees * Math.PI / 180.0;
+            var travel = elapsed * Math.Clamp(_windStrength, 0.0f, 1.0f) * 0.8;
+            // Both water texture scales repeat over eight world units.
+            _waterOffsetX = (_waterOffsetX + Math.Cos(windRadians) * travel) % 8.0;
+            _waterOffsetZ = (_waterOffsetZ + Math.Sin(windRadians) * travel) % 8.0;
+            _waterFlowPhase = (_waterFlowPhase + elapsed / 2.0) % 1.0;
+        }
         var weatherBlend = 1.0f - MathF.Exp(-(float)elapsed / WeatherSmoothingTimeSeconds);
         var targetPrecipitation = TargetPrecipitation;
         _smoothedPrecipitation += (targetPrecipitation - _smoothedPrecipitation) * weatherBlend;

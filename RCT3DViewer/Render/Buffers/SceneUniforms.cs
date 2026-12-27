@@ -19,4 +19,7 @@ public struct SceneUniforms
     public uint TaaEnabled;
     public float BloomStrength;
     public uint SsaoEnabled;
+    public Vector2 WaterOffset;
+    public float WaterFlowPhase;
+    public float WaterPadding;
 }

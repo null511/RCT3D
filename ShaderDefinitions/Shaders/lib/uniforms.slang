@@ -28,6 +28,9 @@ struct SceneUniforms {
 	uint taaEnabled;
 	float bloomStrength;
 	uint ssaoEnabled;
+	float2 waterOffset;
+	float waterFlowPhase;
+	float waterPadding;
 };
 
 struct ShadowUniforms {
