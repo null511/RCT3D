@@ -54,6 +54,7 @@ struct WeatherUniforms {
 	float wetness;
 	float windAnimation;
 	float windStrength;
+	float surfaceSnow;
 };
 
 enum DebugView : uint {

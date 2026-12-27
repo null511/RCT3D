@@ -18,5 +18,5 @@ public struct WeatherUniforms
     public float Wetness;
     public float WindAnimation;
     public float WindStrength;
-    private float _padding;
+    public float SurfaceSnow;
 }

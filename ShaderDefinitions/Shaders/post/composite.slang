@@ -83,7 +83,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         roughness = lerp(roughness, 0.05, wetness * 0.8);
 
         // snow
-        float snowF = weatherUniforms.snowFraction * upF * (1.0 - weatherOcclusion);
+        float snowF = weatherUniforms.surfaceSnow * upF * (1.0 - weatherOcclusion);
         albedo = lerp(albedo, float3(1.0), saturate(snowF));
 
         float shadowVisibility = 1.0;

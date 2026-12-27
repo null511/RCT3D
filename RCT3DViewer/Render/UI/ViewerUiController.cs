@@ -17,6 +17,11 @@ internal sealed class ViewerUiController(
     ProfilerUiController profiler,
     ViewerCommandQueue commands)
 {
+    private const float WeatherSmoothingTimeSeconds = 1.0f;
+    private const float WetnessRiseTimeSeconds = 3.0f;
+    private const float WetnessDecayTimeSeconds = 15.0f;
+    private const double WindCycleSeconds = 120.0;
+
     private readonly ILogger logger = logger;
 
     private string? _loadedParkPath;
@@ -30,11 +35,6 @@ internal sealed class ViewerUiController(
     private bool _debugTrackPaths;
     private bool _rideViewpoints;
     private bool _showPeeps = true;
-    private const float WeatherSmoothingTimeSeconds = 1.0f;
-    private const float WetnessRiseTimeSeconds = 3.0f;
-    private const float WetnessDecayTimeSeconds = 15.0f;
-    private const double WindCycleSeconds = 120.0;
-
     private bool _showParkLoadError;
     private string? _uiSpriteError;
     private bool _showUiSpriteError;
@@ -46,6 +46,7 @@ internal sealed class ViewerUiController(
     private float _manualPrecipitation;
     private float _smoothedPrecipitation;
     private float _smoothedWetness;
+    private float _surfaceSnow;
     private float _smoothedSnowFraction;
     private int _manualWeatherKind;
     private float _windDirectionDegrees = 132.0f;
@@ -84,6 +85,8 @@ internal sealed class ViewerUiController(
     public bool RideViewpoints => _rideViewpoints;
     public bool ShowPeeps => _showPeeps;
     public float LookAheadDistance => settings.LookAheadDistance;
+    public float Lod1Distance => settings.Lod1Distance;
+    public float Lod2Distance => settings.Lod2Distance;
     public float Sharpening => settings.Sharpening;
     public float MipBias => settings.MipBias;
     public float RidesRenderDistance => settings.RidesRenderDistance;
@@ -105,6 +108,7 @@ internal sealed class ViewerUiController(
 
     public float EffectivePrecipitation => _smoothedPrecipitation;
     public float EffectiveWetness => _smoothedWetness;
+    public float SurfaceSnow => _surfaceSnow;
     public float EffectiveSnowFraction => _smoothedSnowFraction;
     public float WindDirectionDegrees => _windDirectionDegrees;
     public float WindStrength => _windStrength;
@@ -179,6 +183,7 @@ internal sealed class ViewerUiController(
         _loadingParkPath = null;
         _isParkLoading = false;
         _parkLoadProgress = null;
+        _surfaceSnow = 0.0f;
     }
 
     public void BeginParkLoad(string parkPath, ParkLoadProgress progress)
@@ -196,6 +201,7 @@ internal sealed class ViewerUiController(
         _loadingParkPath = null;
         _isParkLoading = false;
         _parkLoadProgress = null;
+        _surfaceSnow = 0.0f;
     }
 
     public void ShowParkLoadError(string? message)
@@ -212,6 +218,7 @@ internal sealed class ViewerUiController(
     public void ClearParkAfterLoadFailure(string? message)
     {
         _loadedParkPath = null;
+        _surfaceSnow = 0.0f;
         ShowParkLoadError(message);
     }
 
@@ -251,6 +258,11 @@ internal sealed class ViewerUiController(
             else
                 _smoothedSnowFraction += (targetSnowFraction - _smoothedSnowFraction) * weatherBlend;
         }
+        var targetSurfaceSnow = targetPrecipitation > 0.0f && TargetSnowFraction > 0.0f
+            ? _smoothedPrecipitation * _smoothedSnowFraction : 0.0f;
+        var snowTime = targetSurfaceSnow > _surfaceSnow ? WetnessRiseTimeSeconds : WetnessDecayTimeSeconds;
+        var snowBlend = 1.0f - MathF.Exp(-(float)elapsed / snowTime);
+        _surfaceSnow = Math.Clamp(_surfaceSnow + (targetSurfaceSnow - _surfaceSnow) * snowBlend, 0.0f, 1.0f);
         EffectiveGloom += (Math.Clamp(targetGloom, 0.0f, 1.0f) - EffectiveGloom) * weatherBlend;
 
         var instantFps = deltaTime > 0.0 ? (float)(1.0 / deltaTime) : 0.0f;

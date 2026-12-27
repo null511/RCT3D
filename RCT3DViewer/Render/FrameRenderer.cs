@@ -206,7 +206,7 @@ internal sealed unsafe partial class FrameRenderer(
             var distanceSquared = region.HasBounds
                 ? Vector3.DistanceSquared(cameraPosition, region.Bounds.Center)
                 : float.PositiveInfinity;
-            region.TrackLod = TrackLod.Select(distanceSquared, ui.MinimumTrackLod);
+            region.TrackLod = TrackLod.Select(distanceSquared, ui.MinimumTrackLod, ui.Lod1Distance, ui.Lod2Distance);
             region.RidesInRange = ridesDistance == 0.0f || distanceSquared <= ridesDistance * ridesDistance;
             region.RideVehiclesInRange = rideVehiclesDistance == 0.0f || distanceSquared <= rideVehiclesDistance * rideVehiclesDistance;
             region.SupportsInRange = supportsDistance == 0.0f || distanceSquared <= supportsDistance * supportsDistance;
@@ -216,7 +216,8 @@ internal sealed unsafe partial class FrameRenderer(
         }
 
         EnsureRegionLookup(parkRegions);
-        var weatherMap = PlanWeatherMap(cameraPosition, ui.EffectivePrecipitation > 0.0001f, out var weatherSlope);
+        var weatherMap = PlanWeatherMap(cameraPosition,
+            ui.EffectivePrecipitation > 0.0001f || ui.EffectiveWetness > 0.0001f || ui.SurfaceSnow > 0.0001f, out var weatherSlope);
         if (weatherMap.Refresh) {
             var weatherFrustum = ViewFrustum.FromViewProjection(weatherMap.ViewProjection);
             foreach (var region in parkRegions)
@@ -286,6 +287,7 @@ internal sealed unsafe partial class FrameRenderer(
             Wetness = ui.EffectiveWetness,
             WindAnimation = ui.WindAnimation,
             WindStrength = ui.WindStrength,
+            SurfaceSnow = ui.SurfaceSnow,
         };
 
         for (var cascade = 0; cascade < ShadowRenderTargets.CascadeCount; cascade++) {

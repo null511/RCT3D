@@ -30,6 +30,8 @@ internal sealed class ViewerSettingsUiController
     private bool performanceOverlay;
     private float fieldOfView;
     private float lookAheadDistance;
+    private float lod1Distance;
+    private float lod2Distance;
     private float sharpening;
     private float mipBias;
     private float ridesRenderDistance;
@@ -55,6 +57,8 @@ internal sealed class ViewerSettingsUiController
     public float BloomStrength => bloomStrength;
     public bool PerformanceOverlay => performanceOverlay;
     public float LookAheadDistance => lookAheadDistance;
+    public float Lod1Distance => lod1Distance;
+    public float Lod2Distance => lod2Distance;
     public float Sharpening => sharpening;
     public float MipBias => mipBias;
     public float RidesRenderDistance => ridesRenderDistance;
@@ -103,6 +107,8 @@ internal sealed class ViewerSettingsUiController
         performanceOverlay = settings.PerformanceOverlay;
         fieldOfView = settings.FieldOfView;
         lookAheadDistance = settings.LookAheadDistance;
+        lod1Distance = settings.Lod1Distance;
+        lod2Distance = settings.Lod2Distance;
         sharpening = settings.Sharpening;
         mipBias = settings.MipBias;
         ridesRenderDistance = settings.RidesRenderDistance;
@@ -169,6 +175,7 @@ internal sealed class ViewerSettingsUiController
                 if (ImGui.BeginChild("Graphics settings", new Vector2(0.0f, -footerHeight))) {
                     ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X * 0.6f);
                     if (ImGui.BeginTabBar("Graphics tabs", ImGuiTabBarFlags.FittingPolicyScroll)) {
+
                         if (ImGui.BeginTabItem("Effects")) {
                             ImGui.SeparatorText("Lighting");
                             ImGui.Checkbox("Volumetric Lighting", ref volumetricEnabled);
@@ -183,14 +190,28 @@ internal sealed class ViewerSettingsUiController
                                 UiMessages.TextWrapped("SSAO requires GPU support for its Vulkan storage images.");
                             ImGui.Checkbox("Weather Occlusion", ref weatherOcclusionEnabled);
                             ImGui.SetItemTooltip("Overhead geometry shelters rain, snow and surface effects. Disabling this does not disable weather.");
-                            ImGui.SeparatorText("Image Quality");
-                            ImGui.Checkbox("TAA", ref taaEnabled);
-                            ImGui.SetItemTooltip("Temporal anti-aliasing reduces jagged edges using previous frames.");
-                            ImGui.Checkbox("Bloom", ref bloomEnabled);
+                            
+                            ImGui.Spacing();
+                            ImGui.SeparatorText("Bloom");
+                            ImGui.Indent();
+                            ImGui.Checkbox("Enabled##01", ref bloomEnabled);
                             ImGui.BeginDisabled(!bloomEnabled);
-                            ImGui.SliderFloat("Bloom Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SliderFloat("Strength", ref bloomStrength, 0.0f, 8.0f, "%.1f%%", ImGuiSliderFlags.AlwaysClamp);
                             ImGui.EndDisabled();
+                            ImGui.Unindent();
+
+                            ImGui.Spacing();
+                            ImGui.SeparatorText("TAA");
+                            ImGui.Indent();
+                            ImGui.Checkbox("Enabled##02", ref taaEnabled);
+                            ImGui.SetItemTooltip("Temporal anti-aliasing reduces jagged edges using previous frames.");
+                            ImGui.BeginDisabled(!taaEnabled);
                             ImGui.SliderFloat("Sharpening", ref sharpening, 0.0f, 1.0f, "%.2f");
+                            ImGui.EndDisabled();
+                            ImGui.Unindent();
+
+                            ImGui.Spacing();
+                            ImGui.SeparatorText("Other");
                             ImGui.SliderFloat("Mip Bias", ref mipBias, -2.0f, 0.0f, "%.2f");
                             ImGui.SetItemTooltip("More negative values use sharper texture detail, but may increase shimmering.");
                             ImGui.EndTabItem();
@@ -200,6 +221,12 @@ internal sealed class ViewerSettingsUiController
                             if (ImGui.SliderFloat("Field of View", ref fieldOfView, 30.0f, 120.0f, "%.0f°"))
                                 applyFieldOfView(fieldOfView);
                             ImGui.SliderFloat("Look-Ahead Distance", ref lookAheadDistance, 0.0f, 12.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp);
+                            ImGui.SeparatorText("Level of Detail");
+                            if (ImGui.SliderFloat("LOD 1 Distance", ref lod1Distance, 8.0f, 200.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp))
+                                lod1Distance = Math.Min(lod1Distance, lod2Distance);
+                            if (ImGui.SliderFloat("LOD 2 Distance", ref lod2Distance, 8.0f, 400.0f, "%.1f", ImGuiSliderFlags.AlwaysClamp))
+                                lod2Distance = Math.Max(lod2Distance, lod1Distance);
+                            UiMessages.TextWrapped("World-space distances for ride tracks and supports.");
                             ImGui.EndTabItem();
                         }
                         if (ImGui.BeginTabItem("Render Distance")) {
@@ -306,6 +333,8 @@ internal sealed class ViewerSettingsUiController
         fieldOfView = appliedGraphicsOptions.FieldOfView;
         applyFieldOfView(fieldOfView);
         lookAheadDistance = appliedGraphicsOptions.LookAheadDistance;
+        lod1Distance = appliedGraphicsOptions.Lod1Distance;
+        lod2Distance = appliedGraphicsOptions.Lod2Distance;
         sharpening = appliedGraphicsOptions.Sharpening;
         mipBias = appliedGraphicsOptions.MipBias;
         ridesRenderDistance = appliedGraphicsOptions.RidesRenderDistance;
@@ -349,6 +378,8 @@ internal sealed class ViewerSettingsUiController
         PerformanceOverlay = performanceOverlay,
         FieldOfView = fieldOfView,
         LookAheadDistance = lookAheadDistance,
+        Lod1Distance = lod1Distance,
+        Lod2Distance = lod2Distance,
         Sharpening = sharpening,
         MipBias = mipBias,
         RidesRenderDistance = ridesRenderDistance,

@@ -85,6 +85,9 @@ internal sealed class GraphicsOptionsStore
     private static bool IsValid(GraphicsOptionsSettings settings) =>
         float.IsFinite(settings.FieldOfView) && settings.FieldOfView is >= 30.0f and <= 120.0f
         && float.IsFinite(settings.LookAheadDistance) && settings.LookAheadDistance is >= 0.0f and <= 12.0f
+        && float.IsFinite(settings.Lod1Distance) && settings.Lod1Distance is >= 0.0f and <= 400.0f
+        && float.IsFinite(settings.Lod2Distance) && settings.Lod2Distance is >= 0.0f and <= 400.0f
+        && settings.Lod1Distance <= settings.Lod2Distance
         && float.IsFinite(settings.Sharpening) && settings.Sharpening is >= 0.0f and <= 1.0f
         && float.IsFinite(settings.MipBias) && settings.MipBias is >= -2.0f and <= 0.0f
         && float.IsFinite(settings.BloomStrength) && settings.BloomStrength is >= 0.0f and <= 8.0f

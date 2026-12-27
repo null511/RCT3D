@@ -12,6 +12,8 @@ internal sealed record GraphicsOptionsSettings
     public bool PerformanceOverlay { get; init; } = false;
     public float FieldOfView { get; init; } = 45.0f;
     public float LookAheadDistance { get; init; } = 4.0f;
+    public float Lod1Distance { get; init; } = 24.0f;
+    public float Lod2Distance { get; init; } = 64.0f;
     public float Sharpening { get; init; } = 0.5f;
     public float MipBias { get; init; } = -1.0f;
     public float RidesRenderDistance { get; init; } = 100.0f;
