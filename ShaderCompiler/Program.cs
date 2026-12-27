@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using ShaderDefinitions.Internal;
 
@@ -7,9 +8,20 @@ namespace ShaderCompiler
     {
         private static int Main(string[] args)
         {
-            if (args.Length < 2) {
-                Console.WriteLine("Usage: ShaderCompiler <input.slang|shadersDir> <outputDir>");
+            if (args.Length < 2 || (args[0] == "--validate" && args.Length != 2)) {
+                Console.WriteLine("Usage: ShaderCompiler <input.slang|shadersDir> <outputDir> | --validate <shadersDir>");
                 return 1;
+            }
+
+            if (args[0] == "--validate") {
+                try {
+                    ValidateShaders(args[1]);
+                    return 0;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) {
+                    Console.WriteLine($"ERROR: Shader validation failed: {ex.Message}");
+                    return 4;
+                }
             }
 
             var input = args[0];
@@ -76,6 +88,46 @@ namespace ShaderCompiler
                 Console.WriteLine($"CRITICAL ERROR during shader compile pass: {ex.Message}");
                 return 4;
             }
+        }
+
+        private static void ValidateShaders(string directory)
+        {
+            var root = Path.GetFullPath(directory);
+            var rootPrefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var expected = new HashSet<string>(comparer);
+            foreach (var stage in ShaderCatalog.Stages)
+            foreach (var variant in stage.Variants) {
+                var path = Path.GetFullPath(Path.Combine(root, stage.OutputPath(variant)));
+                if (!expected.Add(path))
+                    throw new InvalidDataException($"Duplicate shader catalog output: {path}");
+            }
+            if (expected.Count == 0)
+                throw new InvalidDataException("The shader catalog is empty.");
+
+            var listed = new HashSet<string>(comparer);
+            foreach (var entry in File.ReadLines(Path.Combine(root, "manifest.txt"))) {
+                var path = Path.GetFullPath(Path.Combine(root, entry));
+                if (!path.StartsWith(rootPrefix, comparison) || !path.EndsWith(".spv", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Invalid shader manifest entry: {entry}");
+                if (!listed.Add(path))
+                    throw new InvalidDataException($"Duplicate shader manifest entry: {entry}");
+                if (!expected.Contains(path))
+                    throw new InvalidDataException($"Unexpected shader manifest entry: {entry}");
+                var bytes = File.ReadAllBytes(path);
+                if (bytes.Length < 20 || bytes.Length % sizeof(uint) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != 0x07230203)
+                    throw new InvalidDataException($"Invalid SPIR-V shader: {path}");
+            }
+            foreach (var path in expected) {
+                if (!listed.Contains(path))
+                    throw new InvalidDataException($"Required shader variant missing from manifest: {path}");
+            }
+            foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)) {
+                if (path.EndsWith(".spv", StringComparison.OrdinalIgnoreCase) && !listed.Contains(Path.GetFullPath(path)))
+                    throw new InvalidDataException($"Unlisted shader binary: {path}");
+            }
+            Console.WriteLine($"Validated {listed.Count} catalogued shader variants in {root}.");
         }
 
         private static bool CompileStage(string file, string importRoot, string outputPath, string stage, string entry, ShaderFeatures supported, ShaderFeatures features)

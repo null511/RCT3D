@@ -1,6 +1,6 @@
 # RCT-3D release packaging
 
-The [Package release workflow](../.github/workflows/release.yml) creates a Windows x64 ZIP and an Ubuntu 24.04 x64 tarball. Both are framework-dependent and include the matching native adapter, but not the .NET runtime or original game data. Both use the standard-library Python `archive-release.py` script to check the publish tree (including shaders and `Assets/vehicle/<vehicle>/data.json`), collect notices, and stage the archive without modifying the publish output.
+The [Package release workflow](../.github/workflows/release.yml) creates a Windows x64 ZIP and an Ubuntu 24.04 x64 tarball. Both are framework-dependent and include the matching native adapter, but not the .NET runtime or original game data. Both use the standard-library Python `archive-release.py` script to check the publish tree (including shaders and `Assets/vehicle/<vehicle>/data.json`), collect notices, and stage the archive without modifying the publish output. Shader validation invokes the Release build of ShaderCompiler produced by the viewer publish, using ShaderDefinitions to verify the manifest and every catalogued SPIR-V variant; packaging therefore requires the .NET 10 SDK and the compiler's build output.
 
 The Ubuntu native build uses `nlohmann-json3-dev` for headers only. The fork's `libopenrct2` target needs `OpenRCT2/src` on its private include path for UI string IDs; it does not need to build the GUI. Publish any native changes to the fork and update the parent repository's submodule pin before running the workflow.
 

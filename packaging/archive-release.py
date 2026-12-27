@@ -43,22 +43,11 @@ def verify_publish(publish, app, adapter):
     if not any(path.is_file() and path.stat().st_size for path in vehicles.glob('*/data.json')):
         raise ValueError(f'Expected at least one non-empty vehicle definition matching {vehicles / "*" / "data.json"}')
 
-    shaders = VIEWER / 'Shaders'
-    sources = sorted(shaders.rglob('*.slang'))
-    if not sources:
-        raise ValueError(f'No shader sources found in {shaders}')
-    for source in sources:
-        text = source.read_text(encoding='utf-8-sig')
-        if re.search(r'^\s*(public\s+)?module\s', text, re.MULTILINE):
-            continue
-        stages = ('comp',) if re.search(r'\[shader\("compute"\s*\)\]', text) else ('vert', 'frag')
-        for stage in stages:
-            path = publish / 'Shaders' / source.relative_to(shaders).with_suffix(f'.{stage}.spv')
-            if not path.is_file():
-                raise ValueError(f'Missing compiled shader: {path}')
-            with path.open('rb') as binary:
-                if binary.read(4) != b'\x03\x02\x23\x07':
-                    raise ValueError(f'Invalid SPIR-V: {path}')
+    subprocess.run([
+        'dotnet', 'run', '--project', str(ROOT / 'ShaderCompiler' / 'ShaderCompiler.csproj'),
+        '--configuration', 'Release', '--no-build', '--no-launch-profile', '--',
+        '--validate', str(publish / 'Shaders'),
+    ], check=True)
 
 
 def collect_notices(staged, windows):
