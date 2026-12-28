@@ -43,11 +43,16 @@ float4 fragmentMain(WeatherVertexOutput input)
 	float2 uv = input.texCoord * 4.0 - float2(0.0, weatherUniforms.texturePhase.x);
 	float3 rainData = weatherTextures[0].Sample(weatherSampler, uv).rgb;
 
-	float cameraDistance;
-    float3 viewDirection;
-    float alpha = getWeatherAlpha(input, cameraUniforms.cameraPosition.xyz, rainData.b, 1.0 - saturate(weatherUniforms.snowFraction), cameraDistance, viewDirection);
+    if (weatherUniforms.precipitation <= 0.0001 || rainData.b < (100.0/255.0)) discard;
+
+    float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
+
+    float alpha = saturate(rainData.b * sheltered * saturate(weatherUniforms.precipitation) * (1.0 - saturate(weatherUniforms.snowFraction)));
 
     if (alpha < 1.0 / 255.0) discard;
+
+    float cameraDistance = distance(input.worldPosition, cameraUniforms.cameraPosition.xyz);
+    float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - input.worldPosition);
 
     uint width, height, levels;
 	rainScene.GetDimensions(0, width, height, levels);
@@ -63,11 +68,9 @@ float4 fragmentMain(WeatherVertexOutput input)
 	float3 sharp = rainScene.SampleLevel(rainSceneSampler, sceneUv, 0.0).rgb;
 	float3 blurred = rainScene.SampleLevel(rainSceneSampler, refractedUv, lod).rgb;
 
-    float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
+    float3 sunDirection = sceneUniforms.sunDirection.xyz;
 
-    float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? sunDirection : -sunDirection;
-    float cosTheta = dot(-viewDirection, skyLightDirection);
-
+    float cosTheta = dot(-viewDirection, sceneUniforms.skyLightDirection.xyz);
     float3 specular = 0.5 * dualHG(cosTheta, 0.85, -0.3, 0.7);
 
 	float shadowVisibility = 1.0;

@@ -89,6 +89,24 @@ internal static class TrackCenterlineGeometry
     public static Vector3 GetTileCenter(in RctTrackElementData track) =>
         new((track.TileX + 0.5f) * WorldUnits.TileSize, 0.0f, (track.TileY + 0.5f) * WorldUnits.TileSize);
 
+    public static float[] GetCumulativeDistances(ReadOnlySpan<Vector3> centerline)
+    {
+        var distances = new float[centerline.Length];
+        for (var i = 1; i < centerline.Length; i++)
+            distances[i] = distances[i - 1] + Vector3.Distance(centerline[i - 1], centerline[i]);
+
+        return distances;
+    }
+
+    public static float GetLocalProgress(float distance, float length)
+    {
+        if (!float.IsFinite(distance) || !float.IsFinite(length))
+            throw new InvalidDataException("Track shape progress requires finite centerline distances.");
+
+        // A collapsed path has no longitudinal extent. Brace vertices can overhang either end.
+        return length > 0.0f ? Math.Clamp(distance / length, 0.0f, 1.0f) : 0.0f;
+    }
+
     public static float GetPitchSlope(RctTrackElementType pieceType, bool atStart)
     {
         if (pieceType is RctTrackElementType.LeftZeroGRollUp

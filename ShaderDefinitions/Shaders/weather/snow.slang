@@ -1,5 +1,6 @@
 import lib.common;
 import lib.shadow;
+import lib.hg;
 import lib.sky;
 import lib.sky_transmit;
 import lib.sky_irradiance;
@@ -46,41 +47,56 @@ float4 fragmentMain(WeatherVertexOutput input)
 	float2 uv = input.texCoord * 8.0 - float2(0.0, weatherUniforms.texturePhase.y);
 	float particleMask = weatherTextures[1].Sample(weatherSampler, uv).a;
 
-	float cameraDistance;
-	float3 viewDirection;
-	float alpha = getWeatherAlpha(input, cameraUniforms.cameraPosition.xyz, particleMask, saturate(weatherUniforms.snowFraction), cameraDistance, viewDirection);
+	//float cameraDistance;
+	//float3 viewDirection;
+	//float alpha = getWeatherAlpha(input, cameraUniforms.cameraPosition.xyz, particleMask, saturate(weatherUniforms.snowFraction), cameraDistance, viewDirection);
 
-    if (alpha < 1.0 / 255.0) discard;
+    if (weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
 
-    float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
+    float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
 
-    float3 directLight = 0.0;
+    float alpha = saturate(particleMask * sheltered);
 
-    if (sunDirection.y > 0.0) {
-        float shadowVisibility = 1.0;
+    //float cameraDistance = distance(input.worldPosition, cameraUniforms.cameraPosition.xyz);
+    float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - input.worldPosition);
 
-        if (ShadowsEnabled) {
-            float viewDepth = -mul(float4(input.worldPosition, 1.0), cameraUniforms.view).z;
-            int cascade = getShadowCascade(viewDepth);
+    float visiblity = alpha * saturate(weatherUniforms.precipitation) * saturate(weatherUniforms.snowFraction);
+    if (visiblity < 1.0 / 255.0) discard;
 
-            if (cascade >= 0) {
-                float3 shadowPos = mul_project(input.worldPosition, shadowUniforms.shadowViewProjection[cascade]);
-                shadowPos.xy = shadowPos.xy * 0.5 + 0.5;
-                shadowVisibility = getShadowVisibility(snowShadowDepth, snowShadowSampler, shadowPos, cascade);
-            }
+
+
+    float3 sunDirection = sceneUniforms.sunDirection.xyz;
+
+    float shadowVisibility = 1.0;
+
+    if (ShadowsEnabled) {
+        float viewDepth = -mul(float4(input.worldPosition, 1.0), cameraUniforms.view).z;
+        int cascade = getShadowCascade(viewDepth);
+
+        if (cascade >= 0) {
+            float3 shadowPos = mul_project(input.worldPosition, shadowUniforms.shadowViewProjection[cascade]);
+            shadowPos.xy = shadowPos.xy * 0.5 + 0.5;
+
+            shadowVisibility = getShadowVisibility(snowShadowDepth, snowShadowSampler, shadowPos, cascade);
         }
-
-        directLight = SunLux * getValFromTLUT(snowSkyTransmit, skySampler, sky_viewPos, sunDirection) * shadowVisibility;
     }
 
-    // Average opposite sky hemispheres so lighting does not depend on sheet orientation.
-    float3 skyLight = sampleSkyIrradiance(snowSkyIrradiance, skySampler, float3(0.0, 1.0, 0.0));
+    float cosTheta = dot(-viewDirection, sceneUniforms.skyLightDirection.xyz);
+    float sss = dualHG(cosTheta, 0.85, -0.3, 0.7);
 
-    float3 diffuse = directLight/PI * getWeatherSkyLightF(weatherUniforms.gloom) + skyLight;
-if (PointLightsEnabled)
-    diffuse += sampleStaticLightsDiffuse(staticLightGrid, staticLightBins, staticLights, staticLightIndices, input.worldPosition);
+    float3 sunLight = SunLux * getValFromTLUT(snowSkyTransmit, skySampler, sky_viewPos, sunDirection);
+    float3 moonLight = MoonLux * getValFromTLUT(snowSkyTransmit, skySampler, sky_viewPos, -sunDirection);
+    float3 skyLightDirect = shadowVisibility * sss * (sunLight + moonLight);
 
-    float3 albedo = 0.5 * float3(0.82, 0.88, 0.96);
+    float3 skyLightIndirect = sampleSkyIrradiance(snowSkyIrradiance, skySampler, float3(0.0, 1.0, 0.0));
+
+    float3 diffuse = skyLightDirect * getWeatherSkyLightF(weatherUniforms.gloom) + skyLightIndirect;
+
+    if (PointLightsEnabled) {
+        diffuse += sampleStaticLightsDiffuse(staticLightGrid, staticLightBins, staticLights, staticLightIndices, input.worldPosition);
+    }
+
+    float3 albedo = float3(0.82, 0.88, 0.96);
 
     return float4(albedo * diffuse * alpha, 1.0);
 }

@@ -37,10 +37,7 @@ internal sealed class TrackBraceGenerator(Func<RctTrackElementData, int, TrackPa
 
         if (frames.Length != centerline.Length) return;
 
-        var cumulativeDistances = new float[centerline.Length];
-        for (var i = 1; i < centerline.Length; i++)
-            cumulativeDistances[i] = cumulativeDistances[i - 1] + Vector3.Distance(centerline[i - 1], centerline[i]);
-
+        var cumulativeDistances = TrackCenterlineGeometry.GetCumulativeDistances(centerline);
         var totalDistance = cumulativeDistances[^1];
         var segment = 0;
 
@@ -55,7 +52,9 @@ internal sealed class TrackBraceGenerator(Func<RctTrackElementData, int, TrackPa
             var position = Vector3.Lerp(centerline[segment], centerline[segment + 1], amount);
             var frame = InterpolateFrame(frames[segment], frames[segment + 1], amount);
 
-            AddBraceParts(geometry, shape.BraceParts.ToArray(), position, frame, track.MainPaletteIndex, track.AdditionalPaletteIndex, track.SupportPaletteIndex, palette);
+            AddBraceParts(geometry, shape.BraceParts.ToArray(), position, frame,
+                track.MainPaletteIndex, track.AdditionalPaletteIndex, track.SupportPaletteIndex, palette,
+                shape.BuildVertex, braceDistance, totalDistance, lod);
         }
     }
 
@@ -67,7 +66,11 @@ internal sealed class TrackBraceGenerator(Func<RctTrackElementData, int, TrackPa
         byte mainPaletteIndex,
         byte alternatePaletteIndex,
         byte supportPaletteIndex,
-        ReadOnlySpan<RctPaletteEntry> palette)
+        ReadOnlySpan<RctPaletteEntry> palette,
+        TrackPartVertexBuilder? buildVertex,
+        float distance,
+        float totalDistance,
+        int lod)
     {
         foreach (var part in parts) {
             if (part.Indices.Length % 3 != 0)
@@ -83,19 +86,24 @@ internal sealed class TrackBraceGenerator(Func<RctTrackElementData, int, TrackPa
 
             var vertexIndices = new uint[part.Vertices.Length];
             for (var i = 0; i < part.Vertices.Length; i++) {
-                var vertex = part.Vertices[i];
-                if (vertex.Normal.LengthSquared() <= float.Epsilon)
+                var (localPosition, localNormal) = part.Vertices[i];
+                if (buildVertex is not null) {
+                    var progress = TrackCenterlineGeometry.GetLocalProgress(distance + localPosition.Z, totalDistance);
+                    buildVertex(ref localPosition, ref localNormal, progress, lod);
+                }
+
+                if (localNormal.LengthSquared() <= float.Epsilon)
                     throw new InvalidDataException("Brace mesh vertex normals must be non-zero.");
 
                 var worldPosition = position
-                    + frame.Side * vertex.Position.X
-                    + frame.Up * vertex.Position.Y
-                    + frame.Tangent * vertex.Position.Z;
+                    + frame.Side * localPosition.X
+                    + frame.Up * localPosition.Y
+                    + frame.Tangent * localPosition.Z;
 
                 var worldNormal = Vector3.Normalize(
-                    frame.Side * vertex.Normal.X
-                    + frame.Up * vertex.Normal.Y
-                    + frame.Tangent * vertex.Normal.Z);
+                    frame.Side * localNormal.X
+                    + frame.Up * localNormal.Y
+                    + frame.Tangent * localNormal.Z);
 
                 vertexIndices[i] = geometry.AddIndexedVertex(worldPosition, worldNormal, color, part.Specular);
             }

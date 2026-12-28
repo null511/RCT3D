@@ -38,18 +38,31 @@ internal sealed class WaterPlaneMeshGeometry
         indices.Add(origin + 3);
     }
 
-    public void AddSweptPolyline(Vector2[] profile, TrackCenterlinePath centerline)
+    public void AddSweptPolyline(Vector2[] profile, TrackCenterlinePath centerline, TrackPartVertexBuilder? buildVertex, int lod)
     {
         if (profile.Length < 2 || centerline.Points.Length < 2 || centerline.Frames.Length != centerline.Points.Length)
             return;
 
         var firstProfileVertex = vertices.Count;
+        var distances = buildVertex is null ? null : TrackCenterlineGeometry.GetCumulativeDistances(centerline.Points);
         for (var station = 0; station < centerline.Points.Length; station++) {
             var frame = centerline.Frames[station];
-            foreach (var point in profile)
-                vertices.Add(new WaterVertex(centerline.Points[station] + frame.Side * point.X + frame.Up * point.Y, frame.Up) {
+            var progress = distances is null ? 0.0f : TrackCenterlineGeometry.GetLocalProgress(distances[station], distances[^1]);
+            foreach (var point in profile) {
+                var position = centerline.Points[station] + frame.Side * point.X + frame.Up * point.Y;
+                var normal = frame.Up;
+                if (buildVertex is not null) {
+                    var localPosition = new Vector3(point, 0.0f);
+                    var localNormal = Vector3.UnitY;
+                    buildVertex(ref localPosition, ref localNormal, progress, lod);
+                    position = centerline.Points[station] + frame.Side * localPosition.X + frame.Up * localPosition.Y + frame.Tangent * localPosition.Z;
+                    normal = Vector3.Normalize(frame.Side * localNormal.X + frame.Up * localNormal.Y + frame.Tangent * localNormal.Z);
+                }
+
+                vertices.Add(new WaterVertex(position, normal) {
                     Flow = frame.Tangent * (0.6f + 8.0f * MathF.Max(0.0f, -frame.Tangent.Y)),
                 });
+            }
         }
 
         for (var station = 0; station < centerline.Points.Length - 1; station++) {

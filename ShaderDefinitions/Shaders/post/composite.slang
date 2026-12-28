@@ -50,7 +50,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         cameraUniforms.projectionInverse, sceneUniforms.taa_jitter);
     float3 worldPosition = mul(float4(viewPosition, 1.0), cameraUniforms.viewInverse).xyz;
 
-    float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
+    float3 localSunDir = sceneUniforms.sunDirection.xyz;
 
     if (depth < 1.0) {
         float4 albedoMap = defer_albedo.Load(pos);
@@ -84,7 +84,8 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
         // snow
         float snowF = weatherUniforms.surfaceSnow * upF * (1.0 - weatherOcclusion);
-        albedo = lerp(albedo, float3(1.0), saturate(snowF));
+        albedo = lerp(albedo, float3(1.0), snowF);
+        roughness = lerp(roughness, 0.15, snowF);
 
         float shadowVisibility = 1.0;
         int cascade = -1;
@@ -99,7 +100,6 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
                 float dither = IGN::getAnimated(globalPos, sceneUniforms.frameCounter);
                 float3 shadowScale = GetShadowProjectionScale(shadowUniforms.shadowProjection[cascade]);
-                // shadowVisibility = getShadowVisibility(shadowDepth, linearSampler, linearShadowSampler, shadowPos, cascade, dither);
                 shadowVisibility = getShadowVisibility(shadowDepth, linearShadowSampler, shadowPos, shadowScale, cascade, dither);
             }
         }
@@ -112,7 +112,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
         float sun_NoL = max(dot(texNormal, localSunDir), 0.0);
         float moon_NoL = max(dot(texNormal, -localSunDir), 0.0);
 
-        float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? localSunDir : -localSunDir;
+        float3 skyLightDirection = sceneUniforms.skyLightDirection.xyz;
         float sky_NoL = sceneUniforms.sunDirection.y > 0.0 ? sun_NoL : moon_NoL;
 
         float3 sun_halfDirection = normalize(skyLightDirection + viewDirection);
@@ -189,22 +189,16 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
                 worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
 
-                // TODO: why does this exist?
+        // TODO: why does this exist?
         if (normalsMap.x < 0.0)
             color = albedo;
 
-        if (sceneUniforms.debugView == DebugView.ShadowCascade && cascade >= 0) {
-            switch (cascade) {
-                case 0: color *= float3(1.0, 0.4, 0.4); break;
-                case 1: color *= float3(0.4, 1.0, 0.4); break;
-                case 2: color *= float3(0.4, 0.4, 1.0); break;
-                case 3: color *= float3(1.0, 1.0, 0.4); break;
-            }
+        if (sceneUniforms.debugView == DebugView.ShadowCascade) {
+            color *= GetShadowDebugColor(cascade);
         }
     }
     else {
         float3 localViewDir = normalize(worldPosition - cameraUniforms.cameraPosition.xyz);
-        //float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
 
         color = 0.0;
 

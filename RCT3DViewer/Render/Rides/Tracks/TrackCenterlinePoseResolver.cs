@@ -47,6 +47,13 @@ internal static class TrackCenterlinePoseResolver
         out Vector3 position,
         out TrackCenterlineFrame frame)
     {
+        // The straight render centerline does not describe the game's in-place boat turn.
+        if (IsLogFlumeReverser(previous) || IsLogFlumeReverser(current)) {
+            position = default;
+            frame = default;
+            return false;
+        }
+
         if (!TryResolve(current, index, out var currentPosition, out var currentFrame)) {
             position = default;
             frame = default;
@@ -74,6 +81,9 @@ internal static class TrackCenterlinePoseResolver
         frame = new TrackCenterlineFrame(tangent, side, up);
         return true;
     }
+
+    private static bool IsLogFlumeReverser(in RctVehicleData vehicle) =>
+        (RctTrackElementType)(vehicle.TrackTypeAndDirection >> 2) == RctTrackElementType.LogFlumeReverser;
 
     internal static bool TrySample(TrackCenterlinePath path, float progress, out Vector3 position, out TrackCenterlineFrame frame)
     {

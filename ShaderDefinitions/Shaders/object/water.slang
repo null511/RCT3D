@@ -116,7 +116,7 @@ FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFron
         geometricNormal = -geometricNormal;
     }
 
-    float3 sunDir = normalize(sceneUniforms.sunDirection.xyz);
+    float3 sunDir = sceneUniforms.sunDirection.xyz;
 
     // Filter unresolved normal detail and the light's finite half-vector footprint.
     const float f0 = 0.02;

@@ -3,12 +3,20 @@ using System.Numerics;
 
 namespace RCT3D.Render.Rides;
 
+/// <summary>
+/// Builds a vertex in the part's local frame (side, up, forward). Progress is the
+/// normalized centerline distance at the original vertex's longitudinal position.
+/// If the shape changes, update the local normal to match without changing the part's topology.
+/// </summary>
+internal delegate void TrackPartVertexBuilder(ref Vector3 position, ref Vector3 normal, float progress, int lod);
+
 internal class TrackPart
 {
     public float? BraceInterval;
     public List<TrackRailProfileShape> RailProfiles = [];
     public List<TrackBracePart> BraceParts = [];
     public Vector2[]? WaterPlane;
+    public TrackPartVertexBuilder? BuildVertex { get; init; }
 
     public RailPartBuilder AppendRailPart => new(RailProfiles);
     public BracePartBuilder AppendBracePart => new(BraceParts);

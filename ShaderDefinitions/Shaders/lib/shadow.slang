@@ -120,19 +120,24 @@ float getShadowBlockerDistance(Texture2DArray<float> depthTexture, const in floa
     return avgDist / blockers / -zRange;
 }
 
-//float2x2 GetSampleRotation(const in float dither) {
-//    float angle = dither * (2.0 * PI);
-//    float s = sin(angle);
-//    float c = cos(angle);
-
-//    return float2x2(
-//         c, s,
-//        -s, c);
-//}
-
 float3 GetShadowProjectionScale(const in float4x4 projection) {
     return float3(
         projection[0].x,
         projection[1].y,
         projection[2].z);
+}
+
+float3 GetShadowDebugColor(int cascade) {
+    if (cascade < 0) return 1.0;
+
+    float3 color = 1.0;
+
+    switch (cascade) {
+        case 0: color *= float3(1.0, 0.4, 0.4); break;
+        case 1: color *= float3(0.4, 1.0, 0.4); break;
+        case 2: color *= float3(0.4, 0.4, 1.0); break;
+        case 3: color *= float3(1.0, 1.0, 0.4); break;
+    }
+
+    return color;
 }

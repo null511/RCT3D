@@ -35,6 +35,8 @@ internal sealed class TrackPieceBuilderCatalog
             RctTrackElementType.Waterfall,
             RctTrackElementType.Whirlpool);
 
+        // Match the swept water edges at every track LOD.
+        catalog.Register(new StraightTrackPieceBuilder(RctTrackElementType.LogFlumeReverser) { Subdivisions = 16 });
         catalog.Register(new WaterSplashTrackPieceBuilder());
 
         // Special pieces are registered in dedicated sections below.

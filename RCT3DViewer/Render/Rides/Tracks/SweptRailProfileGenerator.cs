@@ -8,6 +8,8 @@ internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, int, I
 {
     private readonly ConcurrentDictionary<(RctTrackElementType TrackType, byte HasChainLift, int Lod), TrackRailProfileShape[]> partsByTrackType = new();
 
+    public Func<RctTrackElementData, int, TrackPartVertexBuilder?>? GetVertexBuilder { get; init; }
+
     public void Add(in RctTrackElementData track, TrackMeshGeometry geometry, ReadOnlySpan<Vector3> centerline, ReadOnlySpan<RctPaletteEntry> palette, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition, int lod)
     {
         var parts = GetParts(track, lod);
@@ -23,6 +25,8 @@ internal sealed class SweptRailProfileGenerator(Func<RctTrackElementData, int, I
             palette,
             rollBegin,
             rollEnd,
+            GetVertexBuilder?.Invoke(track, lod),
+            lod,
             startTangent,
             endTangent,
             preferredSide,
@@ -65,12 +69,16 @@ internal static class TrackMeshPartGenerator
         ReadOnlySpan<RctPaletteEntry> palette,
         float rollBegin,
         float rollEnd,
+        TrackPartVertexBuilder? buildVertex,
+        int lod,
         Vector3? startTangent = null,
         Vector3? endTangent = null,
         Vector3? preferredSide = null,
         bool smoothRollTransition = false)
     {
         if (centerline.Length < 2) return;
+
+        var distances = buildVertex is null ? null : TrackCenterlineGeometry.GetCumulativeDistances(centerline);
 
         foreach (var shape in shapes) {
             if (shape.Vertices.Length < 2) continue;
@@ -94,6 +102,7 @@ internal static class TrackMeshPartGenerator
                 var tangent = frame.Tangent;
                 var side = frame.Side;
                 var up = frame.Up;
+                var progress = distances is null ? 0.0f : TrackCenterlineGeometry.GetLocalProgress(distances[station], distances[^1]);
 
                 for (var edge = 0; edge < edgeCount; edge++) {
                     var next = (edge + 1) % shape.Vertices.Length;
@@ -114,8 +123,17 @@ internal static class TrackMeshPartGenerator
                     if (normal.LengthSquared() <= float.Epsilon)
                         normal = side;
 
+                    var position = centerline[station] + side * point.X + up * point.Y;
+                    if (buildVertex is not null) {
+                        var localPosition = new Vector3(point, 0.0f);
+                        var localNormal = new Vector3(Vector3.Dot(normal, side), Vector3.Dot(normal, up), Vector3.Dot(normal, tangent));
+                        buildVertex(ref localPosition, ref localNormal, progress, lod);
+                        position = centerline[station] + side * localPosition.X + up * localPosition.Y + tangent * localPosition.Z;
+                        normal = side * localNormal.X + up * localNormal.Y + tangent * localNormal.Z;
+                    }
+
                     stationVertices[station, vertex] = geometry.AddIndexedVertex(
-                        centerline[station] + side * point.X + up * point.Y,
+                        position,
                         normal,
                         color,
                         shape.Specular);

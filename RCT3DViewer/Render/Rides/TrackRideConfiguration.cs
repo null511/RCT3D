@@ -36,6 +36,7 @@ internal class TrackRideConfiguration(
     public RidePlatformSurfaceType PlatformSurface { get; } = platformSurface;
     public RidePlatformRailingType PlatformRailing { get; } = platformRailing;
     public Func<RctTrackElementData, Vector2[]?>? GetWaterPlane { get; } = getWaterPlane;
+    public Func<RctTrackElementData, TrackPartVertexBuilder?>? GetWaterVertexBuilder { get; init; }
     public IRideSupportMeshBuilder? SupportMeshBuilder { get; } = RideSupportMeshBuilders.Resolve(supportStyle);
     public IRideSupportMeshBuilder? StationSupportMeshBuilder { get; } = stationBuilder is null
         ? null : RideSupportMeshBuilders.Resolve(stationBuilder.SupportStyle ?? supportStyle);

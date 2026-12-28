@@ -39,7 +39,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
     float traceDistance = length(cameraToFragment);
     float3 localViewDir = cameraToFragment / traceDistance;
 
-    float3 localSunDir = normalize(sceneUniforms.sunDirection.xyz);
+    float3 localSunDir = sceneUniforms.sunDirection.xyz;
 
     float SkyLightWeatherF = getWeatherSkyLightF(weatherUniforms.gloom);
     float3 sunLight = getValFromTLUT(sky_transmit, linearSampler, sky_viewPos, localSunDir) * SunLux;
@@ -48,7 +48,7 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
 
     float3 psiMS = getValFromMultiScattLUT(sky_multiscatter, linearSampler, sky_viewPos, localSunDir);
 
-    float3 skyLightDirection = sceneUniforms.sunDirection.y > 0.0 ? localSunDir : -localSunDir;
+    float3 skyLightDirection = sceneUniforms.skyLightDirection.xyz;
     float cosTheta = dot(localViewDir, skyLightDirection);
     float miePhaseValue = getMiePhase(cosTheta);
     //float rayleighPhaseValue = getRayleighPhase(-cosTheta);

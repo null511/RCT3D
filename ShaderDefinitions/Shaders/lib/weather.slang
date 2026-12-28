@@ -67,27 +67,16 @@ float3 getWeatherVertex(uint vertexId, uint instanceId, float3 cameraPosition, o
     return worldPosition;
 }
 
-float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float particleMask, float typeVisibility, out float cameraDistance, out float3 viewDirection) {
-	if (weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
+//float getWeatherAlpha(WeatherVertexOutput input, float3 cameraPosition, float particleMask, float typeVisibility, out float cameraDistance, out float3 viewDirection) {
+//	if (weatherUniforms.precipitation <= 0.0001 || particleMask < 100.0 / 255.0) discard;
 
-	float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
+//	float sheltered = 1.0 - getWeatherOcclusion(input.worldPosition);
 
-	//float mapExtent = weatherUniforms.mapParameters.x;
-	//float2 distanceFromCenter = (mapUv - 0.5) * mapExtent;
-	//float radialFade = 1.0 - smoothstep(weatherUniforms.sheetParameters.w - 5.0,
-	//	weatherUniforms.sheetParameters.w, length(distanceFromCenter));
-	//float edgeDistance = min(min(mapUv.x, 1.0 - mapUv.x), min(mapUv.y, 1.0 - mapUv.y)) * mapExtent;
-	//float edgeFade = smoothstep(0.0, 3.0, edgeDistance);
-	//float verticalDistance = abs(input.worldPosition.y - cameraUniforms.cameraPosition.y);
-	//float verticalFade = 1.0 - smoothstep(52.0, 64.0, verticalDistance);
-	cameraDistance = distance(input.worldPosition, cameraPosition);
-	//float eyeFade = smoothstep(0.8, 2.5, cameraDistance);
-	viewDirection = normalize(cameraPosition - input.worldPosition);
-	//float angleFade = smoothstep(0.025, 0.22, abs(dot(normalize(input.planeNormal), viewDirection)));
+//	cameraDistance = distance(input.worldPosition, cameraPosition);
+//	viewDirection = normalize(cameraPosition - input.worldPosition);
 
-	return saturate(particleMask * sheltered //* radialFade * edgeFade * verticalFade * eyeFade * angleFade
-		* saturate(weatherUniforms.precipitation) * typeVisibility);
-}
+//	return saturate(particleMask * sheltered * saturate(weatherUniforms.precipitation) * typeVisibility);
+//}
 
 float getWeatherOcclusion(float3 worldPos) {
     if (!WeatherOcclusionEnabled || weatherUniforms.mapReady < 0.5) return 0.0;

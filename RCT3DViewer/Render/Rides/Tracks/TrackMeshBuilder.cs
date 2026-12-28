@@ -314,8 +314,9 @@ internal sealed class TrackMeshBuilder
                     pieceBuilder.AddWaterPiece(pieceSpan, waterGeometry);
 
                 if (isVisible && configuration.GetWaterPlane?.Invoke(track) is { } waterPlane) {
+                    var buildVertex = configuration.GetWaterVertexBuilder?.Invoke(track);
                     foreach (var centerline in centerlines)
-                        waterGeometry.AddSweptPolyline(waterPlane, centerline);
+                        waterGeometry.AddSweptPolyline(waterPlane, centerline, buildVertex, lod: 0);
                 }
 
                 if (configuration.SmoothMovement && centerlines.Length > 0) {

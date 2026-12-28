@@ -122,7 +122,7 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 	float3 normal = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + geoNormal * tangentNormal.z);
 
 	float3 viewDirection = normalize(cameraUniforms.cameraPosition.xyz - input.worldPosition);
-	float3 sunDirection = normalize(sceneUniforms.sunDirection.xyz);
+	float3 sunDirection = sceneUniforms.sunDirection.xyz;
 
 	float NoV = max(dot(normal, viewDirection), 0.0001);
 	float fresnel = FresnelSchlick(NoV, 0.04) * albedo.a;

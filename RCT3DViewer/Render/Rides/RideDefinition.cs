@@ -52,7 +52,9 @@ internal abstract class RideDefinition(RctRideType rideType)
         }
 
         IReadOnlyList<ITrackPartGenerator> partGenerators = DirectMeshBuilder is not null ? [] : new List<ITrackPartGenerator> {
-            new SweptRailProfileGenerator((track, lod) => GetCachedTrackShape(track, lod).RailProfiles),
+            new SweptRailProfileGenerator((track, lod) => GetCachedTrackShape(track, lod).RailProfiles) {
+                GetVertexBuilder = (track, lod) => GetCachedTrackShape(track, lod).BuildVertex,
+            },
             new TrackBraceGenerator(GetCachedTrackShape),
         };
 
@@ -60,6 +62,7 @@ internal abstract class RideDefinition(RctRideType rideType)
             HasSupportPlacement ? GetSupportPlacements : null, SmoothMovement, StationBuilder, TrackBankAngleDegrees,
             PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track, 0).WaterPlane : null, DirectMeshBuilder) {
             GetSupportAttachment = GetSupportAttachment,
+            GetWaterVertexBuilder = DirectMeshBuilder is null ? track => GetCachedTrackShape(track, 0).BuildVertex : null,
         };
     }
 

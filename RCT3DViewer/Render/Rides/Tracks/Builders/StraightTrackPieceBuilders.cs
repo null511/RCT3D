@@ -5,6 +5,8 @@ namespace RCT3D.Render.Rides.Tracks.Builders;
 
 internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, float rise = 0f) : TrackPieceMeshBuilder(pieceType)
 {
+    public int Subdivisions { get; init; } = 1;
+
     public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
     {
         var direction = TrackCenterlineGeometry.GetDirection(track.Direction);
@@ -12,11 +14,15 @@ internal sealed class StraightTrackPieceBuilder(RctTrackElementType pieceType, f
         var startHeight = (track.BaseHeight - track.SequenceOffsetZ + track.SplineZBegin) * WorldUnits.HeightPerBaseUnit;
         var endHeight = (track.BaseHeight - track.SequenceOffsetZ + track.SplineZEnd) * WorldUnits.HeightPerBaseUnit;
 
-        var points = new[] {
-            center - direction * (WorldUnits.TileSize * 0.5f) + Vector3.UnitY * startHeight,
-            center + direction * (WorldUnits.TileSize * 0.5f) + Vector3.UnitY * (endHeight + rise),
-        };
-        var tangent = Vector3.Normalize(points[1] - points[0]);
+        var start = center - direction * (WorldUnits.TileSize * 0.5f) + Vector3.UnitY * startHeight;
+        var end = center + direction * (WorldUnits.TileSize * 0.5f) + Vector3.UnitY * (endHeight + rise);
+        var points = new Vector3[Subdivisions + 1];
+        points[0] = start;
+        points[^1] = end;
+        for (var i = 1; i < Subdivisions; i++)
+            points[i] = Vector3.Lerp(start, end, i / (float)Subdivisions);
+
+        var tangent = Vector3.Normalize(end - start);
 
         TrackCenterlineGeometry.AddParts(track, geometry, points, partGenerators, paletteEntries, lod,
             TrackCenterlineGeometry.GetRollRadians(track.RollBegin, geometry.TrackBankAngleDegrees),

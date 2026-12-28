@@ -256,6 +256,7 @@ internal sealed unsafe partial class FrameRenderer(
             RenderDimensions = renderDimensions,
             TaaJitter = taaJitter,
             SunDirection = new Vector4(sunDirection, 0.0f),
+            SkyLightDirection = new Vector4(sunDirection.Y > 0.0f ? sunDirection : -sunDirection, 0.0f),
             WaterColour = waterColour,
             FrameCounter = frameCounter,
             TaaSharpen = ui.Sharpening,
