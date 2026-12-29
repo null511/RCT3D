@@ -1,6 +1,7 @@
 import lib.common;
 import lib.uniforms;
 import lib.colors;
+import lib.catmull_rom;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(1, 0)]] ConstantBuffer<TemporalUniforms> temporalUniforms;
@@ -31,24 +32,21 @@ groupshared float3 sharedBuffer[sharedBufferSize];
 [numthreads(16, 16)]
 void main(ComputeInput input) {
     uint i_base = input.groupIndex * 2u;
+    uint2 uv_base = input.groupPos * 16u - 1u;
 
-    if (temporalUniforms.taaHistoryValid != 0 && i_base < sharedBufferSize) {
-        uint2 uv_base = input.groupPos * 16u - 1u;
+    [ForceUnroll]
+    for (uint i = 0u; i < 2u; i++) {
+        uint i_shared = i_base + i;
 
-        [ForceUnroll]
-        for (uint i = 0u; i < 2u; i++) {
-            uint i_shared = i_base + i;
+        if (i_shared < sharedBufferSize) {
+            int2 uv_i = getSharedUV(i_shared);
+            int3 pos = int3(uv_base + uv_i, 0);
+            pos.xy = clamp(pos.xy, int2(0), int2(sceneUniforms.renderDimensions) - 1);
 
-            if (i_shared < sharedBufferSize) {
-                int2 uv_i = getSharedUV(i_shared);
-                int3 pos = int3(uv_base + uv_i, 0);
-                pos.xy = clamp(pos.xy, int2(0), int2(sceneUniforms.renderDimensions) - 1);
-
-                float3 color = primaryInput.Load(pos).rgb;
-                color /= 1.0 + luminance(color);
-                color = RGBToYCoCg(color);
-                sharedBuffer[i_shared] = color;
-            }
+            float3 color = primaryInput.Load(pos).rgb;
+            color /= 1.0 + luminance(color);
+            color = RGBToYCoCg(color);
+            sharedBuffer[i_shared] = color;
         }
     }
 
@@ -57,8 +55,13 @@ void main(ComputeInput input) {
     if (all(input.globalPos < sceneUniforms.renderDimensions)) {
         int3 uvlod = int3(input.globalPos, 0);
 
+        int2 luv = input.localPos + 1;
+        float3 in0 = sharedBuffer[getSharedIndex(luv)];
+
         if (temporalUniforms.taaHistoryValid == 0) {
-            storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
+            // passthrough for no history
+            primaryOutput.Store(input.globalPos, float4(primaryInput.Load(uvlod).rgb, 1.0));
+            nextHistory.Store(input.globalPos, float4(YCoCgToRGB(in0), 1.0));
             return;
         }
 
@@ -80,7 +83,9 @@ void main(ComputeInput input) {
             float4 clipPosLast = mul(float4(viewPosition, hasGeometry ? 1.0 : 0.0), temporalUniforms.currentViewToPreviousClip);
 
             if (!hasGeometry && (!isfinite(clipPosLast.w) || clipPosLast.w <= 1e-6)) {
-                storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
+                // passthrough for no history
+                primaryOutput.Store(input.globalPos, float4(primaryInput.Load(uvlod).rgb, 1.0));
+                nextHistory.Store(input.globalPos, float4(YCoCgToRGB(in0), 1.0));
                 return;
             }
 
@@ -88,20 +93,19 @@ void main(ComputeInput input) {
         }
 
         if ((isVehiclePixel && !hasVehicleHistory) || !(all(uv_prev >= 0.0) && all(uv_prev <= 1.0))) {
-            storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
+            // passthrough for no history
+            primaryOutput.Store(input.globalPos, float4(primaryInput.Load(uvlod).rgb, 1.0));
+            nextHistory.Store(input.globalPos, float4(YCoCgToRGB(in0), 1.0));
             return;
         }
 
-        float4 lastColor = taaHistory.SampleLevel(linearSampler, uv_prev, 0);
+        // float4 lastColor = taaHistory.SampleLevel(linearSampler, uv_prev, 0);
+        float4 lastColor = sample_CatmullRom_RGBA(taaHistory, linearSampler, uv_prev, float2(sceneUniforms.renderDimensions));
 
-        lastColor.rgb /= 1.0 + luminance(lastColor.rgb);
         lastColor.rgb = RGBToYCoCg(lastColor.rgb);
 
         float mixRate = clamp(lastColor.a, 0.0, TAA_MaxAccumFrames);
         if (sceneUniforms.frameCounter == 0) mixRate = 0.0;
-
-        int2 luv = input.localPos + 1;
-        float3 in0 = sharedBuffer[getSharedIndex(luv)];
 
         float3 color_m1 = in0;
         float3 color_m2 = pow2(in0);
@@ -129,19 +133,16 @@ void main(ComputeInput input) {
         float3 colorFinal = lerp(clamped, in0, 1.0 / (1.0 + mixRate));
 
         colorFinal = max(YCoCgToRGB(colorFinal), 0.0);
+        nextHistory.Store(input.globalPos, float4(colorFinal, mixRate + 1.0));
+
         maxLuminance = clamp(maxLuminance, 0.0, 1.0 - 1e-6);
         colorFinal *= min(1.0, maxLuminance / max(luminance(colorFinal), 1e-6));
         colorFinal /= max(1.0 - luminance(colorFinal), 1e-6);
 
         colorFinal = clamp(colorFinal, 0.0, 65504.0);
 
-        storeResolved(input.globalPos, colorFinal, mixRate + 1.0);
+        primaryOutput.Store(input.globalPos, float4(colorFinal, 1.0));
     }
-}
-
-void storeResolved(uint2 pos, float3 color, float accumulation) {
-    primaryOutput.Store(pos, float4(color, 1.0));
-    nextHistory.Store(pos, float4(color, accumulation));
 }
 
 uint2 getSharedUV(const in uint z) {
