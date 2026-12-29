@@ -55,13 +55,15 @@ void main(ComputeInput input) {
     GroupMemoryBarrierWithGroupSync();
 
     if (all(input.globalPos < sceneUniforms.renderDimensions)) {
+        int3 uvlod = int3(input.globalPos, 0);
+
         if (temporalUniforms.taaHistoryValid == 0) {
-            storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+            storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
             return;
         }
 
-        float depth = defer_depth.Load(int3(input.globalPos, 0));
-        float4 motion = vehicleMotion.Load(int3(input.globalPos, 0));
+        float depth = defer_depth.Load(uvlod);
+        float4 motion = vehicleMotion.Load(uvlod);
 
         bool isVehiclePixel = motion.z > 0.5;
         bool hasVehicleHistory = motion.w > 0.5;
@@ -76,9 +78,9 @@ void main(ComputeInput input) {
             float3 viewPosition = reconstructViewPosition(input.globalPos, depth, sceneUniforms.renderDimensions, cameraUniforms.projectionInverse);
             // Sky is a direction: w = 0 removes translation before the previous projection.
             float4 clipPosLast = mul(float4(viewPosition, hasGeometry ? 1.0 : 0.0), temporalUniforms.currentViewToPreviousClip);
-            
+
             if (!hasGeometry && (!isfinite(clipPosLast.w) || clipPosLast.w <= 1e-6)) {
-                storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+                storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
                 return;
             }
 
@@ -86,7 +88,7 @@ void main(ComputeInput input) {
         }
 
         if ((isVehiclePixel && !hasVehicleHistory) || !(all(uv_prev >= 0.0) && all(uv_prev <= 1.0))) {
-            storeResolved(input.globalPos, primaryInput.Load(int3(input.globalPos, 0)).rgb, 1.0);
+            storeResolved(input.globalPos, primaryInput.Load(uvlod).rgb, 1.0);
             return;
         }
 

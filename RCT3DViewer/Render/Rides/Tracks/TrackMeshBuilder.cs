@@ -246,10 +246,15 @@ internal sealed class TrackMeshBuilder
 
                 pieceBuilders.TryResolve(track.Part, out var pieceBuilder);
                 var hasSupportPlacements = configuration.HasSupportPlacements;
+                var invertedVariant = track.IsInvertedVariant != 0;
+                var verticalOffset = configuration.CenterlineHeightOffset
+                    + (invertedVariant ? configuration.InvertedAnchorHeightOffset : 0.0f);
                 var pieceGeometry = isVisible ? geometry : new TrackMeshGeometry();
-                pieceGeometry.SetVerticalOffset(configuration.CenterlineHeightOffset);
+                pieceGeometry.SetVerticalOffset(verticalOffset);
                 pieceGeometry.CenterlineVerticalOffset = configuration.CenterlineVerticalOffset;
+                pieceGeometry.InvertedAnchorHeightOffset = configuration.InvertedAnchorHeightOffset;
                 pieceGeometry.SetTrackBankAngleDegrees(configuration.TrackBankAngleDegrees);
+                pieceGeometry.InvertedVariant = invertedVariant;
                 pieceGeometry.BeginCenterlineCapture();
 
                 try {
@@ -258,20 +263,26 @@ internal sealed class TrackMeshBuilder
                 finally {
                     pieceGeometry.SetVerticalOffset(0.0f);
                     pieceGeometry.CenterlineVerticalOffset = 0.0f;
+                    pieceGeometry.InvertedAnchorHeightOffset = 0.0f;
+                    pieceGeometry.InvertedVariant = false;
                 }
 
                 if (isVisible) {
                     for (var lod = 1; lod < lodGeometry.Length; lod++) {
                         var mesh = lodGeometry[lod];
-                        mesh.SetVerticalOffset(configuration.CenterlineHeightOffset);
+                        mesh.SetVerticalOffset(verticalOffset);
                         mesh.CenterlineVerticalOffset = configuration.CenterlineVerticalOffset;
+                        mesh.InvertedAnchorHeightOffset = configuration.InvertedAnchorHeightOffset;
                         mesh.SetTrackBankAngleDegrees(configuration.TrackBankAngleDegrees);
+                        mesh.InvertedVariant = invertedVariant;
                         try {
                             pieceBuilder.AddPiece(pieceSpan, mesh, configuration.PartGenerators, palette, lod);
                         }
                         finally {
                             mesh.SetVerticalOffset(0.0f);
                             mesh.CenterlineVerticalOffset = 0.0f;
+                            mesh.InvertedAnchorHeightOffset = 0.0f;
+                            mesh.InvertedVariant = false;
                         }
                     }
                 }

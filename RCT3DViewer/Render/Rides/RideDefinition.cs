@@ -17,6 +17,7 @@ internal abstract class RideDefinition(RctRideType rideType)
     /// The vertical offset in world-space for the tracks generation.
     /// </summary>
     protected float CenterlineHeightOffset = 0.0f;
+    protected float InvertedAnchorHeightOffset = 0.0f;
 
     /// <summary>
     /// The local profile-up displacement from the tile-centered vertical track reference.
@@ -61,6 +62,7 @@ internal abstract class RideDefinition(RctRideType rideType)
         return new TrackRideConfiguration(rideType, partGenerators, SupportStyle, CenterlineHeightOffset, CenterlineVerticalOffset, SupportTrackOffset,
             HasSupportPlacement ? GetSupportPlacements : null, SmoothMovement, StationBuilder, TrackBankAngleDegrees,
             PlatformSurface, PlatformRailing, DirectMeshBuilder is null ? track => GetCachedTrackShape(track, 0).WaterPlane : null, DirectMeshBuilder) {
+            InvertedAnchorHeightOffset = InvertedAnchorHeightOffset,
             GetSupportAttachment = GetSupportAttachment,
             GetWaterVertexBuilder = DirectMeshBuilder is null ? track => GetCachedTrackShape(track, 0).BuildVertex : null,
         };

@@ -26,33 +26,35 @@ internal sealed class BobsleighCoaster : RideDefinition
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
         return track.HasChainLift != 0 || track.Part.IsStationPlatform()
-            ? GetTrackedRailParts(track.Part) : GetBeddedRailParts();
+            ? GetTrackedRailParts(track.Part, lod) : GetBeddedRailParts(lod);
     }
 
-    private TrackPart GetTrackedRailParts(RctTrackElementType track)
+    private TrackPart GetTrackedRailParts(RctTrackElementType track, int lod)
     {
         var part = new TrackPart();
 
+        var railQuality = Math.Max(5 - lod, 3);
+
         // lower
-        part.AppendRailPart.Circle(-0.32f, -0.50f, 0.05f, 4, shape => {
+        part.AppendRailPart.Circle(-0.32f, -0.50f, 0.05f, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Main;
             shape.Specular = specularRails;
         });
 
-        part.AppendRailPart.Circle( 0.32f, -0.50f, 0.05f, 4, shape => {
+        part.AppendRailPart.Circle( 0.32f, -0.50f, 0.05f, railQuality, shape => {
             shape.Swatch = TrackRailSwatch.Main;
             shape.Specular = specularRails;
         });
 
         if (!track.IsStationPlatform()) {
             // upper-left
-            part.AppendRailPart.Circle(-0.74f, -0.15f, 0.03f, 4, shape => {
+            part.AppendRailPart.Circle(-0.74f, -0.15f, 0.03f, railQuality, shape => {
                 shape.Swatch = TrackRailSwatch.Main;
                 shape.Specular = specularRails;
             });
 
             // upper-right
-            part.AppendRailPart.Circle( 0.74f, -0.15f, 0.03f, 4, shape => {
+            part.AppendRailPart.Circle( 0.74f, -0.15f, 0.03f, railQuality, shape => {
                 shape.Swatch = TrackRailSwatch.Main;
                 shape.Specular = specularRails;
             });
@@ -61,30 +63,11 @@ internal sealed class BobsleighCoaster : RideDefinition
         return part;
     }
 
-    private TrackPart GetBeddedRailParts()
+    private TrackPart GetBeddedRailParts(int lod)
     {
-        var part = new TrackPart();
-
-        // supports
-        part.AppendRailPart.Circle(-0.88f, 0.40f, 0.05f, 4, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = specularRails;
-        });
-
-        part.AppendRailPart.Circle(-0.32f, -0.50f, 0.05f, 4, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = specularRails;
-        });
-
-        part.AppendRailPart.Circle(0.32f, -0.50f, 0.05f, 4, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = specularRails;
-        });
-
-        part.AppendRailPart.Circle(0.88f, 0.40f, 0.05f, 4, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = specularRails;
-        });
+        var part = new TrackPart {
+            BraceInterval = 0.8f,
+        };
 
         // bed up
         part.RailProfiles.Add(new TrackRailProfileShape([
@@ -111,6 +94,33 @@ internal sealed class BobsleighCoaster : RideDefinition
             Swatch = TrackRailSwatch.Main,
             Specular = specularMeshing,
         });
+
+        if (lod < 2) {
+            const float railRadius = 0.05f;
+
+            var railQuality = Math.Max(5 - lod, 3);
+
+            // bed railing
+            part.AppendRailPart.Circle(-0.88f,  0.40f, railRadius, railQuality, shape => {
+                shape.Swatch = TrackRailSwatch.Alternate;
+                shape.Specular = specularRails;
+            });
+
+            part.AppendRailPart.Circle(-0.32f, -0.50f, railRadius, railQuality, shape => {
+                shape.Swatch = TrackRailSwatch.Alternate;
+                shape.Specular = specularRails;
+            });
+
+            part.AppendRailPart.Circle( 0.32f, -0.50f, railRadius, railQuality, shape => {
+                shape.Swatch = TrackRailSwatch.Alternate;
+                shape.Specular = specularRails;
+            });
+
+            part.AppendRailPart.Circle( 0.88f,  0.40f, railRadius, railQuality, shape => {
+                shape.Swatch = TrackRailSwatch.Alternate;
+                shape.Specular = specularRails;
+            });
+        }
 
         return part;
     }

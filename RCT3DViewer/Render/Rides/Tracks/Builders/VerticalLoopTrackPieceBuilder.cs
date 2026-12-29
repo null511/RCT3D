@@ -52,13 +52,15 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
         var apex = (loopStart + loopEnd) * 0.5f + Vector3.UnitY * loopHeight;
         var entryChordLength = Vector3.Distance(loopStart, apex);
         var exitChordLength = Vector3.Distance(apex, loopEnd);
-        apex.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        var entry = TrackCenterlineGeometry.CreateCubicCurvePoints(
+        apex.Y += geometry.InvertedAnchorOffset;
+        var entry = TrackCenterlineGeometry.CreateLoopCurvePoints(
             loopStart, apex, startTangent, -horizontalDirection,
-            entryChordLength * 0.7161f, entryChordLength * 0.2524f, curveSubdivisions);
-        var exit = TrackCenterlineGeometry.CreateCubicCurvePoints(
+            entryChordLength * 0.7161f, entryChordLength * 0.2524f, curveSubdivisions,
+            geometry, preferredSide);
+        var exit = TrackCenterlineGeometry.CreateLoopCurvePoints(
             apex, loopEnd, -horizontalDirection, endTangent,
-            exitChordLength * 0.2524f, exitChordLength * 0.7161f, curveSubdivisions);
+            exitChordLength * 0.2524f, exitChordLength * 0.7161f, curveSubdivisions,
+            geometry, preferredSide);
         var centerline = new List<Vector3>(2 * slopeSubdivisions + 2 * curveSubdivisions + 1);
 
         for (var i = 0; i <= slopeSubdivisions; i++)

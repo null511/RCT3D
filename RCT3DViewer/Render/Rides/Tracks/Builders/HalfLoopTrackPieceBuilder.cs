@@ -40,13 +40,16 @@ internal sealed class HalfLoopTrackPieceBuilder(RctTrackElementType pieceType) :
         if (!isUp)
             preferredSide = -preferredSide;
         var controlLength = Vector3.Distance(start, end) * 0.4f;
+        var upperControlLength = Vector3.Distance(start, end) * 0.6f;
         if (isUp)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.InvertedAnchorOffset;
         else
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            start, end, startTangent, endTangent, controlLength,
-            tracks.Length * TrackLod.SubdivisionsPerTile(lod));
+            start.Y += geometry.InvertedAnchorOffset;
+        var points = TrackCenterlineGeometry.CreateLoopCurvePoints(
+            start, end, startTangent, endTangent,
+            isUp ? controlLength : upperControlLength,
+            isUp ? upperControlLength : controlLength,
+            tracks.Length * TrackLod.SubdivisionsPerTile(lod), geometry, preferredSide);
 
         TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, palette, lod,
             startTangent: startTangent,

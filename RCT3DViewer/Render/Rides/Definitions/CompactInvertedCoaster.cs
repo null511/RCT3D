@@ -14,7 +14,10 @@ internal sealed class CompactInvertedCoaster : RideDefinition
     public CompactInvertedCoaster() : base(RctRideType.CompactInvertedCoaster)
     {
         SmoothMovement = true;
-        CenterlineHeightOffset = 2.5f;
+
+        CenterlineHeightOffset = 3.0f;
+        InvertedAnchorHeightOffset = -1.0f;
+        //CenterlineVerticalOffset = -1.0f;
 
         SupportStyle = RideSupportStyle.MetalTubesInverted;
         SupportAttachment = new(WorldHeightOffset: 0.7f, ColumnLateralOffset: 1.4f, OffsetByTurn: true);

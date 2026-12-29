@@ -56,9 +56,9 @@ internal sealed class VerticalTrackPieceBuilder(RctTrackElementType pieceType) :
         var endTangent = endVertical ? verticalDirection : slopeDirection;
         var controlLength = Vector3.Distance(start, end) * 0.4f;
         if (startVertical)
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            start.Y += geometry.VerticalAnchorOffset;
         if (endVertical)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.VerticalAnchorOffset;
         var rollBegin = TrackCenterlineGeometry.GetRollRadians(first.RollBegin, geometry.TrackBankAngleDegrees);
         var rollEnd = TrackCenterlineGeometry.GetRollRadians(first.RollEnd, geometry.TrackBankAngleDegrees);
         var preferredSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, direction));

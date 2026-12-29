@@ -12,27 +12,9 @@ internal static class CarRideTrack
     private static readonly TrackRailSpecularData roadSpecular = new(220, 0);
 
 
-    public static TrackPart Build(RctTrackElementData track)
+    public static TrackPart Build(RctTrackElementData track, int lod)
     {
         var part = new TrackPart();
-
-        // left
-        part.AppendRailPart.Box(-0.55f, -0.05f, 0.02f, 0.08f, shape => {
-            shape.Color = metalColor;
-            shape.Specular = metalSpecular;
-        });
-
-        // center
-        part.AppendRailPart.Box( 0.00f, -0.05f, 0.02f, 0.08f, shape => {
-            shape.Color = metalColor;
-            shape.Specular = metalSpecular;
-        });
-
-        // right
-        part.AppendRailPart.Box( 0.55f, -0.05f, 0.02f, 0.08f, shape => {
-            shape.Color = metalColor;
-            shape.Specular = metalSpecular;
-        });
 
         // top
         part.RailProfiles.Add(new TrackRailProfileShape([
@@ -51,6 +33,45 @@ internal static class CarRideTrack
             Swatch = TrackRailSwatch.Main,
             Specular = roadSpecular,
         });
+
+        if (lod < 2) {
+            // left
+            part.AppendRailPart.Box(-0.55f, -0.05f, 0.02f, 0.08f, shape => {
+                shape.Color = metalColor;
+                shape.Specular = metalSpecular;
+            });
+
+            // center
+            part.AppendRailPart.Box( 0.00f, -0.05f, 0.02f, 0.08f, shape => {
+                shape.Color = metalColor;
+                shape.Specular = metalSpecular;
+            });
+
+            // right
+            part.AppendRailPart.Box( 0.55f, -0.05f, 0.02f, 0.08f, shape => {
+                shape.Color = metalColor;
+                shape.Specular = metalSpecular;
+            });
+        }
+        else {
+            // left
+            part.RailProfiles.Add(new TrackRailProfileShape([
+                new Vector2(-0.55f,  0.00f),
+                new Vector2(-0.55f, -0.12f),
+            ], false) {
+                Color = metalColor,
+                Specular = metalSpecular,
+            });
+
+            // right
+            part.RailProfiles.Add(new TrackRailProfileShape([
+                new Vector2( 0.55f, -0.12f),
+                new Vector2( 0.55f,  0.00f),
+            ], false) {
+                Color = metalColor,
+                Specular = metalSpecular,
+            });
+        }
 
         return part;
     }

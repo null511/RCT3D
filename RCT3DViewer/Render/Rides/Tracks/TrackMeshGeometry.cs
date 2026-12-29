@@ -29,13 +29,33 @@ internal sealed class TrackMeshGeometry
 
     public float CenterlineVerticalOffset { get; set; }
 
+    public bool InvertedVariant { get; set; }
+
+    public float InvertedAnchorHeightOffset { get; set; }
+
+    // The piece-wide inverted offset is already included in VerticalOffset.
+    public float InvertedAnchorOffset => InvertedVariant
+        ? -InvertedAnchorHeightOffset
+        : InvertedAnchorHeightOffset;
+
+    public float VerticalAnchorOffset => TrackCenterlineGeometry.VerticalInvertedAnchorOffset
+        - (InvertedVariant ? InvertedAnchorHeightOffset : 0.0f);
+
     public void SetReferenceFrames(TrackCenterlineFrame[]? frames) => _referenceFrames = frames;
 
     public TrackCenterlineFrame[] GetFrames(
         ReadOnlySpan<Vector3> centerline, float rollBegin, float rollEnd,
-        Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition) =>
-        _referenceFrames ?? TrackMeshPartGenerator.CreateFrames(
+        Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
+    {
+        var frames = _referenceFrames ?? TrackMeshPartGenerator.CreateFrames(
             centerline, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
+        if (!InvertedVariant) return frames;
+
+        var invertedFrames = new TrackCenterlineFrame[frames.Length];
+        for (var i = 0; i < frames.Length; i++)
+            invertedFrames[i] = new TrackCenterlineFrame(frames[i].Tangent, -frames[i].Side, -frames[i].Up);
+        return invertedFrames;
+    }
 
     public void BeginCenterlineCapture()
     {

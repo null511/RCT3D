@@ -37,9 +37,9 @@ internal sealed class VerticalSlopeTrackPieceBuilder(RctTrackElementType pieceTy
         var startTangent = startVertical ? verticalDirection : startDirection;
         var endTangent = endVertical ? verticalDirection : endDirection;
         if (startVertical)
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            start.Y += geometry.VerticalAnchorOffset;
         if (endVertical)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.VerticalAnchorOffset;
 
         var preferredSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, startDirection));
 
@@ -96,8 +96,8 @@ internal sealed class AirThrustTopCapTrackPieceBuilder() : TrackPieceMeshBuilder
 
         var startTangent = Vector3.UnitY;
         var endTangent = -Vector3.UnitY;
-        start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+        start.Y += geometry.VerticalAnchorOffset;
+        end.Y += geometry.VerticalAnchorOffset;
         var direction = TrackCenterlineGeometry.GetTrackDirection(
             TrackCenterlineGeometry.CombineDirection(first.Direction, first.RotationBegin));
         var preferredSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, direction));

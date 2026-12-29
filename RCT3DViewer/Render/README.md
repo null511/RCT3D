@@ -41,7 +41,13 @@ In Park, open **View > Debug Options > Performance profiler** (F3 opens Debug Op
 
 ## Loop track geometry
 
-Vertical loops and medium/large half-loops use independent lower and upper cubic handle lengths fitted to OpenRCT2's native side profiles. Ratios relative to the 3D endpoint chord before the inverted-anchor offset are 0.7161/0.2524 (vertical), 0.6071/0.3659 (medium), and 0.7468/0.2096 (large). Descending curves reverse the handle assignment. Endpoints, tangent directions, lateral interpolation, apex heights, and LOD sampling are preserved; vertical loops retain their short entry/exit slope sections. These are side-profile fits, not exact native 3D path reconstructions, and the existing vertical-loop apex discrepancy remains separate.
+Swept track uses OpenRCT2's per-piece inverted variant to turn the entire generated profile frame over, including captured frames and all LODs. The adapter exports this state only for rides with native inverted variants. Multi-Dimension orientation has been visually checked; Flying and Lay-Down coasters are not yet implemented. The native vehicle debug paths remain unchanged.
+
+Ride definitions configure `InvertedAnchorHeightOffset` for inverted transition endpoints and standard vertical-loop apexes. It defaults to zero and is currently -1.5 world units only for Wooden Roller Coaster and Corkscrew Roller Coaster. Multi-Dimension and all other ride definitions remain at zero. Native inverted variants apply the configured displacement piece-wide with transition compensation to avoid double offsets. Vertical-only anchors retain their separate temporary zero offset.
+
+`CenterlineVerticalOffset` also applies at explicit internal vertical anchors of standard vertical loops and standard/medium/large half-loops. These anchors are found analytically where the cubic turns vertically in its side profile; lateral interpolation is retained. Each anchor and its adjacent handles move by the full local-up offset, with no steepness weighting. Splitting the original cubic preserves its endpoint tangents and shared anchor derivatives; a zero offset retains the original curve and sampling. Existing vertical-piece endpoint alignment is unchanged. The setting controls loop side placement, while `InvertedAnchorHeightOffset` controls inverted top anchors.
+
+Vertical loops and small/medium/large half-loops use independent lower and upper cubic handle lengths. Ratios relative to the 3D endpoint chord before the inverted-anchor adjustment are 0.7161/0.2524 (vertical), 0.4/0.6 (small), 0.6071/0.4 (medium), and 0.7468/0.3 (large). Half-loop upper ratios are a visual tuning experiment; lower ratios are unchanged. Descending curves reverse the handle assignment. Tangent directions, lateral interpolation, and LOD sampling are preserved; vertical loops retain their short entry/exit slope sections. These are procedural approximations, not exact native 3D path reconstructions.
 
 ## Animated water
 

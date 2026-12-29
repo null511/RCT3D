@@ -43,9 +43,9 @@ internal sealed class TwistTrackPieceBuilder(RctTrackElementType pieceType) : Tr
             _ => throw new InvalidOperationException($"Unsupported twist track piece: {PieceType}."),
         };
         if (MathF.Abs(startRoll) > MathF.PI / 2.0f)
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            start.Y += geometry.InvertedAnchorOffset;
         if (MathF.Abs(endRoll) > MathF.PI / 2.0f)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.InvertedAnchorOffset;
         var centerline = TrackCenterlineGeometry.CreateCubicCurvePoints(
             start,
             end,

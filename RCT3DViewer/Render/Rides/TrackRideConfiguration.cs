@@ -29,6 +29,7 @@ internal class TrackRideConfiguration(
     public RideSupportStyle SupportStyle { get; } = supportStyle;
     public float CenterlineHeightOffset { get; } = centerlineHeightOffset;
     public float CenterlineVerticalOffset { get; } = centerlineVerticalOffset;
+    public float InvertedAnchorHeightOffset { get; init; }
     public float SupportTrackOffset { get; } = supportTrackOffset;
     public bool SmoothMovement { get; } = smoothMovement;
     public float TrackBankAngleDegrees { get; } = trackBankAngleDegrees;

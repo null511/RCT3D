@@ -12,6 +12,7 @@ internal class CorkscrewRollerCoaster : RideDefinition
         SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
         CenterlineVerticalOffset = -1.0f;
+        InvertedAnchorHeightOffset = -1.5f;
 
         SupportStyle = RideSupportStyle.MetalTubes;
         SupportTrackOffset = -0.24f;

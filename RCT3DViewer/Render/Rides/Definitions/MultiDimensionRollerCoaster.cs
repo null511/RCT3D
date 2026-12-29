@@ -13,6 +13,7 @@ internal class MultiDimensionRollerCoaster : RideDefinition
 
     public MultiDimensionRollerCoaster() : base(RctRideType.MultiDimensionRollerCoaster)
     {
+        SmoothMovement = true;
         CenterlineHeightOffset = 0.5f;
 
         // TODO: verify support style

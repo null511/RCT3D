@@ -46,9 +46,9 @@ internal class CurveTrackPieceBuilder(RctTrackElementType pieceType) : TrackPiec
         var rollBegin = GetRollBegin(first, geometry.TrackBankAngleDegrees);
         var rollEnd = GetRollEnd(first, geometry.TrackBankAngleDegrees);
         if (MathF.Abs(rollBegin) > MathF.PI / 2.0f)
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            start.Y += geometry.InvertedAnchorOffset;
         if (MathF.Abs(rollEnd) > MathF.PI / 2.0f)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.InvertedAnchorOffset;
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(start, end, pitchedStartDirection, pitchedEndDirection,
             controlLength, GetSubdivisions(tracks.Length, lod));
 

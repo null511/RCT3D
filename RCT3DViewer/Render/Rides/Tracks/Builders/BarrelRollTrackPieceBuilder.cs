@@ -31,9 +31,9 @@ internal sealed class BarrelRollTrackPieceBuilder(RctTrackElementType pieceType)
         var rollBegin = isUpToDown ? 0.0f : -signedHalfTwist;
         var rollEnd = isUpToDown ? signedHalfTwist : 0.0f;
         if (isUpToDown)
-            end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            end.Y += geometry.InvertedAnchorOffset;
         else
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            start.Y += geometry.InvertedAnchorOffset;
 
         var subdivisions = Math.Max(tracks.Length * TrackLod.SubdivisionsPerTile(lod), TrackLod.MinimumSubdivisions(lod, 32));
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(

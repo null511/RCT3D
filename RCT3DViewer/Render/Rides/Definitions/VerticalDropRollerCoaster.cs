@@ -11,6 +11,8 @@ internal class VerticalDropRollerCoaster : RideDefinition
     {
         SmoothMovement = true;
         CenterlineHeightOffset = 0.75f;
+        InvertedAnchorHeightOffset = -1.0f;
+        CenterlineVerticalOffset = -1.0f;
 
         SupportStyle = RideSupportStyle.MetalBoxed;
         SupportTrackOffset = -0.5f;

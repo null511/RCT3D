@@ -307,6 +307,7 @@ internal sealed class TrackPieceBuilderCatalog
             RctTrackElementType.InvertedFlatToDown90QuarterLoop,
             RctTrackElementType.MultiDimUp90ToInvertedFlatQuarterLoop,
             RctTrackElementType.MultiDimFlatToDown90QuarterLoop,
+            RctTrackElementType.MultiDimInvertedFlatToDown90QuarterLoop,
             RctTrackElementType.MultiDimInvertedUp90ToFlatQuarterLoop);
 
         catalog.RegisterMany(type => new HalfLoopTrackPieceBuilder(type),

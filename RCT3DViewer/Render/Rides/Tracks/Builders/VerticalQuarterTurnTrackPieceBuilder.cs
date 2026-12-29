@@ -23,9 +23,9 @@ internal sealed class VerticalQuarterTurnTrackPieceBuilder(RctTrackElementType p
         var end = start;
         var originHeight = (first.BaseHeight - first.SequenceOffsetZ) * WorldUnits.HeightPerBaseUnit;
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit
-            + TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            + geometry.VerticalAnchorOffset;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit
-            + TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+            + geometry.VerticalAnchorOffset;
         var tangent = Vector3.Normalize(end - start);
         var startSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, startDirection));
         var endSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, endDirection));

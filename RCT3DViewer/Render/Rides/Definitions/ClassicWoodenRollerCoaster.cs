@@ -11,11 +11,16 @@ internal sealed class ClassicWoodenRollerCoaster : RideDefinition
     {
         SmoothMovement = true;
         TrackBankAngleDegrees = 30f;
+
         CenterlineHeightOffset = WoodenCoasterTrack.CenterlineHeightOffset;
+        InvertedAnchorHeightOffset = -1.0f;
+        CenterlineVerticalOffset = -1.0f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            PlatformHeight = 1.0f,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)

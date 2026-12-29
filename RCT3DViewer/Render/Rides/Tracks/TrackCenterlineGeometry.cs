@@ -6,7 +6,7 @@ namespace RCT3D.Render.Rides.Tracks;
 internal static class TrackCenterlineGeometry
 {
     public const int CurveSubdivisionsPerTile = 8;
-    public const float VerticalInvertedAnchorOffset = -1.5f;
+    public const float VerticalInvertedAnchorOffset = 0.0f;
 
 
     public static Vector3 GetDirection(byte direction) => direction switch {
@@ -325,6 +325,98 @@ internal static class TrackCenterlineGeometry
         }
 
         return points;
+    }
+
+    public static Vector3[] CreateLoopCurvePoints(
+        Vector3 start,
+        Vector3 end,
+        Vector3 startDirection,
+        Vector3 endDirection,
+        float startControlLength,
+        float endControlLength,
+        int subdivisions,
+        TrackMeshGeometry geometry,
+        Vector3 preferredSide)
+    {
+        if (geometry.CenterlineVerticalOffset == 0.0f)
+            return CreateCubicCurvePoints(start, end, startDirection, endDirection,
+                startControlLength, endControlLength, subdivisions);
+
+        var control1 = start + startDirection * startControlLength;
+        var control2 = end - endDirection * endControlLength;
+        var forward = Vector3.Normalize(Vector3.Cross(preferredSide, Vector3.UnitY));
+        var firstDelta = control1 - start;
+        var middleDelta = control2 - control1;
+        var lastDelta = end - control2;
+        var a = Vector3.Dot(firstDelta - 2.0f * middleDelta + lastDelta, forward);
+        var b = Vector3.Dot(2.0f * (middleDelta - firstDelta), forward);
+        var c = Vector3.Dot(firstDelta, forward);
+        var roots = new List<float>(2);
+        const float epsilon = 1e-5f;
+        if (MathF.Abs(a) <= epsilon) {
+            if (MathF.Abs(b) > epsilon)
+                AddRoot(-c / b);
+        }
+        else {
+            var discriminant = b * b - 4.0f * a * c;
+            if (discriminant >= 0.0f) {
+                var squareRoot = MathF.Sqrt(discriminant);
+                AddRoot((-b - squareRoot) / (2.0f * a));
+                AddRoot((-b + squareRoot) / (2.0f * a));
+            }
+        }
+        roots.Sort();
+
+        var points = new List<Vector3>(subdivisions + roots.Count + 1) { start };
+        var segmentStart = start;
+        var segmentControl1 = control1;
+        var segmentControl2 = control2;
+        var segmentStartOffset = Vector3.Zero;
+        var previousT = 0.0f;
+        foreach (var t in roots) {
+            var localT = (t - previousT) / (1.0f - previousT);
+            var p01 = Vector3.Lerp(segmentStart, segmentControl1, localT);
+            var p12 = Vector3.Lerp(segmentControl1, segmentControl2, localT);
+            var p23 = Vector3.Lerp(segmentControl2, end, localT);
+            var p012 = Vector3.Lerp(p01, p12, localT);
+            var p123 = Vector3.Lerp(p12, p23, localT);
+            var anchor = Vector3.Lerp(p012, p123, localT);
+            // Locate vertical anchors in the loop's side profile, retaining lateral interpolation.
+            var tangent = p123 - p012;
+            var up = Vector3.Cross(tangent, preferredSide);
+            if (up.LengthSquared() <= float.Epsilon)
+                throw new InvalidDataException("Loop vertical anchor has no valid profile-up direction.");
+            var anchorOffset = Vector3.Normalize(up) * geometry.CenterlineVerticalOffset;
+            AppendSegment(segmentStart + segmentStartOffset, p01 + segmentStartOffset,
+                p012 + anchorOffset, anchor + anchorOffset, t - previousT);
+            segmentStart = anchor;
+            segmentControl1 = p123;
+            segmentControl2 = p23;
+            segmentStartOffset = anchorOffset;
+            previousT = t;
+        }
+        AppendSegment(segmentStart + segmentStartOffset, segmentControl1 + segmentStartOffset,
+            segmentControl2, end, 1.0f - previousT);
+        return points.ToArray();
+
+        void AddRoot(float t)
+        {
+            if (t > epsilon && t < 1.0f - epsilon
+                && !roots.Any(existing => MathF.Abs(existing - t) <= epsilon))
+                roots.Add(t);
+        }
+
+        void AppendSegment(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float duration)
+        {
+            var count = Math.Max(1, (int)MathF.Ceiling(subdivisions * duration));
+            for (var i = 1; i <= count; i++) {
+                var t = i / (float)count;
+                var p01 = Vector3.Lerp(p0, p1, t);
+                var p12 = Vector3.Lerp(p1, p2, t);
+                var p23 = Vector3.Lerp(p2, p3, t);
+                points.Add(Vector3.Lerp(Vector3.Lerp(p01, p12, t), Vector3.Lerp(p12, p23, t), t));
+            }
+        }
     }
 
     public static Vector3[] CreateSemicirclePoints(

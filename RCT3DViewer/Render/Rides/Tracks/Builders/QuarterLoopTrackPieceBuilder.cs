@@ -36,9 +36,11 @@ internal sealed class QuarterLoopTrackPieceBuilder(RctTrackElementType pieceType
         start.Y = originHeight + first.SplineZBegin * WorldUnits.HeightPerBaseUnit;
         end.Y = originHeight + first.SplineZEnd * WorldUnits.HeightPerBaseUnit;
         var startsInvertedFlat = PieceType is RctTrackElementType.InvertedFlatToDown90QuarterLoop;
-        if (isUp || startsInvertedFlat)
-            start.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
-        end.Y += TrackCenterlineGeometry.VerticalInvertedAnchorOffset;
+        if (isUp)
+            start.Y += geometry.VerticalAnchorOffset;
+        else if (startsInvertedFlat)
+            start.Y += geometry.InvertedAnchorOffset;
+        end.Y += isUp ? geometry.InvertedAnchorOffset : geometry.VerticalAnchorOffset;
 
         var startTangent = isUp ? Vector3.UnitY : startDirection;
         var endTangent = isUp ? endDirection : -Vector3.UnitY;

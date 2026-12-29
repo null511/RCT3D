@@ -9,16 +9,18 @@ internal sealed class CarRide : RideDefinition
 {
     public CarRide() : base(RctRideType.CarRide)
     {
-        SupportStyle = RideSupportStyle.MetalBoxed;
-
         CenterlineHeightOffset = 0.12f;
         SupportTrackOffset = -0.08f;
-        //Vehicles.LocalOffset = 0.2f;
-        StationBuilder = new DefaultTrackStationBuilder { RenderPlatform = false };
+
+        SupportStyle = RideSupportStyle.MetalBoxed;
+
+        StationBuilder = new DefaultTrackStationBuilder {
+            RenderPlatform = false,
+        };
     }
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return CarRideTrack.Build(track);
+        return CarRideTrack.Build(track, lod);
     }
 }
