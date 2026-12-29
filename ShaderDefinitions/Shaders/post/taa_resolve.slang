@@ -99,9 +99,7 @@ void main(ComputeInput input) {
             return;
         }
 
-        // float4 lastColor = taaHistory.SampleLevel(linearSampler, uv_prev, 0);
         float4 lastColor = sample_CatmullRom_RGBA(taaHistory, linearSampler, uv_prev, float2(sceneUniforms.renderDimensions));
-
         lastColor.rgb = RGBToYCoCg(lastColor.rgb);
 
         float mixRate = clamp(lastColor.a, 0.0, TAA_MaxAccumFrames);

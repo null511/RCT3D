@@ -18,10 +18,6 @@ float4 sample_CatmullRom_RGBA(Texture2D<float4> tex, SamplerState sampler, const
     float2 w12 = w1 + w2;
     float2 offset12 = w2 / max(w12, 0.001);
 
-    float2 _w0  = saturate( w0);
-    float2 _w12 = saturate(w12);
-    float2 _w3  = saturate( w3);
-
     // Compute the final UV coordinates we'll use for sampling the texture
     float2 pixelSize = rcp(bufferSize);
 
@@ -31,17 +27,17 @@ float4 sample_CatmullRom_RGBA(Texture2D<float4> tex, SamplerState sampler, const
 
     float4 result = 0.0;
 
-    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos0.y), 0) * (_w0.x * _w0.y);
-    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos0.y), 0) * (_w12.x * _w0.y);
-    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos0.y), 0) * (_w3.x * _w0.y);
+    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos0.y), 0) * (w0.x * w0.y);
+    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos0.y), 0) * (w12.x * w0.y);
+    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos0.y), 0) * (w3.x * w0.y);
 
-    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos12.y), 0) * (_w0.x * _w12.y);
-    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos12.y), 0) * (_w12.x * _w12.y);
-    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos12.y), 0) * (_w3.x * _w12.y);
+    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos12.y), 0) * (w0.x * w12.y);
+    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos12.y), 0) * (w12.x * w12.y);
+    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos12.y), 0) * (w3.x * w12.y);
 
-    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos3.y), 0) * (_w0.x * _w3.y);
-    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos3.y), 0) * (_w12.x * _w3.y);
-    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos3.y), 0) * (_w3.x * _w3.y);
+    result += tex.SampleLevel(sampler, float2(texPos0.x,  texPos3.y), 0) * (w0.x * w3.y);
+    result += tex.SampleLevel(sampler, float2(texPos12.x, texPos3.y), 0) * (w12.x * w3.y);
+    result += tex.SampleLevel(sampler, float2(texPos3.x,  texPos3.y), 0) * (w3.x * w3.y);
 
-    return saturate(result);
+    return result;
 }
