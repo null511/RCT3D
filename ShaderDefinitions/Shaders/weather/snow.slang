@@ -6,10 +6,10 @@ import lib.sky_transmit;
 import lib.sky_irradiance;
 import lib.uniforms;
 import lib.weather;
-import lib.static_lighting;
+import lib.lighting;
 
-extern static const bool PointLightsEnabled = true;
-extern static const bool ShadowsEnabled = true;
+extern static const bool PointLightsEnabled;
+extern static const bool ShadowsEnabled;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -24,10 +24,13 @@ extern static const bool ShadowsEnabled = true;
 [[vk::binding(3, 3)]] SamplerComparisonState snowShadowSampler;
 [[vk::binding(4, 3)]] Texture2D<float4> snowSkyTransmit;
 [[vk::binding(5, 3)]] Texture2D<float4> snowSkyIrradiance;
-[[vk::binding(0, 4)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
-[[vk::binding(1, 4)]] StructuredBuffer<StaticLightBin> staticLightBins;
-[[vk::binding(2, 4)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(0, 4)]] StructuredBuffer<LightGridParameters> lightGrid;
+[[vk::binding(1, 4)]] StructuredBuffer<LightBin> staticLightBins;
+[[vk::binding(2, 4)]] StructuredBuffer<GpuLight> staticLights;
 [[vk::binding(3, 4)]] StructuredBuffer<uint> staticLightIndices;
+[[vk::binding(4, 4)]] StructuredBuffer<LightBin> dynamicLightBins;
+[[vk::binding(5, 4)]] StructuredBuffer<GpuLight> dynamicLights;
+[[vk::binding(6, 4)]] StructuredBuffer<uint> dynamicLightIndices;
 
 [shader("vertex")]
 WeatherVertexOutput vertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
@@ -93,7 +96,8 @@ float4 fragmentMain(WeatherVertexOutput input)
     float3 diffuse = skyLightDirect * getWeatherSkyLightF(weatherUniforms.gloom) + skyLightIndirect;
 
     if (PointLightsEnabled) {
-        diffuse += sampleStaticLightsDiffuse(staticLightGrid, staticLightBins, staticLights, staticLightIndices, input.worldPosition);
+        diffuse += sampleLightsDiffuse(lightGrid, staticLightBins, staticLights, staticLightIndices, input.worldPosition);
+        diffuse += sampleLightsDiffuse(lightGrid, dynamicLightBins, dynamicLights, dynamicLightIndices, input.worldPosition);
     }
 
     float3 albedo = float3(0.82, 0.88, 0.96);

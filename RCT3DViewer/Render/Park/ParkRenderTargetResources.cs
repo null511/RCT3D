@@ -1,7 +1,7 @@
 using RCT3D.Configuration;
 using RCT3D.Render.Buffers;
+using RCT3D.Render.Lighting;
 using RCT3D.Render.Shaders;
-using RCT3D.Render.StaticLighting;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 
@@ -28,7 +28,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
     public ShadowGraphicsResources? ShadowGraphicsResources { get; private set; }
     public WeatherDepthTargets? WeatherDepthTargets { get; private set; }
     public WeatherGraphicsResources? WeatherGraphicsResources { get; private set; }
-    public StaticLightResources? StaticLights { get; private set; }
+    public LightResources? Lights { get; private set; }
 
     public ParkRenderTargetResources(VulkanRenderResources shared, GraphicsOptionsSettings graphicsOptions)
     {
@@ -56,7 +56,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
     public void InitializeFrameResources()
     {
         UniformBufferResources = shared.UniformBuffers;
-        StaticLights = new StaticLightResources(DeviceContext);
+        Lights = new LightResources(DeviceContext);
         DeferredPassResources = new DeferredPassResources(DeviceContext, RenderPass, DeferredTargets!, SkyTargets!, UniformBufferResources);
     }
 
@@ -256,7 +256,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
             Cleanup.Aggregate(o => o
                 .Run(DisposeShadowGraphics)
                 .Run(() => DeferredPassResources?.Dispose())
-                .Run(() => StaticLights?.Dispose())
+                .Run(() => Lights?.Dispose())
                 .Run(() => WeatherGraphicsResources?.Dispose())
                 .Run(() => WeatherDepthTargets?.Dispose())
                 .Run(() => DeferredTargets?.Dispose())
@@ -264,7 +264,7 @@ internal sealed unsafe class ParkRenderTargetResources : IDisposable
         }
         finally {
             DeferredPassResources = null;
-            StaticLights = null;
+            Lights = null;
             WeatherGraphicsResources = null;
             WeatherDepthTargets = null;
             DeferredTargets = null;

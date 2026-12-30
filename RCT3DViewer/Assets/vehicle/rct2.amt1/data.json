@@ -1,11 +1,21 @@
 {
-  "matches": [ "rct2.ride.amt1", "rct1.ride.mine_trains" ],
+  "matches": [
+    "rct2.ride.amt1",
+    "rct1.ride.mine_trains"
+  ],
   "cars": [
     {
       "model": "car1.glb",
       "seats": [
         { "position": [ -0.25, 1.0, -0.5 ] },
         { "position": [  0.25, 1.0, -0.5 ] }
+      ],
+      "lights": [
+        {
+          "position": [ 0.0, 1.0, 0.8 ],
+          "color": "#AA0000",
+          "range": 12
+        }
       ]
     },
     {

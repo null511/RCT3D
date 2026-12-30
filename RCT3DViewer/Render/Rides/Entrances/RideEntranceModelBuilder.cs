@@ -1,9 +1,9 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
-using RCT3D.Render.StaticLighting;
 using RCT3D.Render.Terrain;
 using Serilog;
 using System.Numerics;
+using RCT3D.Render.Lighting;
 
 namespace RCT3D.Render.Rides.Entrances;
 
@@ -14,7 +14,7 @@ internal sealed class RideEntranceModelBuilder
     private static readonly uint noEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noentrance");
     private static readonly uint noPlatformNoEntranceStationId = TerrainMaterialLibrary.HashObjectId("openrct2.station.noplatformnoentrance");
 
-    public List<StaticPointLight> Lights { get; } = [];
+    public List<PointLight> Lights { get; } = [];
 
     static RideEntranceModelBuilder()
     {
@@ -75,7 +75,7 @@ internal sealed class RideEntranceModelBuilder
             foreach (var batch in asset.Batches)
                 batch.AddInstance(region, transform);
             if (asset.Light is { } light)
-                Lights.Add(new StaticPointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
+                Lights.Add(new PointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
         }
 
         if (missingStyles > 0)

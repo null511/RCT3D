@@ -1,4 +1,5 @@
 ﻿using RCT3D.Interop.Models;
+using RCT3D.Render.Lighting;
 using System.Numerics;
 
 namespace RCT3D.Render.Rides.Vehicle;
@@ -24,6 +25,8 @@ internal class RideVehicleCarDefinition
     public float WorldOffset {get; set;} = 0.0f;
 
     public RideVehicleSeat[] Seats { get; set; } = [new(Vector3.Zero, Vector3.Zero)];
+
+    public LightMetadata[] Lights { get; init; } = [];
 
     /// <summary>
     /// Full fallback cube dimensions in world units along local X (width), Y (height), and Z (length).

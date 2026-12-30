@@ -8,9 +8,9 @@ import lib.ign;
 import lib.sky;
 import lib.sky_transmit;
 import lib.sky_view;
-import lib.static_lighting;
+import lib.lighting;
 
-extern static const bool PointLightsEnabled = true;
+extern static const bool PointLightsEnabled;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -23,10 +23,13 @@ extern static const bool PointLightsEnabled = true;
 [[vk::binding(7, 1)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 1)]] SamplerState linearSampler;
 [[vk::binding(9, 1)]] SamplerComparisonState shadowSampler;
-[[vk::binding(0, 2)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
-[[vk::binding(1, 2)]] StructuredBuffer<StaticLightBin> staticLightBins;
-[[vk::binding(2, 2)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(0, 2)]] StructuredBuffer<LightGridParameters> lightGrid;
+[[vk::binding(1, 2)]] StructuredBuffer<LightBin> staticLightBins;
+[[vk::binding(2, 2)]] StructuredBuffer<GpuLight> staticLights;
 [[vk::binding(3, 2)]] StructuredBuffer<uint> staticLightIndices;
+[[vk::binding(4, 2)]] StructuredBuffer<LightBin> dynamicLightBins;
+[[vk::binding(5, 2)]] StructuredBuffer<GpuLight> dynamicLights;
+[[vk::binding(6, 2)]] StructuredBuffer<uint> dynamicLightIndices;
 
 struct VertexInput {
     float3 position : POSITION;
@@ -172,7 +175,9 @@ FragmentOutput fragmentMain(VertexStageOutput input, bool isFrontFace: SV_IsFron
 
     float3 pointSpecular = 0.0;
     if (PointLightsEnabled) {
-        pointSpecular = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
+        pointSpecular = sampleLights(lightGrid, staticLightBins, staticLights, staticLightIndices,
+            input.worldPosition, geometricNormal, normal, viewDirection, 0.0, roughness, 0.0, f0);
+        pointSpecular += sampleLights(lightGrid, dynamicLightBins, dynamicLights, dynamicLightIndices,
             input.worldPosition, geometricNormal, normal, viewDirection, 0.0, roughness, 0.0, f0);
     }
 

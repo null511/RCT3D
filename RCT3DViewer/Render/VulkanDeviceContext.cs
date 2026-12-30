@@ -1,24 +1,29 @@
-using System.Runtime.InteropServices;
+using RCT3D.Render.Lighting;
+using RCT3D.Render.Paths;
+using RCT3D.Render.Peep;
 using RCT3D.Render.Shaders;
 using RCT3D.Render.Terrain;
-using RCT3D.Render.Peep;
-using RCT3D.Render.Paths;
-using Serilog;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
-using Silk.NET.Vulkan.Extensions.EXT;
 using Silk.NET.Vulkan.Extensions.KHR;
 using Silk.NET.Windowing;
+using System.Runtime.InteropServices;
+
+#if DEBUG
+using Serilog;
+using Silk.NET.Vulkan.Extensions.EXT;
+#endif
 
 namespace RCT3D.Render;
 
 internal sealed unsafe class VulkanDeviceContext : IDisposable
 {
     public const uint ModelTextureDescriptorCapacity = 4096;
+
 #if DEBUG
     private static readonly DebugUtilsMessengerCallbackFunctionEXT ValidationCallback = DebugCallback;
-    private ExtDebugUtils? _debugUtils;
     private DebugUtilsMessengerEXT _debugMessenger;
+    private ExtDebugUtils? _debugUtils;
 #endif
 
     private bool _disposed;
@@ -229,26 +234,34 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             Api.GetPhysicalDeviceFeatures(device, out var features);
             Api.GetPhysicalDeviceProperties(device, out var properties);
             var limits = properties.Limits;
+
             Api.GetPhysicalDeviceFormatProperties(device, Format.R16G16B16A16Sfloat, out var hdrFormat);
             var requiredHdrFeatures = FormatFeatureFlags.ColorAttachmentBit | FormatFeatureFlags.ColorAttachmentBlendBit |
                 FormatFeatureFlags.SampledImageBit | FormatFeatureFlags.SampledImageFilterLinearBit | FormatFeatureFlags.StorageImageBit;
+
             if ((hdrFormat.OptimalTilingFeatures & requiredHdrFeatures) == requiredHdrFeatures &&
                 features.ShaderSampledImageArrayDynamicIndexing && features.DualSrcBlend &&
-                limits.MaxFragmentDualSrcAttachments >= 1 &&
-                limits.MaxPerStageDescriptorSampledImages >= ModelTextureDescriptorCapacity + 3 &&
-                limits.MaxDescriptorSetSampledImages >= ModelTextureDescriptorCapacity + 3 &&
-                limits.MaxPerStageResources >= ModelTextureDescriptorCapacity + 15 &&
-                limits.MaxPerStageDescriptorSamplers >= 4 && limits.MaxDescriptorSetSamplers >= 4 &&
-                limits.MaxPerStageDescriptorUniformBuffers >= 5 && limits.MaxDescriptorSetUniformBuffers >= 5 &&
-                limits.MaxPerStageDescriptorStorageBuffers >= 4 && limits.MaxDescriptorSetStorageBuffers >= 4 &&
-                limits.MaxBoundDescriptorSets >= 5) {
+                limits is {
+                    MaxFragmentDualSrcAttachments: >= 1,
+                    MaxPerStageDescriptorSampledImages: >= ModelTextureDescriptorCapacity + 3,
+                    MaxDescriptorSetSampledImages: >= ModelTextureDescriptorCapacity + 3,
+                    MaxPerStageResources: >= ModelTextureDescriptorCapacity + 18,
+                    MaxPerStageDescriptorSamplers: >= 4,
+                    MaxDescriptorSetSamplers: >= 4,
+                    MaxPerStageDescriptorUniformBuffers: >= 5,
+                    MaxDescriptorSetUniformBuffers: >= 5,
+                    MaxPerStageDescriptorStorageBuffers: >= LightResources.BindingCount,
+                    MaxDescriptorSetStorageBuffers: >= LightResources.BindingCount,
+                    MaxBoundDescriptorSets: >= 5
+                })
+            {
                 PhysicalDevice = device;
                 SupportsModelTextureIndexing = true;
                 return;
             }
         }
 
-        throw new NotSupportedException($"No Vulkan physical device supports forward rendering: blendable, sampled and storage RGBA16F, dualSrcBlend with one dual-source attachment, dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity + 3} sampled images per stage and pipeline layout, {ModelTextureDescriptorCapacity + 15} per-stage resources, four samplers, five uniform buffers, four storage buffers, and five bound descriptor sets are required.");
+        throw new NotSupportedException($"No Vulkan physical device supports forward rendering: blendable, sampled and storage RGBA16F, dualSrcBlend with one dual-source attachment, dynamic sampled-image array indexing, {ModelTextureDescriptorCapacity + 3} sampled images per stage and pipeline layout, {ModelTextureDescriptorCapacity + 18} per-stage resources, four samplers, five uniform buffers, {LightResources.BindingCount} storage buffers, and five bound descriptor sets are required.");
     }
 
     private void CreateLogicalDevice()
@@ -292,21 +305,23 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
             SupportsIndirectFirstInstance = supportedFeatures.DrawIndirectFirstInstance;
 
             PhysicalDeviceVulkan12Features supportedVulkan12Features = new() {
-                SType = StructureType.PhysicalDeviceVulkan12Features
+                SType = StructureType.PhysicalDeviceVulkan12Features,
             };
+
             PhysicalDeviceVulkan11Features supportedVulkan11Features = new() {
                 SType = StructureType.PhysicalDeviceVulkan11Features,
-                PNext = &supportedVulkan12Features
+                PNext = &supportedVulkan12Features,
             };
 
             PhysicalDeviceFeatures2 supportedFeatures2 = new() {
                 SType = StructureType.PhysicalDeviceFeatures2,
-                PNext = &supportedVulkan11Features
+                PNext = &supportedVulkan11Features,
             };
 
             Api.GetPhysicalDeviceFeatures2(PhysicalDevice, &supportedFeatures2);
             if (!supportedVulkan11Features.ShaderDrawParameters)
                 throw new NotSupportedException("The tonemap shader requires Vulkan 1.1 shaderDrawParameters support.");
+
             SupportsPathTextureNonUniformIndexing = supportedVulkan12Features.ShaderSampledImageArrayNonUniformIndexing;
 
             PhysicalDeviceFeatures deviceFeatures = new() {
@@ -321,12 +336,13 @@ internal sealed unsafe class VulkanDeviceContext : IDisposable
 
             PhysicalDeviceVulkan12Features enabledVulkan12Features = new() {
                 SType = StructureType.PhysicalDeviceVulkan12Features,
-                ShaderSampledImageArrayNonUniformIndexing = supportedVulkan12Features.ShaderSampledImageArrayNonUniformIndexing
+                ShaderSampledImageArrayNonUniformIndexing = supportedVulkan12Features.ShaderSampledImageArrayNonUniformIndexing,
             };
+
             PhysicalDeviceVulkan11Features enabledVulkan11Features = new() {
                 SType = StructureType.PhysicalDeviceVulkan11Features,
                 PNext = &enabledVulkan12Features,
-                ShaderDrawParameters = 1
+                ShaderDrawParameters = 1,
             };
 
             DeviceCreateInfo deviceCreateInfo = new() {

@@ -1,6 +1,6 @@
 using RCT3D.Render.Terrain;
-using RCT3D.Render.StaticLighting;
 using System.Numerics;
+using RCT3D.Render.Lighting;
 
 namespace RCT3D.Render.Paths;
 

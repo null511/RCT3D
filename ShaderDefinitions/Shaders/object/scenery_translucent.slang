@@ -10,10 +10,10 @@ import lib.sky;
 import lib.sky_transmit;
 import lib.sky_view;
 import lib.celestial;
-import lib.static_lighting;
+import lib.lighting;
 
-extern static const bool PointLightsEnabled = true;
-extern static const bool ShadowsEnabled = true;
+extern static const bool PointLightsEnabled;
+extern static const bool ShadowsEnabled;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -26,10 +26,13 @@ extern static const bool ShadowsEnabled = true;
 [[vk::binding(7, 3)]] Texture2DArray<float> shadowDepth;
 [[vk::binding(8, 3)]] SamplerState linearSampler;
 [[vk::binding(9, 3)]] SamplerComparisonState shadowSampler;
-[[vk::binding(0, 4)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
-[[vk::binding(1, 4)]] StructuredBuffer<StaticLightBin> staticLightBins;
-[[vk::binding(2, 4)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(0, 4)]] StructuredBuffer<LightGridParameters> lightGrid;
+[[vk::binding(1, 4)]] StructuredBuffer<LightBin> staticLightBins;
+[[vk::binding(2, 4)]] StructuredBuffer<GpuLight> staticLights;
 [[vk::binding(3, 4)]] StructuredBuffer<uint> staticLightIndices;
+[[vk::binding(4, 4)]] StructuredBuffer<LightBin> dynamicLightBins;
+[[vk::binding(5, 4)]] StructuredBuffer<GpuLight> dynamicLights;
+[[vk::binding(6, 4)]] StructuredBuffer<uint> dynamicLightIndices;
 
 struct ModelMaterialPushConstants {
 	uint encodedTextureIndex;
@@ -174,9 +177,12 @@ ForwardOutput fragmentMain(VertexStageOutput input)
 
 	float3 tint = color;//lerp(float3(1.0), color, albedo.a);
 	float3 pointLight = 0.0;
-if (PointLightsEnabled)
-	pointLight = sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
-		input.worldPosition, geoNormal, normal, viewDirection, color, roughness, metalness, f0);
+	if (PointLightsEnabled) {
+		pointLight = sampleLights(lightGrid, staticLightBins, staticLights, staticLightIndices,
+			input.worldPosition, geoNormal, normal, viewDirection, color, roughness, metalness, f0);
+		pointLight += sampleLights(lightGrid, dynamicLightBins, dynamicLights, dynamicLightIndices,
+			input.worldPosition, geoNormal, normal, viewDirection, color, roughness, metalness, f0);
+	}
 
 	ForwardOutput output;
 	output.color = float4((diffuse * (1.0 - fresnel) + specular + pointLight) * albedo.a, 1.0);

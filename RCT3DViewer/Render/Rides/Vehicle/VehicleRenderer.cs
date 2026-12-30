@@ -1,6 +1,7 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
 using System.Numerics;
+using RCT3D.Render.Lighting;
 
 namespace RCT3D.Render.Rides.Vehicle;
 
@@ -12,7 +13,9 @@ internal sealed class VehicleRenderer
     private readonly Dictionary<ushort, VehicleTransformHistory> submittedTransforms = new();
 
     private bool motionHistoryTaaEnabled;
+    private readonly List<PointLight> lights = new();
 
+    public IReadOnlyList<PointLight> Lights => lights;
     public IReadOnlyDictionary<RenderRegionCoordinate, AxisAlignedBounds> Regions => regions;
     public bool HasModel(RideVehicleCarDefinition definition) => models.ContainsKey(definition);
 
@@ -67,11 +70,18 @@ internal sealed class VehicleRenderer
     public void PrepareRegions(Dictionary<ushort, VehiclePose> poses, int mapWidth, int mapHeight)
     {
         regions.Clear();
+        lights.Clear();
+
         foreach (var model in models.Values)
             model.ClearInstances();
 
         foreach (var pose in poses.Values) {
             if (!pose.IsVisible || !models.TryGetValue(pose.Definition, out var model)) continue;
+
+            var transform = model.GetTransform(pose);
+
+            foreach (var light in pose.Definition.Lights)
+                lights.Add(new PointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
 
             var tileX = (int)MathF.Floor(pose.Position.X / WorldUnits.TileSize);
             var tileY = (int)MathF.Floor(pose.Position.Z / WorldUnits.TileSize);
@@ -80,7 +90,6 @@ internal sealed class VehicleRenderer
             var coordinate = new RenderRegionCoordinate(
                 tileX / RenderRegionLayout.RegionSizeInTiles, tileY / RenderRegionLayout.RegionSizeInTiles);
 
-            var transform = model.GetTransform(pose);
             var min = model.Model.Data.BoundsMin;
             var max = model.Model.Data.BoundsMax;
             var first = Vector3.Transform(min, transform);
@@ -103,6 +112,7 @@ internal sealed class VehicleRenderer
     public void ClearInstances()
     {
         regions.Clear();
+        lights.Clear();
         foreach (var model in models.Values)
             model.ClearInstances();
     }

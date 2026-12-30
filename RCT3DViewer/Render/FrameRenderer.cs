@@ -724,9 +724,9 @@ internal sealed unsafe partial class FrameRenderer(
         var weatherDepthSet = resources.WeatherGraphicsResources!.DepthDescriptorSet;
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
             2, 1, in weatherDepthSet, 0, null);
-        var staticLightSet = resources.StaticLights!.DescriptorSet;
+        var lightSet = resources.Lights!.GetDescriptorSet(currentFrame);
         Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Compute, deferredPassResources.Composite.PipelineLayout,
-            3, 1, in staticLightSet, 0, null);
+            3, 1, in lightSet, 0, null);
         deferredPassResources.Composite.DispatchWithFeatures(commandBuffer, ssaoEnabled ? 1 : 0, uniformDescriptorSet, renderDimensions, pointLightsEnabled, shadowsEnabled, weatherOcclusionEnabled);
         EndPostWrite(commandBuffer, compositeOutput, PrimaryReaderStages);
         primaryInitialized[primaryReadIndex] = true;
@@ -778,7 +778,7 @@ internal sealed unsafe partial class FrameRenderer(
             var waterDescriptorSets = stackalloc DescriptorSet[3];
             waterDescriptorSets[0] = uniformDescriptorSet;
             waterDescriptorSets[1] = waterResources.SkyDescriptorSet;
-            waterDescriptorSets[2] = resources.StaticLights!.DescriptorSet;
+            waterDescriptorSets[2] = lightSet;
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, waterResources.PipelineLayout, 0, 3, waterDescriptorSets, 0, null);
 
             // Terrain water cannot visibly overlap itself or appear in front of track water.
@@ -827,7 +827,7 @@ internal sealed unsafe partial class FrameRenderer(
             visibleTranslucentScenery.Sort(translucentSceneryDepthComparer);
             var forwardSets = stackalloc DescriptorSet[2];
             forwardSets[0] = geometry.WaterGraphicsResources!.SkyDescriptorSet;
-            forwardSets[1] = resources.StaticLights!.DescriptorSet;
+            forwardSets[1] = lightSet;
             var pipelineLayout = visibleTranslucentScenery[0].Resources.PipelineLayout;
             Vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 3, 2, forwardSets, 0, null);
             var translucentDescriptorsBound = false;
@@ -841,7 +841,7 @@ internal sealed unsafe partial class FrameRenderer(
             }
         }
         if (ui.EffectivePrecipitation > 0.0001f && ui.EffectiveSnowFraction > 0.0001f) {
-            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet, staticLightSet, pointLightsEnabled, shadowsEnabled, weatherOcclusionEnabled);
+            resources.WeatherGraphicsResources!.Draw(commandBuffer, uniformDescriptorSet, extent, true, deferredPassResources.RainScene.DescriptorSet, lightSet, pointLightsEnabled, shadowsEnabled, weatherOcclusionEnabled);
             Profile.CountDraw(RendererWorkCategory.Other, 6, WeatherGraphicsResources.SheetCount);
         }
         Vk.CmdEndRenderPass(commandBuffer);

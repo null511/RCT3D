@@ -6,7 +6,14 @@
   "cars": [
     {
       "size": [ 1.2, 1.2, 2.8 ],
-      "localOffset": 0.65
+      "localOffset": 0.65,
+      "lights": [
+        {
+          "position": [ 0.0, 1.2, 1.8 ],
+          "color": "#E7AA4E",
+          "range": 20
+        }
+      ]
     },
     {
       "size": [ 1.1, 0.8, 1.5 ],

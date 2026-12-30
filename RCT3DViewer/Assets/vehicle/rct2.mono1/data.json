@@ -8,19 +8,43 @@
       "model": "center.glb",
       "seats": [
         { "position": [ 0, 1.0, 0 ] }
+      ],
+      "lights": [
+        {
+          "position": [ 0.0, 1.0, 0.8 ],
+          "color": "#FFFFFF",
+          "range": 12
+        }
       ]
     },
     {
       "model": "end.glb",
       "seats": [
         { "position": [ 0, 1.0, 0 ] }
+      ],
+      "lights": [
+        {
+          "position": [ 0.0, 1.0, 0.8 ],
+          "color": "#FFFFFF",
+          "range": 12
+        }
       ]
     },
     {
       "model": "end.glb",
       "rotation": [ 0, 180, 0 ],
       "seats": [
-        { "position": [ 0, 1.0, 0 ], "rotation": [ 180, 0, 0 ] }
+        {
+          "position": [ 0, 1.0, 0 ],
+          "rotation": [ 180, 0, 0 ]
+        }
+      ],
+      "lights": [
+        {
+          "position": [ 0.0, 1.0, 0.8 ],
+          "color": "#FFFFFF",
+          "range": 12
+        }
       ]
     }
   ]

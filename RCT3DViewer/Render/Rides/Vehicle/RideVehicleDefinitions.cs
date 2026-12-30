@@ -1,4 +1,5 @@
 using RCT3D.Interop.Models;
+using RCT3D.Render.Lighting;
 using Serilog;
 using System.Numerics;
 using System.Text.Json;
@@ -98,7 +99,10 @@ internal static class RideVehicleDefinitions
         if (element.TryGetProperty("cameraOffsets", out _) || element.TryGetProperty("cameraOffset", out _))
             throw new InvalidDataException("Use 'seats' instead of 'cameraOffsets' or 'cameraOffset'.");
 
-        var definition = new RideVehicleCarDefinition { AssetDirectory = vehicleDirectory };
+        var definition = new RideVehicleCarDefinition {
+            AssetDirectory = vehicleDirectory,
+            Lights = LightMetadata.ReadVehicleLights(element),
+        };
 
         if (TryReadVector3(element, out var newSize)) {
             definition.Size = newSize;

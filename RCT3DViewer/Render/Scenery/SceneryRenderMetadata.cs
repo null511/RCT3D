@@ -1,5 +1,5 @@
 using System.Text.Json;
-using RCT3D.Render.StaticLighting;
+using RCT3D.Render.Lighting;
 
 namespace RCT3D.Render.Scenery;
 

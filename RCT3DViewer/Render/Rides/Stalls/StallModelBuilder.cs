@@ -1,11 +1,11 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Rides.Entrances;
-using RCT3D.Render.StaticLighting;
 using RCT3D.Render.Terrain;
 using RCT3D.Simulation;
 using Serilog;
 using System.Numerics;
+using RCT3D.Render.Lighting;
 
 namespace RCT3D.Render.Rides.Stalls;
 
@@ -20,7 +20,7 @@ internal sealed class StallModelBuilder(StallAssetLibrary assets)
         var missingHashes = new HashSet<uint>();
         var unsupportedHashes = new HashSet<uint>();
         var placeholders = new List<RctTrackElementData>();
-        var lights = new List<StaticPointLight>();
+        var lights = new List<PointLight>();
         foreach (ref readonly var track in tracks) {
             if (track.IsShopOrFacility == 0) continue;
 
@@ -60,7 +60,7 @@ internal sealed class StallModelBuilder(StallAssetLibrary assets)
             var yaw = (track.Direction - 1) * (MathF.PI * 0.5f);
             var transform = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
             if (definition.Light is { } light)
-                lights.Add(new StaticPointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
+                lights.Add(new PointLight(Vector3.Transform(light.Offset, transform), light.Color, light.Range));
             var region = new RenderRegionCoordinate(
                 track.TileX / RenderRegionLayout.RegionSizeInTiles,
                 track.TileY / RenderRegionLayout.RegionSizeInTiles);
@@ -85,5 +85,5 @@ internal sealed class StallModelBuilder(StallAssetLibrary assets)
 
 internal sealed record StallModelBuildResult(RideEntranceModelBatch[] Models, RctTrackElementData[] Placeholders)
 {
-    public StaticPointLight[] Lights { get; init; } = [];
+    public PointLight[] Lights { get; init; } = [];
 }

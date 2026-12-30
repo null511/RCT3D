@@ -1,5 +1,4 @@
-using RCT3D.Render.Buffers;
-using RCT3D.Render.StaticLighting;
+using RCT3D.Render.Lighting;
 using ShaderDefinitions.Internal;
 using Silk.NET.Vulkan;
 using StbImageSharp;
@@ -24,7 +23,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
     private DescriptorSet depthSet;
     private Sampler textureSampler;
     private DescriptorSetLayout rainSceneLayout;
-    private DescriptorSetLayout staticLightLayout;
+    private DescriptorSetLayout lightLayout;
     private PipelineLayout pipelineLayout;
     private Pipeline pipeline;
     private Pipeline snowPipeline;
@@ -326,8 +325,8 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var vk = context.Api;
         var device = context.LogicalDevice;
         rainSceneLayout = RainSceneResources.CreateSampleLayout(context);
-        staticLightLayout = StaticLightResources.CreateLayout(context);
-        var layouts = stackalloc DescriptorSetLayout[5] { uniformLayout, textureLayout, depthLayout, rainSceneLayout, staticLightLayout };
+        lightLayout = LightResources.CreateLayout(context);
+        var layouts = stackalloc DescriptorSetLayout[5] { uniformLayout, textureLayout, depthLayout, rainSceneLayout, lightLayout };
         var layoutInfo = new PipelineLayoutCreateInfo {
             SType = StructureType.PipelineLayoutCreateInfo,
             SetLayoutCount = 5,
@@ -433,7 +432,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         }
     }
 
-    public void Draw(CommandBuffer commandBuffer, DescriptorSet uniforms, Extent2D extent, bool snow, DescriptorSet rainScene, DescriptorSet staticLights, bool pointLights, bool shadows, bool weatherOcclusion)
+    public void Draw(CommandBuffer commandBuffer, DescriptorSet uniforms, Extent2D extent, bool snow, DescriptorSet rainScene, DescriptorSet lights, bool pointLights, bool shadows, bool weatherOcclusion)
     {
         var vk = context.Api;
         var features = (shadows ? ShaderFeatures.Shadows : ShaderFeatures.None)
@@ -446,7 +445,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         var sets = stackalloc DescriptorSet[4] { uniforms, textureSet, depthSet, rainScene };
         vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 0, 4, sets, 0, null);
         if (snow && pointLights)
-            vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 4, 1, in staticLights, 0, null);
+            vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, pipelineLayout, 4, 1, in lights, 0, null);
         var viewport = new Viewport { Width = extent.Width, Height = extent.Height, MinDepth = 0.0f, MaxDepth = 1.0f };
         var scissor = new Rect2D { Extent = extent };
         vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
@@ -472,7 +471,7 @@ internal sealed unsafe class WeatherGraphicsResources : IDisposable
         foreach (var variant in snowVariants.Values) vk.DestroyPipeline(device, variant, null);
         if (pipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, pipelineLayout, null);
         if (rainSceneLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, rainSceneLayout, null);
-        if (staticLightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, staticLightLayout, null);
+        if (lightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, lightLayout, null);
         if (descriptorPool.Handle != 0) vk.DestroyDescriptorPool(device, descriptorPool, null);
         if (textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
         if (depthLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, depthLayout, null);

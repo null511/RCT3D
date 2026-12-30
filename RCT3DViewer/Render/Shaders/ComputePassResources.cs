@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
+using RCT3D.Render.Lighting;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
-using RCT3D.Render.StaticLighting;
 using ShaderDefinitions.Internal;
 
 namespace RCT3D.Render.Shaders;
@@ -14,7 +14,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
 
     private DescriptorPool descriptorPool;
     private DescriptorSetLayout weatherDepthLayout;
-    private DescriptorSetLayout staticLightLayout;
+    private DescriptorSetLayout lightLayout;
     private Sampler _sampler;
     private Sampler _comparisonSampler;
     private DescriptorSet[] _descriptorSets = Array.Empty<DescriptorSet>();
@@ -327,10 +327,10 @@ internal sealed unsafe class ComputePassResources : IDisposable
 
             if (shaderName == "post/composite") {
                 weatherDepthLayout = WeatherGraphicsResources.CreateDepthDescriptorLayout(context);
-                staticLightLayout = StaticLightResources.CreateLayout(context);
+                lightLayout = LightResources.CreateLayout(context);
             }
             var descriptorLayouts = weatherDepthLayout.Handle != 0
-                ? new[] { _uniformDescriptorSetLayout, _descriptorSetLayout, weatherDepthLayout, staticLightLayout }
+                ? new[] { _uniformDescriptorSetLayout, _descriptorSetLayout, weatherDepthLayout, lightLayout }
                 : new[] { _uniformDescriptorSetLayout, _descriptorSetLayout };
 
             fixed (DescriptorSetLayout* descriptorLayoutsPointer = descriptorLayouts) {
@@ -439,7 +439,7 @@ internal sealed unsafe class ComputePassResources : IDisposable
         if (_comparisonSampler.Handle != 0) vk.DestroySampler(device, _comparisonSampler, null);
         if (ownsPipeline && _descriptorSetLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, _descriptorSetLayout, null);
         if (weatherDepthLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, weatherDepthLayout, null);
-        if (staticLightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, staticLightLayout, null);
+        if (lightLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, lightLayout, null);
 
         Pipeline = default;
         PipelineLayout = default;

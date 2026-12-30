@@ -12,10 +12,10 @@ import lib.sky_view;
 import lib.sky_irradiance;
 import lib.shadow;
 import lib.weather;
-import lib.static_lighting;
+import lib.lighting;
 
-extern static const bool PointLightsEnabled = true;
-extern static const bool ShadowsEnabled = true;
+extern static const bool PointLightsEnabled;
+extern static const bool ShadowsEnabled;
 
 [[vk::binding(0, 0)]] ConstantBuffer<CameraUniforms> cameraUniforms;
 [[vk::binding(2, 0)]] ConstantBuffer<SceneUniforms> sceneUniforms;
@@ -32,10 +32,13 @@ extern static const bool ShadowsEnabled = true;
 [[vk::binding(9, 1)]] SamplerState linearSampler;
 [[vk::binding(10, 1)]] SamplerComparisonState linearShadowSampler;
 [[vk::binding(11, 1), vk::image_format("rgba16f")]] RWTexture2D<float4> sceneOutput;
-[[vk::binding(0, 3)]] StructuredBuffer<StaticLightGridParameters> staticLightGrid;
-[[vk::binding(1, 3)]] StructuredBuffer<StaticLightBin> staticLightBins;
-[[vk::binding(2, 3)]] StructuredBuffer<StaticGpuLight> staticLights;
+[[vk::binding(0, 3)]] StructuredBuffer<LightGridParameters> lightGrid;
+[[vk::binding(1, 3)]] StructuredBuffer<LightBin> staticLightBins;
+[[vk::binding(2, 3)]] StructuredBuffer<GpuLight> staticLights;
 [[vk::binding(3, 3)]] StructuredBuffer<uint> staticLightIndices;
+[[vk::binding(4, 3)]] StructuredBuffer<LightBin> dynamicLightBins;
+[[vk::binding(5, 3)]] StructuredBuffer<GpuLight> dynamicLights;
+[[vk::binding(6, 3)]] StructuredBuffer<uint> dynamicLightIndices;
 
 [shader("compute")]
 [numthreads(16, 16)]
@@ -185,9 +188,15 @@ void main(uint2 globalPos: SV_DispatchThreadID) {
             color += specular;
         }
 
-        if (PointLightsEnabled)
-            color += sampleStaticLights(staticLightGrid, staticLightBins, staticLights, staticLightIndices,
-                worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, lerp(0.04, albedo, metalness));
+        if (PointLightsEnabled) {
+            float3 f0 = lerp(0.04, albedo, metalness);
+
+            color += sampleLights(lightGrid, staticLightBins, staticLights, staticLightIndices,
+                worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, f0);
+
+            color += sampleLights(lightGrid, dynamicLightBins, dynamicLights, dynamicLightIndices,
+                worldPosition, geoNormal, texNormal, viewDirection, albedo, roughness, metalness, f0);
+        }
 
         // TODO: why does this exist?
         if (normalsMap.x < 0.0)

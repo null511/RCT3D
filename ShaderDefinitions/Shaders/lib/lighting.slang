@@ -1,14 +1,15 @@
-public module static_lighting;
+public module lighting;
 
 import lib.common;
 import lib.colors;
 import lib.fresnel;
 import lib.ggx;
 
-static const float StaticLightIntensity = 0.3;
-static const float StaticLightSourceRadius = 0.1;
+static const float LightIntensity = 0.3;
+static const float LightSourceRadius = 0.1;
 
-struct StaticLightGridParameters {
+
+struct LightGridParameters {
 	float4 originAndInverseBinSize;
 	uint width;
 	uint height;
@@ -16,12 +17,12 @@ struct StaticLightGridParameters {
 	float lookupBias;
 };
 
-struct StaticLightBin {
+struct LightBin {
 	uint offset;
 	uint count;
 };
 
-struct StaticGpuLight {
+struct GpuLight {
 	float positionX;
 	float positionY;
 	float positionZ;
@@ -29,11 +30,14 @@ struct StaticGpuLight {
 	uint color;
 };
 
-bool getStaticLightBin(StructuredBuffer<StaticLightGridParameters> grids,
-	StructuredBuffer<StaticLightBin> bins, float3 worldPosition, float3 geoNormal, out StaticLightBin bin)
+bool getLightBin(
+	StructuredBuffer<LightGridParameters> grids,
+	StructuredBuffer<LightBin> bins,
+	float3 worldPosition, float3 geoNormal,
+	out LightBin bin)
 {
 	bin = { 0, 0 };
-	StaticLightGridParameters grid = grids[0];
+	LightGridParameters grid = grids[0];
 	uint3 dimensions = uint3(grid.width, grid.height, grid.depth);
 	if (any(dimensions == 0)) return false;
 
@@ -47,20 +51,20 @@ bool getStaticLightBin(StructuredBuffer<StaticLightGridParameters> grids,
 	return true;
 }
 
-float3 sampleStaticLights(StructuredBuffer<StaticLightGridParameters> grids,
-	StructuredBuffer<StaticLightBin> bins, StructuredBuffer<StaticGpuLight> lights,
+float3 sampleLights(StructuredBuffer<LightGridParameters> grids,
+	StructuredBuffer<LightBin> bins, StructuredBuffer<GpuLight> lights,
 	StructuredBuffer<uint> lightIndices, float3 worldPosition, float3 geoNormal,
 	float3 normal, float3 viewDirection, float3 albedo, float roughness, float metalness, float3 f0)
 {
-	StaticLightBin bin;
-	if (!getStaticLightBin(grids, bins, worldPosition, geoNormal, bin)) return 0.0;
+	LightBin bin;
+	if (!getLightBin(grids, bins, worldPosition, geoNormal, bin)) return 0.0;
 
 	float NoV = max(dot(normal, viewDirection), 0.0001);
 
 	float3 result = 0.0;
 
 	for (uint i = 0; i < bin.count; i++) {
-		StaticGpuLight light = lights[lightIndices[bin.offset + i]];
+		GpuLight light = lights[lightIndices[bin.offset + i]];
 
 		float3 toLight = float3(light.positionX, light.positionY, light.positionZ) - worldPosition;
 		float distanceSquared = dot(toLight, toLight);
@@ -77,8 +81,7 @@ float3 sampleStaticLights(StructuredBuffer<StaticLightGridParameters> grids,
 		float HoV = max(dot(halfway, viewDirection), 0.0);
 
 		float3 fresnel = FresnelSchlick(HoV, f0);
-		// Approximate the emitter's angular extent in half-vector space while retaining normalized GGX energy.
-		float alphaSquared = min(pow2(pow2(roughness)) + 0.25 * pow2(StaticLightSourceRadius) / distanceSquared, 1.0);
+		float alphaSquared = min(pow2(pow2(roughness)) + 0.25 * pow2(LightSourceRadius) / distanceSquared, 1.0);
 		float denominator = alphaSquared + (1.0 - NoH * NoH) * (1.0 - alphaSquared);
 		float distribution = alphaSquared / max(PI * denominator * denominator, 1e-20);
 		float geometry = GeometrySchlickGgx(NoV, roughness) * GeometrySchlickGgx(NoL, roughness);
@@ -94,16 +97,16 @@ float3 sampleStaticLights(StructuredBuffer<StaticLightGridParameters> grids,
 	return result;
 }
 
-float3 sampleStaticLightsDiffuse(StructuredBuffer<StaticLightGridParameters> grids,
-	StructuredBuffer<StaticLightBin> bins, StructuredBuffer<StaticGpuLight> lights,
+float3 sampleLightsDiffuse(StructuredBuffer<LightGridParameters> grids,
+	StructuredBuffer<LightBin> bins, StructuredBuffer<GpuLight> lights,
 	StructuredBuffer<uint> lightIndices, float3 worldPosition)
 {
-	StaticLightBin bin;
-	if (!getStaticLightBin(grids, bins, worldPosition, float3(0.0), bin)) return 0.0;
+	LightBin bin;
+	if (!getLightBin(grids, bins, worldPosition, float3(0.0), bin)) return 0.0;
 
 	float3 result = 0.0;
 	for (uint i = 0; i < bin.count; i++) {
-		StaticGpuLight light = lights[lightIndices[bin.offset + i]];
+		GpuLight light = lights[lightIndices[bin.offset + i]];
 		float3 toLight = float3(light.positionX, light.positionY, light.positionZ) - worldPosition;
 		float distanceSquared = dot(toLight, toLight);
 		float rangeSquared = pow2(light.range);
@@ -112,10 +115,11 @@ float3 sampleStaticLightsDiffuse(StructuredBuffer<StaticLightGridParameters> gri
 		float3 srgb = float3((light.color >> 16) & 255, (light.color >> 8) & 255, light.color & 255) / 255.0;
 		result += srgbToLinear(srgb) * getLightAttenuation(distanceSquared, rangeSquared) / PI;
 	}
+
 	return result;
 }
 
 float getLightAttenuation(float distanceSquared, float rangeSquared) {
     float cutoff = saturate(1.0 - distanceSquared / rangeSquared);
-    return StaticLightIntensity * rangeSquared * cutoff * cutoff / max(distanceSquared, 0.01);
+    return LightIntensity * rangeSquared * cutoff * cutoff / max(distanceSquared, 0.01);
 }

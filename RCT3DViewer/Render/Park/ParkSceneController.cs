@@ -1,8 +1,10 @@
-using RCT3D.Loading;
 using RCT3D.Camera;
 using RCT3D.Interop.Models;
+using RCT3D.Loading;
+using RCT3D.Render.Lighting;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
+using RCT3D.Render.Peep;
 using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Maze;
@@ -11,8 +13,6 @@ using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
-using RCT3D.Render.StaticLighting;
-using RCT3D.Render.Peep;
 using RCT3D.Render.Terrain;
 using RCT3D.Render.UI;
 using RCT3D.Simulation;
@@ -120,6 +120,7 @@ internal sealed class ParkSceneController(
         LoadError = null;
         frameRenderer.InvalidateWeatherMap();
         ResetVehicleState();
+        targets.Lights?.Upload(LightGrid.Build([], null, 8, false));
         vehiclePalette = [];
         treeSceneryMeshBuilder.ClearCaches();
         loadProgress = progress;
@@ -219,8 +220,24 @@ internal sealed class ParkSceneController(
                     .Concat(stalls.Models).Concat(mazeModels).ToArray();
                 task.Complete();
 
-                var staticLights = StaticLightGrid.Build(pathAccessoryMeshBuilder.Lights.Concat(smallSceneryMeshBuilder.Lights)
-                    .Concat(stalls.Lights).Concat(rideEntranceModelBuilder.Lights).ToArray());
+                var lights = pathAccessoryMeshBuilder.Lights.Concat(smallSceneryMeshBuilder.Lights)
+                    .Concat(stalls.Lights).Concat(rideEntranceModelBuilder.Lights).ToArray();
+                var gridMin = Vector3.Zero;
+                var gridMax = new Vector3(snapshot.Width * WorldUnits.TileSize, 0, snapshot.Height * WorldUnits.TileSize);
+
+                foreach (var region in terrain.Terrain.Regions) {
+                    gridMin = Vector3.Min(gridMin, region.Bounds.Min);
+                    gridMax = Vector3.Max(gridMax, region.Bounds.Max);
+                }
+
+                foreach (var vertex in tracks.Tracks.Vertices) {
+                    gridMin = Vector3.Min(gridMin, vertex.Position);
+                    gridMax = Vector3.Max(gridMax, vertex.Position);
+                }
+
+                var domain = LightGrid.Expand(LightGrid.CreateDomain(gridMin, gridMax), lights);
+                var staticLights = LightGrid.Build(lights, domain, 8, true);
+
                 return (Terrain: terrain, CenterHeight: centerHeight,
                     PathSurfaceMaterials: pathSurfaceMaterials, Paths: paths, Navigation: navigation,
                     PathAccessories: pathAccessories, Trees: trees, SmallScenery: smallScenery, Walls: walls, Tracks: tracks,
@@ -242,22 +259,28 @@ internal sealed class ParkSceneController(
     {
         var steps = new List<ParkLoadStep> {
             new("Preparing GPU uploads...", () => {
-                if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
+                if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Result.Success)
                     throw new InvalidOperationException("Could not wait for the Vulkan device before replacing terrain buffers.");
-                targets.StaticLights!.Upload(result.StaticLights);
-            })
+                targets.Lights!.Upload(result.StaticLights);
+            }),
         };
+
         steps.AddRange(geometry.GetUploadSteps(result.Terrain, result.Paths, result.Water, result.Tracks,
             result.RideSupports, result.RideEntrances, result.PathSurfaceMaterials, targets));
+
         steps.Add(new("Uploading track water...", () => geometry.UploadTrackWater(result.TrackWater)));
+
         steps.Add(new("Uploading native vehicle debug paths...", () => {
             vehiclePathMesh = VehiclePathDebugRenderer.Build(simulation.VehiclePathSamples.Span);
             geometry.CreateVehiclePathGraphicsResources(targets);
             geometry.VehiclePathGraphicsResources!.UploadMesh(vehiclePathMesh);
         }));
+
         steps.Add(new("Preparing park model uploads...", () => models.ClearParkModels(vehicleRenderer)));
+
         steps.AddRange(models.GetUploadSteps(result.Vehicles, vehicleRenderer, result.PathAccessories,
             result.RideEntranceModels, result.Trees, result.SmallScenery, result.Walls));
+
         return new ParkLoadWork(loadProgress, ParkLoadPhase.Upload, steps);
     }
 
@@ -390,6 +413,7 @@ internal sealed class ParkSceneController(
         trackElementsByTile.Clear();
         vehiclePalette = [];
         ResetVehicleState();
+        targets.Lights?.Upload(LightGrid.Build([], null, 8, false));
         smoothMovementRideIds.Clear();
         rideCenterlines = TrackCenterlineIndex.Empty;
         vehiclePathMesh = null;
@@ -408,7 +432,7 @@ internal sealed class ParkSceneController(
         try {
             CompleteVehicleModelLoad(upload: false);
             if (shared.Vk is not null && shared.LogicalDevice.Handle != 0) {
-                if (shared.Vk.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
+                if (shared.Vk.DeviceWaitIdle(shared.LogicalDevice) != Result.Success)
                     throw new InvalidOperationException("Could not wait for the Vulkan device before clearing park meshes.");
 
                 models.ClearParkModels(vehicleRenderer);
@@ -664,7 +688,7 @@ internal sealed class ParkSceneController(
         var loadedModels = task.GetAwaiter().GetResult();
         if (!upload) return;
 
-        if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Silk.NET.Vulkan.Result.Success)
+        if (shared.Vk!.DeviceWaitIdle(shared.LogicalDevice) != Result.Success)
             throw new InvalidOperationException("Could not wait for the Vulkan device before uploading vehicle models.");
 
         foreach (var model in loadedModels)
@@ -675,6 +699,7 @@ internal sealed class ParkSceneController(
 
     public void UpdateVehicleInstances(uint currentFrame)
     {
+        targets.Lights!.Update(IsReady && ui.PointLightsEnabled ? vehicleRenderer.Lights : [], currentFrame);
         geometry.RideViewpointBuffer!.Upload(
             ui.RideViewpoints ? rideViewpoints.GetVisibleVertices(renderRegionsByCoordinate) : ReadOnlySpan<TrackVertex>.Empty,
             currentFrame);
@@ -766,6 +791,6 @@ internal sealed class ParkSceneController(
         RctTrackElementData[] TrackElements, RctRideEntranceData[] RideEntranceData,
         TrackCenterlinePiece[] Centerlines, RctPaletteEntry[] PaletteData, RctPaletteEntry WaterColour, VehicleModel[] Vehicles)
     {
-        public StaticLightData StaticLights { get; init; } = StaticLightGrid.Build([]);
+        public LightData StaticLights { get; init; } = LightGrid.Build([], null, 8, true);
     }
 }

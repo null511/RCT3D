@@ -2,7 +2,15 @@
   "matches": [ "rct2.ride.obs1" ],
   "cars": [
     {
-      "size": [ 3, 2, 3 ]
+      "size": [ 3, 2, 3 ],
+      "localOffset": 0.5,
+      "lights": [
+        {
+          "position": [ 0, 0, 0 ],
+          "color": "#FFFFFF",
+          "range": 20
+        }
+      ]
     }
   ]
 }
