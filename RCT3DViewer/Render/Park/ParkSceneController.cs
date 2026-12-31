@@ -336,6 +336,10 @@ internal sealed class ParkSceneController(
                     .Where(track => smoothRideTypes.Contains(track.RideType))
                     .Select(track => track.RideId)
                     .ToHashSet();
+                vehiclePoseResolver.DinghyRideIds = result.TrackElements
+                    .Where(track => track.RideType == RctRideType.DinghySlide)
+                    .Select(track => track.RideId)
+                    .ToHashSet();
 
                 loadedMapWidth = result.Width;
                 loadedMapHeight = result.Height;
@@ -415,6 +419,7 @@ internal sealed class ParkSceneController(
         ResetVehicleState();
         targets.Lights?.Upload(LightGrid.Build([], null, 8, false));
         smoothMovementRideIds.Clear();
+        vehiclePoseResolver.DinghyRideIds.Clear();
         rideCenterlines = TrackCenterlineIndex.Empty;
         vehiclePathMesh = null;
         renderRegionsByCoordinate.Clear();

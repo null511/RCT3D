@@ -29,6 +29,7 @@ internal sealed class VehiclePoseResolver
 
     private VehicleSnapshot? previousSnapshot;
 
+    public HashSet<ushort> DinghyRideIds { get; set; } = [];
 
     public Dictionary<ushort, VehiclePose> ResolveFrame(
         VehicleSnapshotPair? snapshots,
@@ -94,7 +95,7 @@ internal sealed class VehiclePoseResolver
                 centerlineResolved = true;
             }
 
-            rotation = Matrix4x4.CreateRotationZ(swingPosition * (MathF.Tau / 65536.0f)) * rotation;
+            rotation = GetSwingRotation(swingPosition, current.RideId) * rotation;
 
             var bodyYaw = 0.0f;
             if (current.HasIndependentSpin != 0) {
@@ -151,7 +152,13 @@ internal sealed class VehiclePoseResolver
         previousSnapshot = null;
     }
 
-    private static Vector3? GetLookAheadOffset(
+    private Matrix4x4 GetSwingRotation(float swingPosition, ushort rideId)
+    {
+        var scale = DinghyRideIds.Contains(rideId) ? 2.25f : 1.125f;
+        return Matrix4x4.CreateRotationZ(swingPosition * (MathF.Tau / 65536.0f) * scale);
+    }
+
+    private Vector3? GetLookAheadOffset(
         in RctVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot? lookAhead)
     {
         if (vehicle.HasIndependentSpin != 0
@@ -166,7 +173,7 @@ internal sealed class VehiclePoseResolver
         var orientation = Quaternion.Slerp(
             GetOrientation(start.Orientation, start.PitchRadians, start.RollRadians),
             GetOrientation(end.Orientation, end.PitchRadians, end.RollRadians), lookAhead.Amount);
-        var swing = Matrix4x4.CreateRotationZ(vehicle.SwingPosition * (MathF.Tau / 65536.0f));
+        var swing = GetSwingRotation(vehicle.SwingPosition, vehicle.RideId);
         var targetRotation = swing * Matrix4x4.CreateFromQuaternion(orientation);
         var sourceRotation = swing * Matrix4x4.CreateFromQuaternion(GetOrientation(vehicle));
         var localOffset = new Vector3(0.0f, definition.LocalOffset, 0.0f);
@@ -175,7 +182,7 @@ internal sealed class VehiclePoseResolver
             + Vector3.TransformNormal(localOffset, targetRotation) - Vector3.TransformNormal(localOffset, sourceRotation);
     }
 
-    private static bool TryGetSmoothedLookAheadOffset(
+    private bool TryGetSmoothedLookAheadOffset(
         in RctVehicleData vehicle, RideVehicleCarDefinition definition, VehicleLookAheadSnapshot lookAhead,
         TryGetCenterlinePoseDelegate tryGetCenterlinePose, out Vector3 offset)
     {
@@ -187,7 +194,7 @@ internal sealed class VehiclePoseResolver
             || !tryGetCenterlinePose(start, end, lookAhead.Amount, out var target, out var targetFrame))
             return false;
 
-        var swing = Matrix4x4.CreateRotationZ(vehicle.SwingPosition * (MathF.Tau / 65536.0f));
+        var swing = GetSwingRotation(vehicle.SwingPosition, vehicle.RideId);
         var localOffset = new Vector3(0.0f, definition.LocalOffset, 0.0f);
         offset = target - source
             + Vector3.TransformNormal(localOffset, swing * targetFrame.ToRotation())
