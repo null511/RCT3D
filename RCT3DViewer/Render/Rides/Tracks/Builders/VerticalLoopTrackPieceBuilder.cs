@@ -9,6 +9,8 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
 
     public override bool RequiresCompletePiece => true;
 
+    // Lower is the entry/exit handle and upper is the apex handle.
+    public TrackPieceShape? Shape { get; init; }
 
     public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Vertical loop geometry must be built from a complete piece.");
@@ -53,13 +55,15 @@ internal sealed class VerticalLoopTrackPieceBuilder(RctTrackElementType pieceTyp
         var entryChordLength = Vector3.Distance(loopStart, apex);
         var exitChordLength = Vector3.Distance(apex, loopEnd);
         apex.Y += geometry.InvertedAnchorOffset;
+        var shape = Shape ?? TrackPieceShape.GetRuntime(TrackPieceShape.VerticalLoopFileName);
+        shape.Validate();
         var entry = TrackCenterlineGeometry.CreateLoopCurvePoints(
             loopStart, apex, startTangent, -horizontalDirection,
-            entryChordLength * 0.7161f, entryChordLength * 0.2524f, curveSubdivisions,
+            entryChordLength * shape.LowerHandleRatio, entryChordLength * shape.UpperHandleRatio, curveSubdivisions,
             geometry, preferredSide);
         var exit = TrackCenterlineGeometry.CreateLoopCurvePoints(
             apex, loopEnd, -horizontalDirection, endTangent,
-            exitChordLength * 0.2524f, exitChordLength * 0.7161f, curveSubdivisions,
+            exitChordLength * shape.UpperHandleRatio, exitChordLength * shape.LowerHandleRatio, curveSubdivisions,
             geometry, preferredSide);
         var centerline = new List<Vector3>(2 * slopeSubdivisions + 2 * curveSubdivisions + 1);
 

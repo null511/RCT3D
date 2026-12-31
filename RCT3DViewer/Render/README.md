@@ -2,6 +2,8 @@
 
 See [viewer development](../README.md) for builds, or the [quick start](../../README.md) for camera controls.
 
+The development-only [Workshop](../../RCT3DWorkshop/README.md) reuses the Vulkan/ImGui infrastructure and production track builders to edit external piece-shape definitions.
+
 ## Infrastructure ownership
 
 `Program.cs` is the DI composition root. App-lifetime settings, UI, window, Vulkan resources, input, and frame coordination are constructor-injected singletons. Managed construction does not initialize Vulkan or input: the window load event initializes Vulkan/ImGui first, then input. Screens submit typed navigation commands that Renderer processes before image acquisition, so they never depend on Renderer itself.

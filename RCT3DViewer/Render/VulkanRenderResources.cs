@@ -23,6 +23,7 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
     private ModelTextureHeap? modelTextureHeap;
 
     public bool IsInitialized { get; private set; }
+    public bool EnableScenePipelines { get; init; } = true;
     public VulkanDeviceContext? DeviceContext { get; private set; }
     public SwapchainResources? SwapchainResources { get; private set; }
     public CommandPool CommandPool { get; private set; }
@@ -77,38 +78,40 @@ internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
         CreateSyncPrimitives();
 
         sharedUniformBuffers = new UniformBufferResources(DeviceContext, MaxFramesInFlight);
-        deferredPasses = new DeferredRenderTargets(DeviceContext);
-        DeviceContext.DeferredPasses = deferredPasses;
-        modelTextureHeap = new ModelTextureHeap(DeviceContext, CommandPool);
-        InitializeModelPipelines(deferredPasses.GBufferRenderPass, sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
-        var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
-            sharedUniformBuffers.DescriptorSetLayout, null, null);
-        try {
-            waterPipeline.InitializeNormalTexture(CommandPool);
-            waterPipeline.CreatePipeline();
-            DeviceContext.WaterPipeline = waterPipeline;
+        if (EnableScenePipelines) {
+            deferredPasses = new DeferredRenderTargets(DeviceContext);
+            DeviceContext.DeferredPasses = deferredPasses;
+            modelTextureHeap = new ModelTextureHeap(DeviceContext, CommandPool);
+            InitializeModelPipelines(deferredPasses.GBufferRenderPass, sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
+            var waterPipeline = new WaterGraphicsResources(DeviceContext, deferredPasses.WaterRenderPass,
+                sharedUniformBuffers.DescriptorSetLayout, null, null);
+            try {
+                waterPipeline.InitializeNormalTexture(CommandPool);
+                waterPipeline.CreatePipeline();
+                DeviceContext.WaterPipeline = waterPipeline;
+            }
+            catch {
+                waterPipeline.Dispose();
+                throw;
+            }
+            DeviceContext.TerrainPipelines = new TerrainPipelineLibrary(DeviceContext, deferredPasses.GBufferRenderPass,
+                sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
+            shadowPass = new ShadowRenderTargets(DeviceContext, deferredPasses.DepthFormat);
+            DeviceContext.ShadowPass = shadowPass;
+            shadowPipelines = new ShadowGraphicsResources(DeviceContext, shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout,
+                modelTextureHeap.DescriptorSetLayout, modelTextureHeap.SamplerDescriptorSetLayout,
+                DeviceContext.TerrainPipelines.Get("pathStructure").TextureDescriptorSetLayout);
+            DeviceContext.ShadowPipelines = shadowPipelines;
+            if (DeviceContext.SupportsPathTextureNonUniformIndexing)
+                DeviceContext.PathSurfacePipeline = new PathSurfaceGraphicsResources(DeviceContext, deferredPasses.GBufferRenderPass,
+                    shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout);
+            DeviceContext.PeepPipeline = new PeepBillboardRenderer(DeviceContext, deferredPasses.GBufferRenderPass, shadowPass.RenderPass,
+                sharedUniformBuffers.DescriptorSetLayout, CommandPool, MaxFramesInFlight, true);
+            computePipelines = new ComputePipelineLibrary(DeviceContext, sharedUniformBuffers.DescriptorSetLayout);
+            DeviceContext.ComputePipelines = computePipelines;
+            finalPipeline = new FullscreenPassResources(DeviceContext, RenderPass, "post/final", sharedUniformBuffers.DescriptorSetLayout, 1);
+            DeviceContext.FinalPipeline = finalPipeline;
         }
-        catch {
-            waterPipeline.Dispose();
-            throw;
-        }
-        DeviceContext.TerrainPipelines = new TerrainPipelineLibrary(DeviceContext, deferredPasses.GBufferRenderPass,
-            sharedUniformBuffers.DescriptorSetLayout, modelTextureHeap);
-        shadowPass = new ShadowRenderTargets(DeviceContext, deferredPasses.DepthFormat);
-        DeviceContext.ShadowPass = shadowPass;
-        shadowPipelines = new ShadowGraphicsResources(DeviceContext, shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout,
-            modelTextureHeap.DescriptorSetLayout, modelTextureHeap.SamplerDescriptorSetLayout,
-            DeviceContext.TerrainPipelines.Get("pathStructure").TextureDescriptorSetLayout);
-        DeviceContext.ShadowPipelines = shadowPipelines;
-        if (DeviceContext.SupportsPathTextureNonUniformIndexing)
-            DeviceContext.PathSurfacePipeline = new PathSurfaceGraphicsResources(DeviceContext, deferredPasses.GBufferRenderPass,
-                shadowPass.RenderPass, sharedUniformBuffers.DescriptorSetLayout);
-        DeviceContext.PeepPipeline = new PeepBillboardRenderer(DeviceContext, deferredPasses.GBufferRenderPass, shadowPass.RenderPass,
-            sharedUniformBuffers.DescriptorSetLayout, CommandPool, MaxFramesInFlight, true);
-        computePipelines = new ComputePipelineLibrary(DeviceContext, sharedUniformBuffers.DescriptorSetLayout);
-        DeviceContext.ComputePipelines = computePipelines;
-        finalPipeline = new FullscreenPassResources(DeviceContext, RenderPass, "post/final", sharedUniformBuffers.DescriptorSetLayout, 1);
-        DeviceContext.FinalPipeline = finalPipeline;
 
         ImGuiRenderer = new ImGuiVulkanRenderer(Vk!, DeviceContext.PhysicalDevice, LogicalDevice, GraphicsQueue, RenderPass, CommandPool,
             DeviceContext.Shaders, SwapchainImages.Length);

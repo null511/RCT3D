@@ -13,7 +13,11 @@ internal class CurveTrackPieceBuilder(RctTrackElementType pieceType) : TrackPiec
     protected virtual float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) => 0.0f;
     protected virtual float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) => 0.0f;
     protected virtual bool SmoothRollTransition => false;
-    protected virtual float GetControlLength(Vector3 start, Vector3 end) => Vector3.Distance(start, end) * 0.4f;
+    protected virtual (float Start, float End) GetControlLengths(Vector3 start, Vector3 end)
+    {
+        var length = Vector3.Distance(start, end) * 0.4f;
+        return (length, length);
+    }
     protected virtual int GetSubdivisions(int trackCount, int lod) => trackCount * TrackLod.SubdivisionsPerTile(lod);
 
     public override void AddPiece(ReadOnlySpan<RctTrackElementData> tracks, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> paletteEntries, int lod)
@@ -42,7 +46,7 @@ internal class CurveTrackPieceBuilder(RctTrackElementType pieceType) : TrackPiec
         var endPitch = TrackCenterlineGeometry.GetPitchSlope(PieceType, atStart: false);
         var pitchedStartDirection = Vector3.Normalize(startDirection + Vector3.UnitY * startPitch);
         var pitchedEndDirection = Vector3.Normalize(endDirection + Vector3.UnitY * endPitch);
-        var controlLength = GetControlLength(start, end);
+        var controlLengths = GetControlLengths(start, end);
         var rollBegin = GetRollBegin(first, geometry.TrackBankAngleDegrees);
         var rollEnd = GetRollEnd(first, geometry.TrackBankAngleDegrees);
         if (MathF.Abs(rollBegin) > MathF.PI / 2.0f)
@@ -50,7 +54,7 @@ internal class CurveTrackPieceBuilder(RctTrackElementType pieceType) : TrackPiec
         if (MathF.Abs(rollEnd) > MathF.PI / 2.0f)
             end.Y += geometry.InvertedAnchorOffset;
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(start, end, pitchedStartDirection, pitchedEndDirection,
-            controlLength, GetSubdivisions(tracks.Length, lod));
+            controlLengths.Start, controlLengths.End, GetSubdivisions(tracks.Length, lod));
 
         TrackCenterlineGeometry.AddParts(first, geometry, points, partGenerators, paletteEntries, lod,
             rollBegin, rollEnd,
@@ -89,6 +93,24 @@ internal sealed class CorkscrewTrackPieceBuilder(RctTrackElementType pieceType) 
         or RctTrackElementType.LeftLargeCorkscrewDown
         ? HalfTwist
         : -HalfTwist;
+    private bool IsLarge => PieceType is RctTrackElementType.LeftLargeCorkscrewUp
+        or RctTrackElementType.RightLargeCorkscrewUp
+        or RctTrackElementType.LeftLargeCorkscrewDown
+        or RctTrackElementType.RightLargeCorkscrewDown;
+
+    public TrackPieceShape? Shape { get; init; }
+
+    protected override (float Start, float End) GetControlLengths(Vector3 start, Vector3 end)
+    {
+        var shape = Shape ?? TrackPieceShape.GetRuntime(IsLarge
+            ? TrackPieceShape.LargeCorkscrewFileName
+            : TrackPieceShape.CorkscrewFileName);
+        shape.Validate();
+        var chordLength = Vector3.Distance(start, end);
+        var lower = chordLength * shape.LowerHandleRatio;
+        var upper = chordLength * shape.UpperHandleRatio;
+        return IsUp ? (lower, upper) : (upper, lower);
+    }
 
     protected override float GetRollBegin(in RctTrackElementData track, float bankAngleDegrees) => IsUp ? 0.0f : SignedHalfTwist;
     protected override float GetRollEnd(in RctTrackElementData track, float bankAngleDegrees) => IsUp ? SignedHalfTwist : 0.0f;

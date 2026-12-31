@@ -7,6 +7,8 @@ internal sealed class QuarterLoopTrackPieceBuilder(RctTrackElementType pieceType
 {
     public override bool RequiresCompletePiece => true;
 
+    public TrackPieceShape? Shape { get; init; }
+
     public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Quarter-loop geometry must be built from a complete piece.");
 
@@ -47,8 +49,13 @@ internal sealed class QuarterLoopTrackPieceBuilder(RctTrackElementType pieceType
         var preferredSide = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, startDirection));
         if (startsInvertedFlat)
             preferredSide = -preferredSide;
+        var shape = Shape ?? TrackPieceShape.GetRuntime(TrackPieceShape.QuarterLoopFileName);
+        shape.Validate();
+        var chordLength = Vector3.Distance(start, end);
+        var lower = chordLength * shape.LowerHandleRatio;
+        var upper = chordLength * shape.UpperHandleRatio;
         var points = TrackCenterlineGeometry.CreateCubicCurvePoints(
-            start, end, startTangent, endTangent, Vector3.Distance(start, end) * 0.4f,
+            start, end, startTangent, endTangent, isUp ? lower : upper, isUp ? upper : lower,
             Math.Max(tracks.Length * TrackLod.SubdivisionsPerTile(lod), TrackLod.MinimumSubdivisions(lod, 32)));
 
         TrackCenterlineGeometry.AddVerticallyAlignedParts(first, geometry, points, partGenerators, palette, lod,

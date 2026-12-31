@@ -22,6 +22,9 @@
     <BuildDependency Project="ShaderCompiler/ShaderCompiler.csproj" />
     <BuildType Solution="ReleaseLTCG|*" Project="Release" />
   </Project>
+  <Project Path="RCT3DWorkshop/RCT3D-Workshop.csproj">
+    <BuildType Solution="ReleaseLTCG|*" Project="Release" />
+  </Project>
   <Project Path="ShaderCompiler/ShaderCompiler.csproj">
     <BuildType Solution="ReleaseLTCG|*" Project="Release" />
   </Project>

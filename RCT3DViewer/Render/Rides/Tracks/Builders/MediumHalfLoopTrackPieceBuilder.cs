@@ -7,6 +7,8 @@ internal sealed class MediumHalfLoopTrackPieceBuilder(RctTrackElementType pieceT
 {
     public override bool RequiresCompletePiece => true;
 
+    public TrackPieceShape? Shape { get; init; }
+
     public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
         throw new InvalidOperationException("Medium half-loop geometry must be built from a complete piece.");
 
@@ -44,8 +46,10 @@ internal sealed class MediumHalfLoopTrackPieceBuilder(RctTrackElementType pieceT
             preferredSide = -preferredSide;
 
         var chordLength = Vector3.Distance(start, end);
-        var lowerControlLength = chordLength * 0.6071f;
-        var upperControlLength = chordLength * 0.4f;
+        var shape = Shape ?? TrackPieceShape.GetRuntime(TrackPieceShape.MediumHalfLoopFileName);
+        shape.Validate();
+        var lowerControlLength = chordLength * shape.LowerHandleRatio;
+        var upperControlLength = chordLength * shape.UpperHandleRatio;
         if (isUp)
             end.Y += geometry.InvertedAnchorOffset;
         else

@@ -5,6 +5,8 @@ namespace RCT3D.Render.Rides.Tracks.Builders;
 
 internal sealed class LargeHalfLoopTrackPieceBuilder(RctTrackElementType pieceType) : TrackPieceMeshBuilder(pieceType)
 {
+    public TrackPieceShape? Shape { get; init; }
+
     public override bool RequiresCompletePiece => true;
 
     public override void Add(in RctTrackElementData track, TrackMeshGeometry geometry, IReadOnlyList<ITrackPartGenerator> partGenerators, ReadOnlySpan<RctPaletteEntry> palette, int lod) =>
@@ -43,9 +45,11 @@ internal sealed class LargeHalfLoopTrackPieceBuilder(RctTrackElementType pieceTy
         if (!isUp)
             preferredSide = -preferredSide;
 
+        var shape = Shape ?? TrackPieceShape.GetRuntime(TrackPieceShape.LargeHalfLoopFileName);
+        shape.Validate();
         var chordLength = Vector3.Distance(start, end);
-        var lowerControlLength = chordLength * 0.7468f;
-        var upperControlLength = chordLength * 0.3f;
+        var lowerControlLength = chordLength * shape.LowerHandleRatio;
+        var upperControlLength = chordLength * shape.UpperHandleRatio;
         if (isUp)
             end.Y += geometry.InvertedAnchorOffset;
         else

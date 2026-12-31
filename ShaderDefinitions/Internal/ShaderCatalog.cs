@@ -21,7 +21,7 @@ public static class ShaderCatalog
     private static readonly string[] Graphics = [
         "imgui", "object/model", "object/path", "object/pathStructure", "object/peep",
         "object/scenery_translucent", "object/terrain", "object/track", "object/vegetation",
-        "object/vehicle", "object/vehiclePathDebug", "object/water", "post/final",
+        "object/vehicle", "object/vehiclePathDebug", "object/water", "object/workshopTrack", "post/final",
         "shadow/mesh", "shadow/model", "shadow/path", "shadow/pathStructure", "shadow/peep",
         "shadow/vegetation", "weather/rain", "weather/snow"
     ];
