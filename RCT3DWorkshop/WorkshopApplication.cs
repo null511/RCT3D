@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using RCT3D.Interop.Models;
 using RCT3D.Render;
 using RCT3D.Render.Rides;
+using RCT3D.Render.Rides.Definitions;
 using RCT3D.Render.Rides.Tracks;
 using Serilog;
 using Silk.NET.Maths;
@@ -15,7 +16,7 @@ using Silk.NET.Windowing;
 
 namespace RCT3D.Workshop;
 
-internal sealed class WorkshopApplication : IDisposable
+internal sealed partial class WorkshopApplication : IDisposable
 {
     private readonly IWindow window;
     private readonly VulkanRenderResources resources;
@@ -47,7 +48,7 @@ internal sealed class WorkshopApplication : IDisposable
     private Action? discardAction;
 
     private TrackPartDocument Document => documents[partIndex];
-    private bool IsDirty => documents.Any(document => document.IsDirty);
+    private bool IsDirty => rideDocument.IsDirty || documents.Any(document => document.IsDirty);
 
     public WorkshopApplication()
     {
@@ -105,7 +106,10 @@ internal sealed class WorkshopApplication : IDisposable
             var loaded = TrackPart.All.Select(part => new TrackPartDocument(part)).ToArray();
             foreach (var document in loaded)
                 document.Load(root);
+            var loadedRide = new RideProfileDocument();
+            loadedRide.Load(root);
             documents = loaded;
+            rideDocument = loadedRide;
             repository = root;
             status = "Loaded repository source definitions.";
             rebuild = true;
@@ -163,16 +167,19 @@ internal sealed class WorkshopApplication : IDisposable
         ImGui.Separator();
         if (editor == 0) {
             ImGui.TextUnformatted("Development tools");
-            if (ImGui.Button("Ride Editor", new Vector2(260, 45))) editor = 1;
-            ImGui.TextUnformatted("Track profiles, braces and stations (not implemented)");
-            if (ImGui.Button("Track Editor", new Vector2(260, 45))) editor = 2;
+            if (ImGui.Button("Ride Editor", new Vector2(260, 45))) OpenEditor(1);
+            ImGui.TextUnformatted("Ride rail profiles (braces and stations not implemented)");
+            if (ImGui.Button("Track Editor", new Vector2(260, 45))) OpenEditor(2);
             ImGui.TextUnformatted("Track piece shapes and handle lengths");
             if (ImGui.Button("Vehicle Editor", new Vector2(260, 45))) editor = 3;
             ImGui.TextUnformatted("Vehicle seats and lights (not implemented)");
-            if (IsDirty) ImGui.TextUnformatted("Track Editor has unsaved edits.");
+            if (IsDirty) ImGui.TextUnformatted("There are unsaved edits.");
         }
-        else if (editor != 2) {
-            ImGui.TextUnformatted(editor == 1 ? "Ride Editor - not implemented" : "Vehicle Editor - not implemented");
+        else if (editor == 1) {
+            DrawRideEditor();
+        }
+        else if (editor == 3) {
+            ImGui.TextUnformatted("Vehicle Editor - not implemented");
         }
         else {
             DrawTrackEditor();
@@ -182,7 +189,7 @@ internal sealed class WorkshopApplication : IDisposable
             openDiscardPopup = false;
         }
         if (ImGui.BeginPopupModal("Discard unsaved edits?", ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextUnformatted("Reloading will discard your unsaved handle changes.");
+            ImGui.TextUnformatted("Reloading will discard your unsaved changes.");
             if (ImGui.Button("Discard and reload")) {
                 discardAction?.Invoke();
                 discardAction = null;
@@ -257,6 +264,50 @@ internal sealed class WorkshopApplication : IDisposable
         }
         ImGui.EndChild();
         ImGui.SameLine();
+        DrawPreviewPanel();
+        if (rebuild && Document.Edited is { } shape) {
+            RebuildPreview((out int count) => TrackPreview.Build(Document.Part, shape, Document.Part.Variants[variant],
+                GetPreviewRide(rides[rideIndex]), out count));
+        }
+    }
+
+    private void OpenEditor(int target)
+    {
+        editor = target;
+        rebuild = true;
+        framePreview = true;
+        previewReady = false;
+        error = null;
+    }
+
+    // Uses the Ride Editor's in-memory profile, never the build output copy.
+    private TrackRideConfiguration GetPreviewRide(TrackRideConfiguration ride) =>
+        ride.RideType == RctRideType.CorkscrewRollerCoaster && rideDocument.Edited is { } profile
+            ? new CorkscrewRollerCoaster { RailProfile = profile }.Build()
+            : ride;
+
+    private delegate TrackMeshData PreviewBuilder(out int triangleCount);
+
+    private void RebuildPreview(PreviewBuilder build)
+    {
+        rebuild = false;
+        previewReady = false;
+        try {
+            var mesh = build(out triangles);
+            preview.Upload(mesh, framePreview);
+            framePreview = false;
+            previewReady = true;
+            if (error?.StartsWith("Preview: ", StringComparison.Ordinal) == true) error = null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or ArithmeticException) {
+            triangles = 0;
+            Log.Error(ex, "Failed to rebuild Workshop preview");
+            error = "Preview: " + ex.Message;
+        }
+    }
+
+    private void DrawPreviewPanel()
+    {
         ImGui.BeginChild("Preview", Vector2.Zero, ImGuiChildFlags.None, ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar);
         previewPosition = ImGui.GetCursorScreenPos();
         previewSize = Vector2.Max(ImGui.GetContentRegionAvail(), Vector2.One);
@@ -267,28 +318,12 @@ internal sealed class WorkshopApplication : IDisposable
             preview.Navigate(drag, ImGui.IsMouseDown(ImGuiMouseButton.Right), ImGui.IsItemHovered() ? io.MouseWheel : 0);
         }
         ImGui.EndChild();
-        if (rebuild && Document.Edited is { } shape) {
-            rebuild = false;
-            previewReady = false;
-            try {
-                var mesh = TrackPreview.Build(Document.Part, shape, Document.Part.Variants[variant], rides[rideIndex], out triangles);
-                preview.Upload(mesh, framePreview);
-                framePreview = false;
-                previewReady = true;
-                if (error?.StartsWith("Preview: ", StringComparison.Ordinal) == true) error = null;
-            }
-            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or ArithmeticException) {
-                triangles = 0;
-                Log.Error(ex, "Failed to rebuild Workshop preview");
-                error = "Preview: " + ex.Message;
-            }
-        }
     }
 
     private void Draw(CommandBuffer commandBuffer, uint frame)
     {
-        if (editor == 2 && previewReady)
-            preview.Draw(commandBuffer, frame, previewPosition, previewSize, wireframe);
+        if (editor is 1 or 2 && previewReady)
+            preview.Draw(commandBuffer, frame, previewPosition, previewSize, wireframe, showGrid: editor == 1);
     }
 
     public void Dispose()

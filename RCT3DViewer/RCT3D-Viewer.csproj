@@ -42,6 +42,7 @@
     <ProjectReference Include="..\ShaderDefinitions\ShaderDefinitions.csproj" />
     <InternalsVisibleTo Include="RCT3D-Workshop" />
     <Content Include="Content\TrackPieces\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Content\Rides\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="CompileShadersAtBuildTime" BeforeTargets="AssignTargetPaths">

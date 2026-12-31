@@ -14,9 +14,21 @@ The viewer project reference uses its existing shader and native-adapter build r
 
 ## Editors
 
-- **Ride Editor**: placeholder for track profiles, braces and stations.
+- **Ride Editor**: rail profile editing for the Corkscrew coaster; braces and stations are not editable yet.
 - **Track Editor**: loop and corkscrew handle editing with live preview.
 - **Vehicle Editor**: placeholder for vehicle seats and lights.
+
+## Ride Editor
+
+Edits the Corkscrew coaster's rail cross-section, stored in `RCT3DViewer/Content/Rides/corkscrew-roller-coaster.json`. Each of the three LODs has its own shape list; **Copy from LOD 0** replaces the current one.
+
+- **Shapes** are circles (center, radius, segments) or boxes (center, width, height), swept along the track.
+- Each shape has a color slot or fixed color, roughness, metalness, **Mirror** (adds a copy reflected across X = 0) and **Chain lift only**.
+- **Canvas**: drag a shape to move it, drag the yellow square to resize, right-drag to pan and scroll to zoom. **Snap** applies to dragging. +X is to the right when looking along the track, matching the preview's **Along track** view.
+- **Preview**: a flat piece or any Track Editor piece, at the edited LOD, optionally with a chain lift. A 3×3 grid marks one world tile at the model origin. Ride centerline height offsets are not applied in the preview.
+
+
+Braces stay in C# (`ArrowTubularTrack`) and do not follow rails which you move. Other rides, including the Hypercoaster which shares that C# file, are unaffected. Saving, reloading and runtime copies work as described under [Source content and saving](#source-content-and-saving).
 
 ## Track Editor
 

@@ -10,6 +10,7 @@ namespace RCT3D.Workshop;
 internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : IDisposable
 {
     private TerrainGraphicsResources? graphics;
+    private TerrainGraphicsResources? grid;
     private Vector3 target;
     private Vector3 meshCenter;
     private float radius = 15;
@@ -25,6 +26,36 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
             shaderNameOverride: Path.Combine("object", "workshopTrack"),
             createWireframePipeline: true, colorAttachmentCount: 1, useTrackVertexColor: true);
         graphics.CreatePipeline();
+
+        grid = new TerrainGraphicsResources(resources.DeviceContext!, resources.RenderPass,
+            resources.UniformBuffers.DescriptorSetLayout,
+            new MaterialTextureArrayData(1, 1, 1, [255, 255, 255, 255], null, null),
+            shaderNameOverride: Path.Combine("object", "workshopTrack"),
+            colorAttachmentCount: 1, useTrackVertexColor: true, topology: PrimitiveTopology.LineList);
+        grid.CreatePipeline();
+        grid.UploadMesh(BuildGrid());
+    }
+
+    // One world tile centered on the model origin.
+    private static TrackMeshData BuildGrid()
+    {
+        const int cells = 3;
+        const float minimum = -WorldUnits.TileSize / 2;
+        const float maximum = WorldUnits.TileSize / 2;
+        const float height = 0;
+        var color = new TrackRgba8(110, 110, 110, 255);
+
+        var vertices = new List<TrackVertex>();
+        for (var i = 0; i <= cells; i++) {
+            var offset = minimum + i * WorldUnits.TileSize / cells;
+            vertices.Add(new TrackVertex(new Vector3(offset, height, minimum), Vector3.UnitY, color, 255, 0));
+            vertices.Add(new TrackVertex(new Vector3(offset, height, maximum), Vector3.UnitY, color, 255, 0));
+            vertices.Add(new TrackVertex(new Vector3(minimum, height, offset), Vector3.UnitY, color, 255, 0));
+            vertices.Add(new TrackVertex(new Vector3(maximum, height, offset), Vector3.UnitY, color, 255, 0));
+        }
+
+        var indices = Enumerable.Range(0, vertices.Count).Select(index => (uint)index).ToArray();
+        return new TrackMeshData(vertices.ToArray(), indices, []);
     }
 
     public void Upload(TrackMeshData mesh, bool frame)
@@ -58,6 +89,13 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         pitch = 0;
     }
 
+    // Preview pieces start heading toward -X, so this looks along the direction of travel.
+    public void TravelView()
+    {
+        yaw = MathF.PI / 2;
+        pitch = 0;
+    }
+
     public void Navigate(Vector2 drag, bool pan, float wheel)
     {
         if (pan) {
@@ -72,7 +110,7 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         distance = Math.Clamp(distance * MathF.Exp(-wheel * 0.12f), radius * 0.15f, radius * 20);
     }
 
-    public void Draw(CommandBuffer commandBuffer, uint currentFrame, Vector2 position, Vector2 size, bool wireframe)
+    public void Draw(CommandBuffer commandBuffer, uint currentFrame, Vector2 position, Vector2 size, bool wireframe, bool showGrid)
     {
         position = Vector2.Max(position, Vector2.Zero);
         size = Vector2.Min(size, new Vector2(resources.SwapchainExtent.Width, resources.SwapchainExtent.Height) - position);
@@ -99,6 +137,14 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertices, in offset);
         vk.CmdBindIndexBuffer(commandBuffer, graphics.IndexBuffer, 0, IndexType.Uint32);
         vk.CmdDrawIndexed(commandBuffer, graphics.IndexCount, 1, 0, 0, 0);
+
+        if (!showGrid) return;
+        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, grid!.Pipeline);
+        vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, grid.PipelineLayout, 0, 1, in uniforms, 0, null);
+        var floorVertices = grid.VertexBuffer;
+        vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in floorVertices, in offset);
+        vk.CmdBindIndexBuffer(commandBuffer, grid.IndexBuffer, 0, IndexType.Uint32);
+        vk.CmdDrawIndexed(commandBuffer, grid.IndexCount, 1, 0, 0, 0);
     }
 
     private void WaitIdle()
@@ -114,5 +160,7 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         WaitIdle();
         graphics.Dispose();
         graphics = null;
+        grid?.Dispose();
+        grid = null;
     }
 }

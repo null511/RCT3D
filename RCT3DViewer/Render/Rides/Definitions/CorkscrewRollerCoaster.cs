@@ -7,6 +7,8 @@ namespace RCT3D.Render.Rides.Definitions;
 
 internal class CorkscrewRollerCoaster : RideDefinition
 {
+    public RideRailProfile? RailProfile { get; init; }
+
     public CorkscrewRollerCoaster() : base(RctRideType.CorkscrewRollerCoaster)
     {
         SmoothMovement = true;
@@ -24,6 +26,11 @@ internal class CorkscrewRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return ArrowTubularTrack.Build(track, lod);
+        // Braces come from the shared definition; rails come from this ride's own data.
+        var part = ArrowTubularTrack.Build(track, lod);
+        var rails = RailProfile ?? RideRailProfile.GetRuntime(RideRailProfile.CorkscrewRollerCoasterFileName);
+        part.RailProfiles.Clear();
+        rails.Append(part, lod, track.HasChainLift != 0);
+        return part;
     }
 }

@@ -1,47 +1,80 @@
+using System.Numerics;
 using RCT3D.Interop.Models;
+using RCT3D.Render;
 using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Tracks;
+using RCT3D.Render.Rides.Tracks.Builders;
 
 namespace RCT3D.Workshop;
 
 internal static class TrackPreview
 {
+    // Track data cannot hold negative heights, so pieces are built here and moved back to the origin.
+    private const int BuildTile = 8;
+    private const int BuildHeight = 64;
+
     private static readonly RctPaletteEntry[] palette = [
         new() { Red = 220, Green = 100, Blue = 45, Alpha = 255 },
         new() { Red = 220, Green = 230, Blue = 240, Alpha = 255 },
     ];
 
     public static TrackMeshData Build(TrackPart part, TrackPieceShape shape, TrackVariant variant,
-        TrackRideConfiguration ride, out int triangles)
+        TrackRideConfiguration ride, out int triangles, int lod = 0, bool chainLift = false)
     {
         shape.Validate();
-        var tracks = CreatePiece(variant, ride.RideType);
-        var geometry = new TrackMeshGeometry {
-            CenterlineVerticalOffset = ride.CenterlineVerticalOffset,
-            InvertedAnchorHeightOffset = ride.InvertedAnchorHeightOffset,
-        };
-        geometry.SetVerticalOffset(ride.CenterlineHeightOffset);
+        var tracks = CreatePiece(variant, ride.RideType, chainLift);
+        return Build(part.CreateBuilder(tracks[0].Part, shape), tracks, ride, lod, out triangles);
+    }
+
+    public static TrackMeshData BuildFlat(TrackRideConfiguration ride, out int triangles, int lod, bool chainLift)
+    {
+        RctTrackElementData[] tracks = [
+            new() {
+                TileX = BuildTile,
+                TileY = BuildTile,
+                BaseHeight = BuildHeight,
+                Part = RctTrackElementType.Flat,
+                SequenceCount = 1,
+                RideType = ride.RideType,
+                HasChainLift = chainLift ? (byte)1 : (byte)0,
+                MainPaletteIndex = 0,
+                AdditionalPaletteIndex = 1,
+            },
+        ];
+        return Build(new StraightTrackPieceBuilder(RctTrackElementType.Flat), tracks, ride, lod, out triangles);
+    }
+
+    private static TrackMeshData Build(TrackPieceMeshBuilder builder, RctTrackElementData[] tracks,
+        TrackRideConfiguration ride, int lod, out int triangles)
+    {
+        // Ride height offsets are left out so the mesh can be measured against the model origin.
+        var geometry = new TrackMeshGeometry();
         geometry.SetTrackBankAngleDegrees(ride.TrackBankAngleDegrees);
-        var builder = part.CreateBuilder(tracks[0].Part, shape);
-        builder.AddPiece(tracks, geometry, ride.PartGenerators, palette, 0);
+        builder.AddPiece(tracks, geometry, ride.PartGenerators, palette, lod);
         var mesh = geometry.Build();
         triangles = mesh.Indices.Length / 3;
         if (triangles == 0)
-            throw new InvalidDataException($"The {part.Name} piece produced no preview geometry.");
+            throw new InvalidDataException("The piece produced no preview geometry.");
+
+        // The model origin is the center of the first tile at its base height.
+        var tileCenter = (BuildTile + 0.5f) * WorldUnits.TileSize;
+        var origin = new Vector3(tileCenter, BuildHeight * WorldUnits.HeightPerBaseUnit, tileCenter);
+        for (var i = 0; i < mesh.Vertices.Length; i++)
+            mesh.Vertices[i].Position -= origin;
 
         return mesh;
     }
 
-    private static RctTrackElementData[] CreatePiece(TrackVariant variant, RctRideType rideType)
+    private static RctTrackElementData[] CreatePiece(TrackVariant variant, RctRideType rideType, bool chainLift)
     {
         var clearances = variant.Clearances;
 
         // Matches the adapter's /32 tile and /8 height conversion, relative to the first sequence.
         var origin = clearances[0];
         return clearances.Select((p, index) => new RctTrackElementData {
-            TileX = 8 + p.X / 32,
-            TileY = 8 + p.Y / 32,
-            BaseHeight = checked((byte)(64 + p.Z / 8)),
+            TileX = BuildTile + p.X / 32,
+            TileY = BuildTile + p.Y / 32,
+            BaseHeight = checked((byte)(BuildHeight + p.Z / 8)),
             Part = variant.Type,
             Sequence = (byte)index,
             SequenceCount = (byte)clearances.Length,
@@ -53,6 +86,7 @@ internal static class TrackPreview
             SplineZBegin = checked((sbyte)(-origin.Z / 8)),
             SplineZEnd = checked((sbyte)((variant.EndZ - origin.Z) / 8)),
             RideType = rideType,
+            HasChainLift = chainLift ? (byte)1 : (byte)0,
             MainPaletteIndex = 0,
             AdditionalPaletteIndex = 1,
         }).ToArray();
