@@ -12,6 +12,8 @@ internal sealed class TrackPartDocument(TrackPart part)
     public TrackPieceShape? Edited { get; set; }
     public bool IsDirty => Edited is not null && Edited != saved;
 
+    public void DiscardChanges() => Edited = saved;
+
     public void Load(string repository)
     {
         var path = Path.Combine(repository, "RCT3DViewer", "Content", "TrackPieces", Part.FileName);

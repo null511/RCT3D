@@ -12,6 +12,10 @@ internal sealed class RideProfileDocument
     public RideRailProfile? Edited { get; set; }
     public bool IsDirty => Edited is not null && Edited.Serialize() != savedState;
 
+    public void DiscardChanges()
+    {
+        Edited = savedState is null ? null : RideRailProfile.Parse(savedState);
+    }
 
     public void Load(string repository)
     {

@@ -41,13 +41,20 @@ internal sealed partial class WorkshopApplication
         var trackNames = trackOrder.Select(index => rideDocuments[index].Definition.Name + (rideDocuments[index].IsDirty ? " *" : "")).ToArray();
         var selectedTrack = Array.IndexOf(trackOrder, trackDefinitionIndex);
         if (ImGui.Combo("Track", ref selectedTrack, trackNames, trackNames.Length)) {
-            trackDefinitionIndex = trackOrder[selectedTrack];
-            selectedShape = 0;
-            selectedPoint = 0;
-            canvasDrag = CanvasDrag.None;
-            rebuild = true;
-            framePreview = true;
-            previewReady = false;
+            var target = trackOrder[selectedTrack];
+            if (target != trackDefinitionIndex) RequestDiscard(rideDocument.IsDirty, () => {
+                rideDocument.DiscardChanges();
+                trackDefinitionIndex = target;
+                selectedShape = 0;
+                selectedPoint = 0;
+                profileVariant = null;
+                variantSelectionProfile = null;
+                canvasDrag = CanvasDrag.None;
+                ResetHistory();
+                rebuild = true;
+                framePreview = true;
+                previewReady = false;
+            });
         }
         if (rideDocument.Edited is { } profile) {
             if (rideDocument.SourcePath is { } sourcePath) ImGui.TextWrapped(sourcePath);
@@ -218,6 +225,7 @@ internal sealed partial class WorkshopApplication
         if (ImGui.Combo("Preview LOD", ref editLod, names, names.Length)) {
             canvasDrag = CanvasDrag.None;
             braceDragView = braceMarqueeView = -1;
+            braceDragAxis = 0;
             braceDragOrigins.Clear();
             rebuild = true;
         }

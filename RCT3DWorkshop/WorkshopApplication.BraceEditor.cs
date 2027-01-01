@@ -22,6 +22,41 @@ internal sealed partial class WorkshopApplication
     private int braceMarqueeView = -1;
     private Vector2 braceMarqueeStart;
     private bool braceMarqueeAdd;
+    private int braceDragAxis;
+    private Vector3 braceDragAnchor;
+    private bool openBraceMeshPopup;
+    private int newBraceShape;
+    private Vector3 newBraceSize = new(0.3f, 0.2f, 0.1f);
+    private Vector3 newBracePosition;
+    private int newBraceEdges = 8;
+    private string newBraceName = "";
+
+    private bool CanSelectBraceVertices => editor == 1 && rideEditMode == 1 &&
+        rideDocument.Edited?.Braces is { } braces && braceMeshIndex >= 0 && braceMeshIndex < braces.Meshes.Count;
+
+    private void SetBraceVertexSelection(bool all)
+    {
+        if (!CanSelectBraceVertices) return;
+        var mesh = rideDocument.Edited!.Braces!.Meshes[braceMeshIndex];
+        if (!ReferenceEquals(braceSelectionMesh, mesh)) ResetBraceSelection(mesh);
+        braceSelectedVertices.Clear();
+        braceDragOrigins.Clear();
+        braceDragView = braceMarqueeView = -1;
+        braceDragAxis = 0;
+        if (all) {
+            for (var i = 0; i < mesh.Vertices.Count; i++) braceSelectedVertices.Add(i);
+            braceVertexIndex = Math.Clamp(braceVertexIndex, 0, Math.Max(0, mesh.Vertices.Count - 1));
+        }
+    }
+
+    private void HandleBraceSelectionShortcut()
+    {
+        var io = ImGui.GetIO();
+        if (io.KeyCtrl && !io.WantTextInput && !ImGui.IsAnyItemActive() && discardAction is null &&
+            !openDiscardPopup && !openRepositoryPopup && !openBraceMeshPopup &&
+            !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel) && ImGui.IsKeyPressed(ImGuiKey.A, false))
+            SetBraceVertexSelection(true);
+    }
 
     private void SelectBraceVertex(int index, bool add = false)
     {
@@ -36,6 +71,7 @@ internal sealed partial class WorkshopApplication
         braceSelectedVertices.Clear();
         braceDragOrigins.Clear();
         braceDragView = braceMarqueeView = -1;
+        braceDragAxis = 0;
         if (mesh is not null && mesh.Vertices.Count > 0) {
             braceVertexIndex = Math.Clamp(braceVertexIndex, 0, mesh.Vertices.Count - 1);
             braceSelectedVertices.Add(braceVertexIndex);
@@ -68,7 +104,8 @@ internal sealed partial class WorkshopApplication
         for (var i = 0; i < brace.Meshes.Count; i++) {
             var mesh = brace.Meshes[i];
             ImGui.PushID(i);
-            if (ImGui.Selectable($"Mesh {i + 1} ({mesh.Triangles.Count} triangles)##brace", i == braceMeshIndex,
+            var name = string.IsNullOrWhiteSpace(mesh.Name) ? $"Mesh {i + 1}" : mesh.Name;
+            if (ImGui.Selectable($"{name} ({mesh.Triangles.Count} triangles)##brace", i == braceMeshIndex,
                     ImGuiSelectableFlags.None, new Vector2(MathF.Max(1, ImGui.GetContentRegionAvail().X - 135), 0)) && i != braceMeshIndex) {
                 braceMeshIndex = i;
                 braceVertexIndex = braceTriangleIndex = 0;
@@ -79,18 +116,9 @@ internal sealed partial class WorkshopApplication
             ImGui.PopID();
         }
         ImGui.EndChild();
-        if (ImGui.Button("Add mesh")) {
-            brace.Meshes.Add(new BraceMesh());
-            braceMeshIndex = brace.Meshes.Count - 1;
-            braceVertexIndex = braceTriangleIndex = 0;
-            rebuild = true;
-        }
-        ImGui.SameLine();
-        if (ImGui.Button("Add box mesh")) {
-            brace.Meshes.Add(CreateBraceBox());
-            braceMeshIndex = brace.Meshes.Count - 1;
-            braceVertexIndex = braceTriangleIndex = 0;
-            rebuild = true;
+        if (ImGui.Button("Add Mesh")) {
+            newBraceName = $"Mesh {brace.Meshes.Count + 1}";
+            openBraceMeshPopup = true;
         }
         ImGui.BeginDisabled(brace.Meshes.Count == 0);
         if (ImGui.Button("Duplicate mesh")) {
@@ -111,18 +139,19 @@ internal sealed partial class WorkshopApplication
         if (selectedMesh is not null) DrawBraceMeshControls(selectedMesh);
     }
 
-    private static BraceMesh CreateBraceBox()
+    private static BraceMesh CreateBraceBox(Vector3 size)
     {
+        var half = size * 0.5f;
         var mesh = new BraceMesh {
             Vertices = [
-                new() { X = -0.15f, Y = -0.1f, Z = 0.05f },
-                new() { X = -0.15f, Y = -0.1f, Z = -0.05f },
-                new() { X = 0.15f, Y = -0.1f, Z = -0.05f },
-                new() { X = 0.15f, Y = -0.1f, Z = 0.05f },
-                new() { X = -0.15f, Y = 0.1f, Z = 0.05f },
-                new() { X = -0.15f, Y = 0.1f, Z = -0.05f },
-                new() { X = 0.15f, Y = 0.1f, Z = -0.05f },
-                new() { X = 0.15f, Y = 0.1f, Z = 0.05f },
+                new() { X = -half.X, Y = -half.Y, Z = half.Z },
+                new() { X = -half.X, Y = -half.Y, Z = -half.Z },
+                new() { X = half.X, Y = -half.Y, Z = -half.Z },
+                new() { X = half.X, Y = -half.Y, Z = half.Z },
+                new() { X = -half.X, Y = half.Y, Z = half.Z },
+                new() { X = -half.X, Y = half.Y, Z = -half.Z },
+                new() { X = half.X, Y = half.Y, Z = -half.Z },
+                new() { X = half.X, Y = half.Y, Z = half.Z },
             ],
         };
         foreach (var (a, b, c, d) in new[] { (0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (3, 7, 6, 2), (0, 4, 7, 3), (1, 2, 6, 5) }) {
@@ -134,6 +163,8 @@ internal sealed partial class WorkshopApplication
 
     private void DrawBraceMeshControls(BraceMesh mesh)
     {
+        var name = mesh.Name ?? $"Mesh {braceMeshIndex + 1}";
+        if (ImGui.InputText("Part name", ref name, 256)) mesh.Name = string.IsNullOrWhiteSpace(name) ? null : name;
         var smooth = mesh.Smooth;
         if (ImGui.Checkbox("Smooth normals", ref smooth)) { mesh.Smooth = smooth; rebuild = true; }
         var chainLiftOnly = mesh.ChainLiftOnly;
@@ -253,7 +284,7 @@ internal sealed partial class WorkshopApplication
         var stepNames = snapSteps.Select(step => step.ToString("0.00")).ToArray();
         ImGui.Combo("##Brace snap step", ref snapIndex, stepNames, stepNames.Length);
         ImGui.SameLine();
-        ImGui.TextUnformatted("Drag vertices or box-select; Shift adds; right-drag pans; scroll zooms.");
+        ImGui.TextUnformatted("Drag axis arrows to constrain; vertices to move freely; box-select; Shift adds.");
         var brace = profile.Braces;
         var mesh = brace is not null && braceMeshIndex < brace.Meshes.Count ? brace.Meshes[braceMeshIndex] : null;
         if (mesh is not null && !VisibleAtLod(mesh.LodLevels, editLod))
@@ -290,10 +321,24 @@ internal sealed partial class WorkshopApplication
             _ => new Vector2(p.X, -p.Y),
         };
         Vector2 Screen(Vector3 p) => origin + Project(p) * braceViewScale;
+        Vector3 SelectionCenter() {
+            var center = Vector3.Zero;
+            if (mesh is not null && braceSelectedVertices.Count > 0) {
+                foreach (var index in braceSelectedVertices) center += mesh.Vertices[index].Position;
+                center /= braceSelectedVertices.Count;
+            }
+            return center;
+        }
+        var gizmoCenter = SelectionCenter();
+        var gizmoOffset = io.MousePos - Screen(gizmoCenter);
+        var hoveredAxis = mesh is not null && braceSelectedVertices.Count > 0 && ImGui.IsItemHovered()
+            ? gizmoOffset.X >= 10 && gizmoOffset.X <= 56 && MathF.Abs(gizmoOffset.Y) <= 6 ? 1
+                : gizmoOffset.Y <= -10 && gizmoOffset.Y >= -56 && MathF.Abs(gizmoOffset.X) <= 6 ? 2 : 0
+            : 0;
         if (mesh is not null && ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
             var nearest = HandlePixels * 2;
             var selected = -1;
-            for (var i = 0; i < mesh.Vertices.Count; i++) {
+            for (var i = 0; hoveredAxis == 0 && i < mesh.Vertices.Count; i++) {
                 var distance = Vector2.Distance(io.MousePos, Screen(mesh.Vertices[i].Position));
                 if (distance < nearest || (distance == nearest && selected >= 0 &&
                     (i == braceVertexIndex || (braceSelectedVertices.Contains(i) && !braceSelectedVertices.Contains(selected))))) {
@@ -301,9 +346,13 @@ internal sealed partial class WorkshopApplication
                     selected = i;
                 }
             }
-            if (selected >= 0) {
-                if (!braceSelectedVertices.Contains(selected)) SelectBraceVertex(selected, io.KeyShift);
-                else braceVertexIndex = selected;
+            if (hoveredAxis != 0 || selected >= 0) {
+                if (hoveredAxis == 0) {
+                    if (!braceSelectedVertices.Contains(selected)) SelectBraceVertex(selected, io.KeyShift);
+                    else braceVertexIndex = selected;
+                }
+                braceDragAxis = hoveredAxis;
+                braceDragAnchor = hoveredAxis == 0 ? mesh.Vertices[braceVertexIndex].Position : gizmoCenter;
                 braceDragOrigins.Clear();
                 foreach (var index in braceSelectedVertices) braceDragOrigins[index] = mesh.Vertices[index].Position;
                 braceDragView = view;
@@ -316,16 +365,17 @@ internal sealed partial class WorkshopApplication
         }
         if (mesh is not null && ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left) && braceDragView == view && io.MouseDelta != Vector2.Zero) {
             var delta = ImGui.GetMouseDragDelta(ImGuiMouseButton.Left, 0) / braceViewScale;
-            var anchor = braceDragOrigins[braceVertexIndex];
+            var anchor = braceDragAnchor;
             float Movement(float original, float amount, Func<Vector3, float> component) {
+                if (amount == 0) return 0;
                 var target = original + amount;
                 if (snap && amount != 0) target = MathF.Round(target / snapSteps[snapIndex]) * snapSteps[snapIndex];
                 var lower = braceDragOrigins.Values.Max(p => -RailShape.MaximumOffset - component(p));
                 var upper = braceDragOrigins.Values.Min(p => RailShape.MaximumOffset - component(p));
                 return Math.Clamp(target - original, lower, upper);
             }
-            var horizontal = view == 0 ? Movement(anchor.Z, delta.X, p => p.Z) : Movement(anchor.X, delta.X, p => p.X);
-            var vertical = view == 1 ? Movement(anchor.Z, -delta.Y, p => p.Z) : Movement(anchor.Y, -delta.Y, p => p.Y);
+            var horizontal = braceDragAxis == 2 ? 0 : view == 0 ? Movement(anchor.Z, delta.X, p => p.Z) : Movement(anchor.X, delta.X, p => p.X);
+            var vertical = braceDragAxis == 1 ? 0 : view == 1 ? Movement(anchor.Z, -delta.Y, p => p.Z) : Movement(anchor.Y, -delta.Y, p => p.Y);
             foreach (var (index, original) in braceDragOrigins) {
                 var p = mesh.Vertices[index];
                 if (view == 0) { p.Z = original.Z + horizontal; p.Y = original.Y + vertical; }
@@ -348,6 +398,7 @@ internal sealed partial class WorkshopApplication
         }
         if (braceDragView == view && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             braceDragView = -1;
+            braceDragAxis = 0;
             braceDragOrigins.Clear();
         }
         var draw = ImGui.GetWindowDrawList();
@@ -404,6 +455,26 @@ internal sealed partial class WorkshopApplication
                     var color = ImGui.GetColorU32(selected ? new Vector4(1, 0.9f, 0.1f, 1) : new Vector4(0.9f, 0.9f, 0.9f, 1));
                     draw.AddCircleFilled(Screen(mesh.Vertices[i].Position), vertexPass == 2 ? 5 : 4, color);
                 }
+            }
+        }
+        if (mesh is not null && braceSelectedVertices.Count > 0 && braceMarqueeView < 0) {
+            var center = Screen(SelectionCenter());
+            var horizontalAxis = view == 0 ? "Z" : "X";
+            var verticalAxis = view == 1 ? "Z" : "Y";
+            for (var axisIndex = 1; axisIndex <= 2; axisIndex++) {
+                var direction = axisIndex == 1 ? Vector2.UnitX : -Vector2.UnitY;
+                var perpendicular = new Vector2(-direction.Y, direction.X);
+                var tip = center + direction * 48;
+                var name = axisIndex == 1 ? horizontalAxis : verticalAxis;
+                var highlighted = braceDragView == view ? braceDragAxis == axisIndex : hoveredAxis == axisIndex;
+                var color = ImGui.GetColorU32(highlighted ? new Vector4(1, 0.9f, 0.1f, 1) : name switch {
+                    "X" => new Vector4(1, 0.3f, 0.3f, 1),
+                    "Y" => new Vector4(0.3f, 1, 0.4f, 1),
+                    _ => new Vector4(0.3f, 0.6f, 1, 1),
+                });
+                draw.AddLine(center + direction * 10, tip, color, 2);
+                draw.AddTriangleFilled(tip + direction * 6, tip - direction * 4 + perpendicular * 5, tip - direction * 4 - perpendicular * 5, color);
+                draw.AddText(center + direction * 64 - new Vector2(4, 7), color, name);
             }
         }
         if (braceMarqueeView == view) {

@@ -97,7 +97,8 @@ internal sealed partial class WorkshopApplication
     {
         var io = ImGui.GetIO();
         if (!io.KeyCtrl || io.WantTextInput || ImGui.IsAnyItemActive() || discardAction is not null ||
-            openDiscardPopup || openRepositoryPopup || ImGui.IsPopupOpen("Repository source")) return;
+            openDiscardPopup || openRepositoryPopup || openBraceMeshPopup ||
+            ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) ApplyHistory(io.KeyShift);
         else if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) ApplyHistory(true);
     }

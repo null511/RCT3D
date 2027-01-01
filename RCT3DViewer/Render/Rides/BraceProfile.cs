@@ -25,6 +25,7 @@ internal sealed class BraceTriangle
 
 internal sealed class BraceMesh
 {
+    public string? Name { get; set; }
     public List<BracePoint> Vertices { get; set; } = [];
     public List<BraceTriangle> Triangles { get; set; } = [];
     public bool Smooth { get; set; }
@@ -37,6 +38,7 @@ internal sealed class BraceMesh
     public List<int>? LodLevels { get; set; }
 
     public BraceMesh Clone() => new() {
+        Name = Name,
         Vertices = Vertices.Select(point => point.Clone()).ToList(),
         Triangles = Triangles.Select(triangle => triangle.Clone()).ToList(),
         Smooth = Smooth, Swatch = Swatch, Color = Color, Roughness = Roughness, Metalness = Metalness,

@@ -30,6 +30,8 @@ internal sealed partial class WorkshopApplication : IDisposable
 
     private int rideIndex;
     private string repository = FindRepository();
+    private string configurationRepository = "";
+    private string detectedRepository = "";
     private TrackPartDocument[] documents = TrackPart.All.Select(part => new TrackPartDocument(part)).ToArray();
     private string? error;
     private string status = "Open the repository source content to begin.";
@@ -50,6 +52,7 @@ internal sealed partial class WorkshopApplication : IDisposable
     private Vector2 previewPosition;
     private Vector2 previewSize;
     private Action? discardAction;
+    private bool closeApproved;
 
     private TrackPartDocument Document => documents[partIndex];
     private bool IsDirty => rideDocuments.Any(document => document.IsDirty) || documents.Any(document => document.IsDirty);
@@ -68,10 +71,18 @@ internal sealed partial class WorkshopApplication : IDisposable
         input = new ViewerInputController(window, resources, logging.CreateLogger<ViewerInputController>());
         preview = new PreviewRenderer(resources);
         window.Load += Initialize;
-        window.Update += _ => input.Update();
+        window.Update += _ => {
+            input.Update();
+            if (closeApproved) window.Close();
+        };
         window.Render += delta => frames.RenderFrame(delta, PrepareFrame, RecordPreview, () => { }, _ => preview.InvalidateHistory(), Draw);
         window.FramebufferResize += _ => frames.MarkFramebufferResized();
         window.Closing += () => {
+            if (!closeApproved && IsDirty) {
+                window.IsClosing = false;
+                RequestDiscard(true, () => closeApproved = true);
+                return;
+            }
             preview.Dispose();
             input.Dispose();
             resources.Dispose();
@@ -158,6 +169,7 @@ internal sealed partial class WorkshopApplication : IDisposable
 
     private void RequestDiscard(bool dirty, Action action)
     {
+        if (discardAction is not null) return;
         if (!dirty) {
             action();
             return;
@@ -172,9 +184,12 @@ internal sealed partial class WorkshopApplication : IDisposable
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos);
         ImGui.SetNextWindowSize(viewport.Size);
-        ImGui.Begin("Workshop", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.MenuBar);
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground;
+        if (editor != 0) flags |= ImGuiWindowFlags.MenuBar;
+        ImGui.Begin("Workshop", flags);
         BeginHistoryFrame();
         HandleHistoryShortcuts();
+        HandleBraceSelectionShortcut();
         DrawWorkshopMenu();
         var statusHeight = ImGui.GetFrameHeightWithSpacing();
         ImGui.BeginChild("Workspace", new Vector2(0, -statusHeight), ImGuiChildFlags.None);
@@ -186,6 +201,12 @@ internal sealed partial class WorkshopApplication : IDisposable
             ImGui.TextUnformatted("Track piece shapes and handle lengths");
             if (ImGui.Button("Vehicle Editor", new Vector2(260, 45))) editor = 3;
             ImGui.TextUnformatted("Vehicle seats and lights (not implemented)");
+            ImGui.Separator();
+            if (ImGui.Button("Configuration", new Vector2(260, 45))) {
+                configurationRepository = repository;
+                detectedRepository = FindRepository();
+                openRepositoryPopup = true;
+            }
             if (IsDirty) ImGui.TextUnformatted("There are unsaved edits.");
         }
         else if (editor == 1) {
@@ -200,17 +221,36 @@ internal sealed partial class WorkshopApplication : IDisposable
         ImGui.EndChild();
         DrawWorkshopStatus();
         if (openRepositoryPopup) {
-            ImGui.OpenPopup("Repository source");
+            ImGui.OpenPopup("Configuration");
             openRepositoryPopup = false;
         }
-        if (ImGui.BeginPopupModal("Repository source", ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextUnformatted("Repository root");
+        if (ImGui.BeginPopupModal("Configuration", ImGuiWindowFlags.AlwaysAutoResize)) {
+            ImGui.TextUnformatted("Repository source");
+            ImGui.TextWrapped(string.IsNullOrEmpty(repository) ? "Current repository: not configured" : $"Current repository: {repository}");
+            ImGui.TextWrapped(string.IsNullOrEmpty(detectedRepository) ? "Automatic detection: no repository found" : $"Automatically detected: {detectedRepository}");
+            ImGui.TextUnformatted("Locate repository: enter the root containing the RCT3DViewer project.");
             ImGui.SetNextItemWidth(480);
-            ImGui.InputText("##Repository", ref repository, 4096);
-            if (ImGui.Button("Open/reload source")) {
-                RequestDiscard(IsDirty, OpenSource);
+            ImGui.InputText("Repository path", ref configurationRepository, 4096);
+            ImGui.BeginDisabled(string.IsNullOrEmpty(detectedRepository));
+            if (ImGui.Button("Use detected repository")) configurationRepository = detectedRepository;
+            ImGui.EndDisabled();
+            ImGui.TextUnformatted("Apply loads all source definitions. Configuration is session-only.");
+            if (error is not null) ImGui.TextWrapped("Error: " + error);
+            ImGui.BeginDisabled(string.IsNullOrWhiteSpace(configurationRepository));
+            if (ImGui.Button("Apply")) {
+                var selectedRepository = configurationRepository;
                 ImGui.CloseCurrentPopup();
+                RequestDiscard(IsDirty, () => {
+                    var previousRepository = repository;
+                    repository = selectedRepository;
+                    OpenSource();
+                    if (error is not null) {
+                        repository = previousRepository;
+                        openRepositoryPopup = true;
+                    }
+                });
             }
+            ImGui.EndDisabled();
             ImGui.SameLine();
             if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
             ImGui.EndPopup();
@@ -220,7 +260,7 @@ internal sealed partial class WorkshopApplication : IDisposable
             openDiscardPopup = false;
         }
         if (ImGui.BeginPopupModal("Discard unsaved edits?", ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextUnformatted("This action will discard the selected edits.");
+            ImGui.TextUnformatted("Unsaved changes will be lost. Cancel to keep editing or save first.");
             if (ImGui.Button("Discard and continue")) {
                 discardAction?.Invoke();
                 discardAction = null;
@@ -233,34 +273,51 @@ internal sealed partial class WorkshopApplication : IDisposable
             }
             ImGui.EndPopup();
         }
+        DrawAddBraceMeshPopup();
         EndHistoryFrame();
         ImGui.End();
     }
 
     private void DrawWorkshopMenu()
     {
-        if (!ImGui.BeginMenuBar()) return;
+        if (editor == 0 || !ImGui.BeginMenuBar()) return;
         if (ImGui.BeginMenu("File")) {
-            if (ImGui.MenuItem("Open/reload repository...")) openRepositoryPopup = true;
-            var canSave = editor == 1 ? rideDocument.Edited is not null : editor == 2 && Document.Edited is not null;
-            if (ImGui.MenuItem("Save source", "", false, canSave)) {
-                if (editor == 1) SaveRide();
-                else Save();
+            if (editor is 1 or 2) {
+                var canSave = editor == 1 ? rideDocument.Edited is not null : Document.Edited is not null;
+                if (ImGui.MenuItem("Save source", "", false, canSave)) {
+                    if (editor == 1) SaveRide();
+                    else Save();
+                }
+                if (ImGui.MenuItem("Reload selected source", "", false, canSave)) {
+                    if (editor == 1) RequestDiscard(rideDocument.IsDirty, ReloadRide);
+                    else RequestDiscard(Document.IsDirty, Reload);
+                }
+                ImGui.Separator();
             }
-            if (ImGui.MenuItem("Reload selected source", "", false, canSave)) {
-                if (editor == 1) RequestDiscard(rideDocument.IsDirty, ReloadRide);
-                else RequestDiscard(Document.IsDirty, Reload);
+            if (ImGui.MenuItem("Return to menu", "", false, editor != 0)) {
+                var dirty = editor == 1 ? rideDocument.IsDirty : editor == 2 && documents.Any(document => document.IsDirty);
+                RequestDiscard(dirty, () => {
+                    if (editor == 1) rideDocument.DiscardChanges();
+                    else if (editor == 2)
+                        foreach (var document in documents) document.DiscardChanges();
+                    editor = 0;
+                    ResetHistory();
+                    previewReady = false;
+                });
             }
-            ImGui.Separator();
-            if (ImGui.MenuItem("Return to menu", "", false, editor != 0)) editor = 0;
             ImGui.EndMenu();
         }
-        if (ImGui.BeginMenu("Edit")) {
+        if (editor is 1 or 2 && ImGui.BeginMenu("Edit")) {
             if (ImGui.MenuItem("Undo", "Ctrl+Z", false, undoHistory.Count > 0 || historyPending is not null)) ApplyHistory(false);
             if (ImGui.MenuItem("Redo", "Ctrl+Y / Ctrl+Shift+Z", false, redoHistory.Count > 0 && historyPending is null)) ApplyHistory(true);
             ImGui.EndMenu();
         }
-        if (ImGui.BeginMenu("View")) {
+        if (editor == 1 && rideEditMode == 1 && ImGui.BeginMenu("Select")) {
+            if (ImGui.MenuItem("Select All", "Ctrl+A", false, CanSelectBraceVertices)) SetBraceVertexSelection(true);
+            if (ImGui.MenuItem("Select None", "", false, CanSelectBraceVertices)) SetBraceVertexSelection(false);
+            ImGui.EndMenu();
+        }
+        if (editor is 1 or 2 && ImGui.BeginMenu("View")) {
             var hasPreview = editor == 2 || (editor == 1 && rideDocument.Edited is not null && profileVariant is null);
             ImGui.BeginDisabled(!hasPreview);
             if (ImGui.MenuItem("Frame preview")) preview.Frame();

@@ -1,38 +1,270 @@
 {
   "version": 2,
-  "shapes": [{
-          "type": "circle",
-          "x": -0.42,
-          "y": 0,
-          "radius": 0.08,
-          "segments": 5,
-          "swatch": "alternate",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": true,
-          "chainLiftOnly": false
-        , "lodSegments": [null,4,3]}, {
-          "type": "circle",
-          "x": 0,
-          "y": -0.24,
-          "radius": 0.14,
-          "segments": 6,
-          "swatch": "main",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": false,
-          "chainLiftOnly": false
-        , "lodSegments": [null,5,4]}, {
-          "type": "box",
-          "x": 0,
-          "y": -0.04,
-          "width": 0.16,
-          "height": 0.08,
-          "swatch": "none",
-          "color": "#1E1E1E",
-          "roughness": 80,
-          "metalness": 255,
-          "mirror": false,
-          "chainLiftOnly": true
-        , "lodLevels": [0,1]}]
+  "shapes": [
+    {
+      "type": "circle",
+      "x": 0.6099996,
+      "y": 0,
+      "radius": 0.064,
+      "segments": 6,
+      "lodSegments": [
+        null,
+        4,
+        3
+      ],
+      "swatch": "alternate",
+      "roughness": 100,
+      "metalness": 0,
+      "mirror": true,
+      "chainLiftOnly": false
+    },
+    {
+      "type": "circle",
+      "x": 0,
+      "y": -0.4499998,
+      "radius": 0.18000002,
+      "segments": 8,
+      "lodSegments": [
+        null,
+        5,
+        4
+      ],
+      "swatch": "main",
+      "roughness": 100,
+      "metalness": 0,
+      "mirror": false,
+      "chainLiftOnly": false
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": -0.04,
+      "width": 0.16,
+      "height": 0.08,
+      "lodLevels": [
+        0,
+        1
+      ],
+      "swatch": "none",
+      "color": "#1E1E1E",
+      "roughness": 80,
+      "metalness": 255,
+      "mirror": false,
+      "chainLiftOnly": true
+    }
+  ],
+  "braces": {
+    "interval": 0.6,
+    "meshes": [
+      {
+        "vertices": [
+          {
+            "x": -0.65999997,
+            "y": -0.29,
+            "z": 0.04
+          },
+          {
+            "x": -0.65999997,
+            "y": -0.29,
+            "z": -0.04
+          },
+          {
+            "x": 0.65999997,
+            "y": -0.29,
+            "z": -0.04
+          },
+          {
+            "x": 0.65999997,
+            "y": -0.29,
+            "z": 0.04
+          },
+          {
+            "x": -0.65999997,
+            "y": -0.22999999,
+            "z": 0.04
+          },
+          {
+            "x": -0.65999997,
+            "y": -0.22999999,
+            "z": -0.04
+          },
+          {
+            "x": 0.65999997,
+            "y": -0.22999999,
+            "z": -0.04
+          },
+          {
+            "x": 0.65999997,
+            "y": -0.22999999,
+            "z": 0.04
+          }
+        ],
+        "triangles": [
+          {
+            "a": 0,
+            "b": 3,
+            "c": 2
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "c": 1
+          },
+          {
+            "a": 4,
+            "b": 5,
+            "c": 6
+          },
+          {
+            "a": 4,
+            "b": 6,
+            "c": 7
+          },
+          {
+            "a": 0,
+            "b": 1,
+            "c": 5
+          },
+          {
+            "a": 0,
+            "b": 5,
+            "c": 4
+          },
+          {
+            "a": 3,
+            "b": 7,
+            "c": 6
+          },
+          {
+            "a": 3,
+            "b": 6,
+            "c": 2
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "c": 7
+          },
+          {
+            "a": 0,
+            "b": 7,
+            "c": 3
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "c": 6
+          },
+          {
+            "a": 1,
+            "b": 6,
+            "c": 5
+          }
+        ],
+        "smooth": false,
+        "swatch": "main",
+        "roughness": 100,
+        "metalness": 0,
+        "chainLiftOnly": false,
+        "lodLevels": [
+          0,
+          1
+        ]
+      },
+      {
+        "vertices": [
+          {
+            "x": -0.12,
+            "y": -0.45,
+            "z": 0.04
+          },
+          {
+            "x": -0.12,
+            "y": -0.45,
+            "z": -0.04
+          },
+          {
+            "x": 0.120000005,
+            "y": -0.45,
+            "z": -0.04
+          },
+          {
+            "x": 0.120000005,
+            "y": -0.45,
+            "z": 0.04
+          },
+          {
+            "x": -0.29999998,
+            "y": -0.29,
+            "z": 0.04
+          },
+          {
+            "x": -0.29999998,
+            "y": -0.29,
+            "z": -0.04
+          },
+          {
+            "x": 0.29999998,
+            "y": -0.29,
+            "z": -0.04
+          },
+          {
+            "x": 0.29999998,
+            "y": -0.29,
+            "z": 0.04
+          }
+        ],
+        "triangles": [
+          {
+            "a": 0,
+            "b": 1,
+            "c": 5
+          },
+          {
+            "a": 0,
+            "b": 5,
+            "c": 4
+          },
+          {
+            "a": 3,
+            "b": 7,
+            "c": 6
+          },
+          {
+            "a": 3,
+            "b": 6,
+            "c": 2
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "c": 7
+          },
+          {
+            "a": 0,
+            "b": 7,
+            "c": 3
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "c": 6
+          },
+          {
+            "a": 1,
+            "b": 6,
+            "c": 5
+          }
+        ],
+        "smooth": false,
+        "swatch": "main",
+        "roughness": 100,
+        "metalness": 0,
+        "chainLiftOnly": false,
+        "lodLevels": [
+          0
+        ]
+      }
+    ]
+  }
 }
