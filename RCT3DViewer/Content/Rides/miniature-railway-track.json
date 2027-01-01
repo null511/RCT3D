@@ -1,0 +1,171 @@
+{
+  "version": 2,
+  "shapes": [
+    {
+      "type": "box",
+      "x": -0.4,
+      "y": -0.06,
+      "width": 0.08,
+      "height": 0.12,
+      "cornerRadius": 0.018,
+      "lodCornerRadii": [
+        null,
+        0,
+        0
+      ],
+      "swatch": "none",
+      "color": "#BBC8D1",
+      "roughness": 80,
+      "metalness": 255,
+      "mirror": true,
+      "chainLiftOnly": false
+    },
+    {
+      "type": "polyline",
+      "x": 0,
+      "y": 0,
+      "points": [
+        {
+          "x": 1.2,
+          "y": -0.39
+        },
+        {
+          "x": 0.5,
+          "y": -0.19
+        },
+        {
+          "x": 0,
+          "y": -0.17
+        },
+        {
+          "x": -0.5,
+          "y": -0.19
+        },
+        {
+          "x": -1.2,
+          "y": -0.39
+        }
+      ],
+      "closed": false,
+      "swatch": "none",
+      "color": "#868661",
+      "roughness": 220,
+      "metalness": 0,
+      "mirror": false,
+      "chainLiftOnly": false,
+      "station": false
+    }
+  ],
+  "braces": {
+    "interval": 0.5,
+    "meshes": [
+      {
+        "vertices": [
+          {
+            "x": -0.64,
+            "y": -0.29999998,
+            "z": 0.08
+          },
+          {
+            "x": -0.64,
+            "y": -0.30000013,
+            "z": -0.08
+          },
+          {
+            "x": 0.64,
+            "y": -0.29999998,
+            "z": -0.08
+          },
+          {
+            "x": 0.64,
+            "y": -0.29999998,
+            "z": 0.08
+          },
+          {
+            "x": -0.64,
+            "y": -0.12,
+            "z": 0.08
+          },
+          {
+            "x": -0.64,
+            "y": -0.12,
+            "z": -0.08
+          },
+          {
+            "x": 0.64,
+            "y": -0.12,
+            "z": -0.08
+          },
+          {
+            "x": 0.64,
+            "y": -0.12,
+            "z": 0.08
+          }
+        ],
+        "triangles": [
+          {
+            "a": 4,
+            "b": 5,
+            "c": 6
+          },
+          {
+            "a": 4,
+            "b": 6,
+            "c": 7
+          },
+          {
+            "a": 0,
+            "b": 1,
+            "c": 5
+          },
+          {
+            "a": 0,
+            "b": 5,
+            "c": 4
+          },
+          {
+            "a": 3,
+            "b": 7,
+            "c": 6
+          },
+          {
+            "a": 3,
+            "b": 6,
+            "c": 2
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "c": 7
+          },
+          {
+            "a": 0,
+            "b": 7,
+            "c": 3
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "c": 6
+          },
+          {
+            "a": 1,
+            "b": 6,
+            "c": 5
+          }
+        ],
+        "smooth": false,
+        "swatch": "none",
+        "color": "#473B14",
+        "roughness": 180,
+        "metalness": 0,
+        "chainLiftOnly": false,
+        "station": false,
+        "lodLevels": [
+          0,
+          1
+        ]
+      }
+    ]
+  }
+}

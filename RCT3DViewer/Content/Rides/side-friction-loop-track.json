@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "shapes": [{ "type": "box", "x": -0.55, "y": -0.2, "width": 0.16, "height": 0.06, "swatch": "none", "color": "#BBC1C4", "roughness": 80, "metalness": 255, "mirror": true }]
+}

@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "shapes": [{ "type": "circle", "x": -0.75, "y": -0.06, "radius": 0.09, "segments": 5, "swatch": "main", "roughness": 120, "metalness": 0, "mirror": true }]
+}

@@ -76,6 +76,25 @@ internal sealed unsafe class DeferredRenderTargets : IDisposable
         }
     }
 
+    public DeferredRenderTargets(VulkanDeviceContext context, Extent2D extent)
+    {
+        _context = context;
+        Extent = extent;
+        var sharedPasses = context.DeferredPasses;
+        DepthFormat = sharedPasses.DepthFormat;
+        GBufferRenderPass = sharedPasses.GBufferRenderPass;
+        WaterRenderPass = sharedPasses.WaterRenderPass;
+
+        try {
+            CreateImages();
+            CreateFramebuffers();
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
+
     public void SetShadowTargets(ShadowRenderTargets shadowTargets)
     {
         ShadowTargets = shadowTargets;

@@ -1,9 +1,9 @@
-using System.Numerics;
 using RCT3D.Interop.Models;
 using RCT3D.Render;
 using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
+using System.Numerics;
 
 namespace RCT3D.Workshop;
 
@@ -26,14 +26,44 @@ internal static class TrackPreview
         return Build(part.CreateBuilder(tracks[0].Part, shape), tracks, ride, lod, out triangles);
     }
 
-    public static TrackMeshData BuildFlat(TrackRideConfiguration ride, out int triangles, int lod, bool chainLift)
+    public static TrackRideConfiguration WithTrack(TrackRideConfiguration ride, Func<RctTrackElementData, int, RCT3D.Render.Rides.TrackPart> buildTrack)
+    {
+        var parts = new Dictionary<(RctTrackElementType Type, byte ChainLift, int Lod), RCT3D.Render.Rides.TrackPart>();
+
+        RCT3D.Render.Rides.TrackPart GetPart(RctTrackElementData track, int lod)
+        {
+            var key = (track.Part, track.HasChainLift, lod);
+            if (!parts.TryGetValue(key, out var part)) {
+                part = buildTrack(track, lod);
+                parts.Add(key, part);
+            }
+            return part;
+        }
+
+        ITrackPartGenerator[] generators = [
+            new SweptRailProfileGenerator((track, lod) => GetPart(track, lod).RailProfiles) {
+                GetVertexBuilder = (track, lod) => GetPart(track, lod).BuildVertex,
+            },
+            new TrackBraceGenerator(GetPart),
+        ];
+        return new TrackRideConfiguration(ride.RideType, generators, ride.SupportStyle, ride.CenterlineHeightOffset,
+            ride.CenterlineVerticalOffset, ride.SupportTrackOffset, ride.GetSupportPlacements, ride.SmoothMovement,
+            ride.StationBuilder, ride.TrackBankAngleDegrees, ride.PlatformSurface, ride.PlatformRailing,
+            track => GetPart(track, 0).WaterPlane) {
+            InvertedAnchorHeightOffset = ride.InvertedAnchorHeightOffset,
+            GetSupportAttachment = ride.GetSupportAttachment,
+            GetWaterVertexBuilder = track => GetPart(track, 0).BuildVertex,
+        };
+    }
+
+    public static TrackMeshData BuildFlat(TrackRideConfiguration ride, out int triangles, int lod, bool chainLift, bool station)
     {
         RctTrackElementData[] tracks = [
             new() {
                 TileX = BuildTile,
                 TileY = BuildTile,
                 BaseHeight = BuildHeight,
-                Part = RctTrackElementType.Flat,
+                Part = station ? RctTrackElementType.MiddleStation : RctTrackElementType.Flat,
                 SequenceCount = 1,
                 RideType = ride.RideType,
                 HasChainLift = chainLift ? (byte)1 : (byte)0,
@@ -41,7 +71,7 @@ internal static class TrackPreview
                 AdditionalPaletteIndex = 1,
             },
         ];
-        return Build(new StraightTrackPieceBuilder(RctTrackElementType.Flat), tracks, ride, lod, out triangles);
+        return Build(new StraightTrackPieceBuilder(tracks[0].Part), tracks, ride, lod, out triangles);
     }
 
     private static TrackMeshData Build(TrackPieceMeshBuilder builder, RctTrackElementData[] tracks,
@@ -53,8 +83,6 @@ internal static class TrackPreview
         builder.AddPiece(tracks, geometry, ride.PartGenerators, palette, lod);
         var mesh = geometry.Build();
         triangles = mesh.Indices.Length / 3;
-        if (triangles == 0)
-            throw new InvalidDataException("The piece produced no preview geometry.");
 
         // The model origin is the center of the first tile at its base height.
         var tileCenter = (BuildTile + 0.5f) * WorldUnits.TileSize;

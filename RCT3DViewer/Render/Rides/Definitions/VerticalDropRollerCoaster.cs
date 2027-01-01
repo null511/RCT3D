@@ -1,5 +1,4 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks.Builders;
 
@@ -22,6 +21,6 @@ internal class VerticalDropRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return BoxSpineTrack.Build(track, lod);
+        return JsonTrackDefinitions.BoxSpine.Build(track, lod);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "braces": {"interval": 0.6, "meshes": [{ "swatch": "main", "roughness": 220, "metalness": 0,
+      "vertices": [{"x":-0.92,"y":-0.21,"z":0.06},{"x":-0.92,"y":-0.21,"z":-0.06},{"x":0.92,"y":-0.21,"z":-0.06},{"x":0.92,"y":-0.21,"z":0.06},{"x":-0.92,"y":-0.09,"z":0.06},{"x":-0.92,"y":-0.09,"z":-0.06},{"x":0.92,"y":-0.09,"z":-0.06},{"x":0.92,"y":-0.09,"z":0.06}],
+      "triangles": [{"a":0,"b":3,"c":2},{"a":0,"b":2,"c":1},{"a":4,"b":5,"c":6},{"a":4,"b":6,"c":7},{"a":0,"b":1,"c":5},{"a":0,"b":5,"c":4},{"a":3,"b":7,"c":6},{"a":3,"b":6,"c":2},{"a":0,"b":4,"c":7},{"a":0,"b":7,"c":3},{"a":1,"b":2,"c":6},{"a":1,"b":6,"c":5}]
+    , "lodLevels": [0,1]}]},
+  "shapes": [{ "type": "box", "x": -0.72, "y": -0.015, "width": 0.16, "height": 0.06, "swatch": "none", "color": "#959B9E", "roughness": 80, "metalness": 255, "mirror": true }, { "type": "box", "x": -0.72, "y": -0.06, "width": 0.4, "height": 0.12, "swatch": "alternate", "roughness": 220, "metalness": 0, "mirror": true }, { "type": "circle", "x": 0, "y": -0.32, "radius": 0.28, "segments": 6, "swatch": "main", "roughness": 220, "metalness": 0 , "lodSegments": [null,5,4]}]
+}

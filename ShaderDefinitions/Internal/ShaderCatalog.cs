@@ -21,7 +21,7 @@ public static class ShaderCatalog
     private static readonly string[] Graphics = [
         "imgui", "object/model", "object/path", "object/pathStructure", "object/peep",
         "object/scenery_translucent", "object/terrain", "object/track", "object/vegetation",
-        "object/vehicle", "object/vehiclePathDebug", "object/water", "object/workshopTrack", "post/final",
+        "object/vehicle", "object/vehiclePathDebug", "object/water", "object/workshopTrack", "post/final", "post/workshop_final",
         "shadow/mesh", "shadow/model", "shadow/path", "shadow/pathStructure", "shadow/peep",
         "shadow/vegetation", "weather/rain", "weather/snow"
     ];
@@ -29,7 +29,7 @@ public static class ShaderCatalog
     private static readonly string[] Compute = [
         "post/bloom_composite", "post/bloom_down", "post/bloom_up", "post/composite", "post/debug",
         "post/rain_blur", "post/ssao_denoise", "post/ssao_depth", "post/ssao_evaluate", "post/ssao_reduce",
-        "post/taa_resolve", "post/taa_sharpen", "post/tonemap", "post/volumetric", "pre/sky_irradiance",
+        "post/taa_resolve", "post/taa_sharpen", "post/tonemap", "post/volumetric", "post/workshop_lighting", "pre/sky_irradiance",
         "pre/sky_multiscatter", "pre/sky_transmit", "pre/sky_view"
     ];
 

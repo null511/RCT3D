@@ -1,9 +1,10 @@
-using System.Numerics;
 using RCT3D.Render;
 using RCT3D.Render.Buffers;
 using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Terrain;
+using Silk.NET.Maths;
 using Silk.NET.Vulkan;
+using System.Numerics;
 
 namespace RCT3D.Workshop;
 
@@ -11,27 +12,41 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
 {
     private TerrainGraphicsResources? graphics;
     private TerrainGraphicsResources? grid;
+    private readonly PreviewPostProcess post = new(resources);
+    private Matrix4x4 previousViewProjection = Matrix4x4.Identity;
+    private uint frameCounter;
+    private bool previousWireframe;
+    private bool previousGrid;
+    private bool previousSsao;
+    private bool previousTaa;
+    private bool previousShowSsao;
     private Vector3 target;
     private Vector3 meshCenter;
     private float radius = 15;
     private float distance = 45;
-    private float yaw = 0.0f;
-    private float pitch = 0.0f;
+    private float yaw;
+    private float pitch;
+
+    public bool SsaoSupported => post.SsaoSupported;
+    public void InvalidateHistory() => post.InvalidateHistory();
 
     public void Initialize()
     {
-        graphics = new TerrainGraphicsResources(resources.DeviceContext!, resources.RenderPass,
+        post.Initialize();
+        graphics = new TerrainGraphicsResources(resources.DeviceContext!, post.RenderPass,
             resources.UniformBuffers.DescriptorSetLayout,
             new MaterialTextureArrayData(1, 1, 1, [255, 255, 255, 255], null, null),
-            shaderNameOverride: Path.Combine("object", "workshopTrack"),
-            createWireframePipeline: true, colorAttachmentCount: 1, useTrackVertexColor: true);
+            shaderNameOverride: Path.Combine("object", "track"),
+            createWireframePipeline: true, useTrackVertexColor: true);
+
         graphics.CreatePipeline();
 
-        grid = new TerrainGraphicsResources(resources.DeviceContext!, resources.RenderPass,
+        grid = new TerrainGraphicsResources(resources.DeviceContext!, post.RenderPass,
             resources.UniformBuffers.DescriptorSetLayout,
             new MaterialTextureArrayData(1, 1, 1, [255, 255, 255, 255], null, null),
-            shaderNameOverride: Path.Combine("object", "workshopTrack"),
-            colorAttachmentCount: 1, useTrackVertexColor: true, topology: PrimitiveTopology.LineList);
+            shaderNameOverride: Path.Combine("object", "track"),
+            useTrackVertexColor: true, topology: PrimitiveTopology.LineList);
+
         grid.CreatePipeline();
         grid.UploadMesh(BuildGrid());
     }
@@ -43,6 +58,7 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         const float minimum = -WorldUnits.TileSize / 2;
         const float maximum = WorldUnits.TileSize / 2;
         const float height = 0;
+
         var color = new TrackRgba8(110, 110, 110, 255);
 
         var vertices = new List<TrackVertex>();
@@ -55,13 +71,16 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         }
 
         var indices = Enumerable.Range(0, vertices.Count).Select(index => (uint)index).ToArray();
+
         return new TrackMeshData(vertices.ToArray(), indices, []);
     }
 
     public void Upload(TrackMeshData mesh, bool frame)
     {
         WaitIdle();
+        post.InvalidateHistory();
         graphics!.ClearMesh();
+        if (mesh.Indices.Length == 0) return;
         graphics.UploadMesh(mesh);
         var minimum = mesh.Vertices[0].Position;
         var maximum = minimum;
@@ -69,14 +88,15 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
             minimum = Vector3.Min(minimum, vertex.Position);
             maximum = Vector3.Max(maximum, vertex.Position);
         }
+
         meshCenter = (minimum + maximum) * 0.5f;
         radius = Math.Max(1, Vector3.Distance(minimum, maximum) * 0.5f);
-        if (frame)
-            Frame();
+        if (frame) Frame();
     }
 
     public void Frame()
     {
+        post.InvalidateHistory();
         target = meshCenter;
         distance = radius * 3.2f;
         yaw = 0.25f;
@@ -85,6 +105,7 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
 
     public void SideView()
     {
+        post.InvalidateHistory();
         yaw = 0;
         pitch = 0;
     }
@@ -92,6 +113,7 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
     // Preview pieces start heading toward -X, so this looks along the direction of travel.
     public void TravelView()
     {
+        post.InvalidateHistory();
         yaw = MathF.PI / 2;
         pitch = 0;
     }
@@ -104,47 +126,104 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
             target += (right * drag.X + up * drag.Y) * (distance * 0.0015f);
         }
         else {
-            yaw -= drag.X * 0.008f;
+            yaw += drag.X * 0.008f;
             pitch = Math.Clamp(pitch + drag.Y * 0.008f, -1.5f, 1.5f);
         }
+
         distance = Math.Clamp(distance * MathF.Exp(-wheel * 0.12f), radius * 0.15f, radius * 20);
     }
 
-    public void Draw(CommandBuffer commandBuffer, uint currentFrame, Vector2 position, Vector2 size, bool wireframe, bool showGrid)
+    public void Record(CommandBuffer commandBuffer, uint currentFrame, Vector2 size, bool wireframe, bool showGrid,
+        bool enableSsao, bool enableTaa, bool showSsao)
+    {
+        if (graphics is null || size.X < 1 || size.Y < 1) return;
+        var extent = new Extent2D((uint)size.X, (uint)size.Y);
+        post.EnsureSize(extent);
+        if (wireframe != previousWireframe || showGrid != previousGrid || enableSsao != previousSsao
+            || enableTaa != previousTaa || showSsao != previousShowSsao)
+            post.InvalidateHistory();
+        previousWireframe = wireframe;
+        previousGrid = showGrid;
+        previousSsao = enableSsao;
+        previousTaa = enableTaa;
+        previousShowSsao = showSsao;
+
+        var eye = target + distance * new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY) * Matrix4x4.CreateScale(-1, 1, 1);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 4, (float)extent.Width / extent.Height, 0.05f, radius * 50);
+        projection.M22 *= -1;
+        if (!Matrix4x4.Invert(projection, out var projectionInverse) || !Matrix4x4.Invert(view, out var viewInverse))
+            throw new InvalidOperationException("The Workshop preview camera matrix is not invertible.");
+        var viewProjection = view * projection;
+        var taa = enableTaa && !showSsao;
+        var camera = new CameraUniforms {
+            CameraPosition = new Vector4(eye, 1), View = view, Projection = projection, ViewProjection = viewProjection,
+            ProjectionInverse = projectionInverse, ViewInverse = viewInverse,
+        };
+        var temporal = new TemporalUniforms {
+            CurrentViewToPreviousClip = viewInverse * previousViewProjection,
+            PreviousViewProjection = previousViewProjection,
+            TaaHistoryValid = post.HistoryValid ? 1u : 0u,
+        };
+        var scene = new SceneUniforms {
+            RenderDimensions = new Vector2D<uint>(extent.Width, extent.Height),
+            TaaJitter = taa ? Jitter(frameCounter + 1) : Vector2.Zero,
+            FrameCounter = frameCounter,
+            SunDirection = new Vector4(Vector3.Normalize(new Vector3(-0.4f, 0.8f, 0.5f)), 0),
+            TaaEnabled = taa ? 1u : 0u,
+            SsaoEnabled = enableSsao ? 1u : 0u,
+            DebugView = showSsao ? 9u : 0u,
+        };
+        resources.UniformBuffers.Update(currentFrame, camera, temporal, scene, default, default);
+        post.BeginGeometry(commandBuffer);
+        var vk = resources.Vk!;
+        var viewport = new Viewport(0, 0, extent.Width, extent.Height, 0, 1);
+        var scissor = new Rect2D(new Offset2D(0, 0), extent);
+        vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
+        vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
+        var uniforms = resources.UniformBuffers.GetDescriptorSet(currentFrame);
+        ulong offset = 0;
+        if (graphics.IndexCount > 0) {
+            vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics,
+                wireframe && graphics.WireframePipeline.Handle != 0 ? graphics.WireframePipeline : graphics.Pipeline);
+            vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, graphics.PipelineLayout, 0, 1, in uniforms, 0, null);
+            var vertices = graphics.VertexBuffer;
+            vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertices, in offset);
+            vk.CmdBindIndexBuffer(commandBuffer, graphics.IndexBuffer, 0, IndexType.Uint32);
+            vk.CmdDrawIndexed(commandBuffer, graphics.IndexCount, 1, 0, 0, 0);
+        }
+
+        if (showGrid) {
+            vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, grid!.Pipeline);
+            vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, grid.PipelineLayout, 0, 1, in uniforms, 0, null);
+            var floorVertices = grid.VertexBuffer;
+            vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in floorVertices, in offset);
+            vk.CmdBindIndexBuffer(commandBuffer, grid.IndexBuffer, 0, IndexType.Uint32);
+            vk.CmdDrawIndexed(commandBuffer, grid.IndexCount, 1, 0, 0, 0);
+        }
+        post.Record(commandBuffer, currentFrame, enableSsao, taa, showSsao);
+        previousViewProjection = viewProjection;
+        frameCounter = frameCounter == uint.MaxValue ? 1 : frameCounter + 1;
+    }
+
+    public void Draw(CommandBuffer commandBuffer, uint currentFrame, Vector2 position, Vector2 size)
     {
         position = Vector2.Max(position, Vector2.Zero);
         size = Vector2.Min(size, new Vector2(resources.SwapchainExtent.Width, resources.SwapchainExtent.Height) - position);
-        if (graphics is not { IndexCount: > 0 } || size.X < 1 || size.Y < 1) return;
-        var eye = target + distance * new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
-        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY) * Matrix4x4.CreateScale(-1, 1, 1);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 4, size.X / size.Y, 0.05f, radius * 50);
-        projection.M22 *= -1;
-        var camera = new CameraUniforms {
-            CameraPosition = new Vector4(eye, 1), View = view, Projection = projection, ViewProjection = view * projection,
-        };
-        resources.UniformBuffers.Update(currentFrame, camera, default, default, default, default);
-        var vk = resources.Vk!;
+        if (size.X < 1 || size.Y < 1) return;
         var viewport = new Viewport(position.X, position.Y, size.X, size.Y, 0, 1);
         var scissor = new Rect2D(new Offset2D((int)position.X, (int)position.Y), new Extent2D((uint)size.X, (uint)size.Y));
-        vk.CmdSetViewport(commandBuffer, 0, 1, &viewport);
-        vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
-        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics,
-            wireframe && graphics.WireframePipeline.Handle != 0 ? graphics.WireframePipeline : graphics.Pipeline);
-        var uniforms = resources.UniformBuffers.GetDescriptorSet(currentFrame);
-        vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, graphics.PipelineLayout, 0, 1, in uniforms, 0, null);
-        var vertices = graphics.VertexBuffer;
-        ulong offset = 0;
-        vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in vertices, in offset);
-        vk.CmdBindIndexBuffer(commandBuffer, graphics.IndexBuffer, 0, IndexType.Uint32);
-        vk.CmdDrawIndexed(commandBuffer, graphics.IndexCount, 1, 0, 0, 0);
+        resources.Vk!.CmdSetViewport(commandBuffer, 0, 1, &viewport);
+        resources.Vk.CmdSetScissor(commandBuffer, 0, 1, &scissor);
+        post.Draw(commandBuffer, currentFrame);
+    }
 
-        if (!showGrid) return;
-        vk.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, grid!.Pipeline);
-        vk.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, grid.PipelineLayout, 0, 1, in uniforms, 0, null);
-        var floorVertices = grid.VertexBuffer;
-        vk.CmdBindVertexBuffers(commandBuffer, 0, 1, in floorVertices, in offset);
-        vk.CmdBindIndexBuffer(commandBuffer, grid.IndexBuffer, 0, IndexType.Uint32);
-        vk.CmdDrawIndexed(commandBuffer, grid.IndexCount, 1, 0, 0, 0);
+    private static Vector2 Jitter(uint sampleIndex)
+    {
+        const double generator = 1.324717957244746;
+        var x = 0.5 + sampleIndex / generator;
+        var y = 0.5 + sampleIndex / (generator * generator);
+        return new Vector2((float)(x - Math.Floor(x)) - 0.5f, (float)(y - Math.Floor(y)) - 0.5f);
     }
 
     private void WaitIdle()
@@ -156,11 +235,11 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
 
     public void Dispose()
     {
-        if (graphics is null) return;
-        WaitIdle();
-        graphics.Dispose();
+        if (graphics is not null || grid is not null) WaitIdle();
+        graphics?.Dispose();
         graphics = null;
         grid?.Dispose();
         grid = null;
+        post.Dispose();
     }
 }

@@ -1,18 +1,17 @@
-using System.Numerics;
-using System.Reflection;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using ImGuiNET;
 using Microsoft.Extensions.Logging;
 using RCT3D.Interop.Models;
 using RCT3D.Render;
 using RCT3D.Render.Rides;
-using RCT3D.Render.Rides.Definitions;
 using RCT3D.Render.Rides.Tracks;
 using Serilog;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
+using System.Numerics;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace RCT3D.Workshop;
 
@@ -28,6 +27,7 @@ internal sealed partial class WorkshopApplication : IDisposable
         .Where(ride => ride.DirectMeshBuilder is null)
         .OrderBy(ride => ride.RideType.ToString(), StringComparer.Ordinal)
         .ToArray();
+
     private int rideIndex;
     private string repository = FindRepository();
     private TrackPartDocument[] documents = TrackPart.All.Select(part => new TrackPartDocument(part)).ToArray();
@@ -41,14 +41,19 @@ internal sealed partial class WorkshopApplication : IDisposable
     private bool framePreview = true;
     private bool previewReady;
     private bool wireframe;
+    private bool previewTaa = true;
+    private bool previewSsao = true;
+    private bool previewShowSsao;
     private bool disposed;
     private bool openDiscardPopup;
+    private bool openRepositoryPopup;
     private Vector2 previewPosition;
     private Vector2 previewSize;
     private Action? discardAction;
 
     private TrackPartDocument Document => documents[partIndex];
-    private bool IsDirty => rideDocument.IsDirty || documents.Any(document => document.IsDirty);
+    private bool IsDirty => rideDocuments.Any(document => document.IsDirty) || documents.Any(document => document.IsDirty);
+
 
     public WorkshopApplication()
     {
@@ -64,7 +69,7 @@ internal sealed partial class WorkshopApplication : IDisposable
         preview = new PreviewRenderer(resources);
         window.Load += Initialize;
         window.Update += _ => input.Update();
-        window.Render += delta => frames.RenderFrame(delta, PrepareFrame, (_, _, _) => { }, () => { }, _ => { }, Draw);
+        window.Render += delta => frames.RenderFrame(delta, PrepareFrame, RecordPreview, () => { }, _ => preview.InvalidateHistory(), Draw);
         window.FramebufferResize += _ => frames.MarkFramebufferResized();
         window.Closing += () => {
             preview.Dispose();
@@ -87,13 +92,16 @@ internal sealed partial class WorkshopApplication : IDisposable
     {
         var configured = typeof(WorkshopApplication).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == "RepositoryRoot")?.Value;
+
         foreach (var candidate in new[] { configured, Environment.CurrentDirectory, AppContext.BaseDirectory }) {
             if (string.IsNullOrEmpty(candidate)) continue;
+
             for (var directory = new DirectoryInfo(candidate); directory is not null; directory = directory.Parent) {
                 if (File.Exists(Path.Combine(directory.FullName, "RCT3DViewer", "RCT3D-Viewer.csproj")))
                     return directory.FullName;
             }
         }
+
         return string.Empty;
     }
 
@@ -106,11 +114,13 @@ internal sealed partial class WorkshopApplication : IDisposable
             var loaded = TrackPart.All.Select(part => new TrackPartDocument(part)).ToArray();
             foreach (var document in loaded)
                 document.Load(root);
-            var loadedRide = new RideProfileDocument();
-            loadedRide.Load(root);
+            var loadedRides = EditableTrackDefinition.All.Select(definition => new RideProfileDocument { Definition = definition }).ToArray();
+            foreach (var document in loadedRides)
+                document.Load(root);
             documents = loaded;
-            rideDocument = loadedRide;
+            rideDocuments = loadedRides;
             repository = root;
+            ResetHistory();
             status = "Loaded repository source definitions.";
             rebuild = true;
         });
@@ -120,6 +130,7 @@ internal sealed partial class WorkshopApplication : IDisposable
     {
         TryFileOperation(() => {
             Document.Load(Path.GetFullPath(repository));
+            ResetHistory();
             status = $"Reloaded {Document.Part.FileName}.";
             rebuild = true;
         });
@@ -151,6 +162,7 @@ internal sealed partial class WorkshopApplication : IDisposable
             action();
             return;
         }
+
         discardAction = action;
         openDiscardPopup = true;
     }
@@ -160,16 +172,17 @@ internal sealed partial class WorkshopApplication : IDisposable
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos);
         ImGui.SetNextWindowSize(viewport.Size);
-        ImGui.Begin("Workshop", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground);
-        if (ImGui.Button("Main menu")) editor = 0;
-        ImGui.SameLine();
-        ImGui.TextUnformatted("RCT3D Workshop");
-        ImGui.Separator();
+        ImGui.Begin("Workshop", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.MenuBar);
+        BeginHistoryFrame();
+        HandleHistoryShortcuts();
+        DrawWorkshopMenu();
+        var statusHeight = ImGui.GetFrameHeightWithSpacing();
+        ImGui.BeginChild("Workspace", new Vector2(0, -statusHeight), ImGuiChildFlags.None);
         if (editor == 0) {
             ImGui.TextUnformatted("Development tools");
-            if (ImGui.Button("Ride Editor", new Vector2(260, 45))) OpenEditor(1);
-            ImGui.TextUnformatted("Ride rail profiles (braces and stations not implemented)");
-            if (ImGui.Button("Track Editor", new Vector2(260, 45))) OpenEditor(2);
+            if (ImGui.Button("Track Editor", new Vector2(260, 45))) OpenEditor(1);
+            ImGui.TextUnformatted("Track rails and brace meshes (stations not implemented)");
+            if (ImGui.Button("Track Shaper", new Vector2(260, 45))) OpenEditor(2);
             ImGui.TextUnformatted("Track piece shapes and handle lengths");
             if (ImGui.Button("Vehicle Editor", new Vector2(260, 45))) editor = 3;
             ImGui.TextUnformatted("Vehicle seats and lights (not implemented)");
@@ -184,13 +197,31 @@ internal sealed partial class WorkshopApplication : IDisposable
         else {
             DrawTrackEditor();
         }
+        ImGui.EndChild();
+        DrawWorkshopStatus();
+        if (openRepositoryPopup) {
+            ImGui.OpenPopup("Repository source");
+            openRepositoryPopup = false;
+        }
+        if (ImGui.BeginPopupModal("Repository source", ImGuiWindowFlags.AlwaysAutoResize)) {
+            ImGui.TextUnformatted("Repository root");
+            ImGui.SetNextItemWidth(480);
+            ImGui.InputText("##Repository", ref repository, 4096);
+            if (ImGui.Button("Open/reload source")) {
+                RequestDiscard(IsDirty, OpenSource);
+                ImGui.CloseCurrentPopup();
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+        }
         if (openDiscardPopup) {
             ImGui.OpenPopup("Discard unsaved edits?");
             openDiscardPopup = false;
         }
         if (ImGui.BeginPopupModal("Discard unsaved edits?", ImGuiWindowFlags.AlwaysAutoResize)) {
-            ImGui.TextUnformatted("Reloading will discard your unsaved changes.");
-            if (ImGui.Button("Discard and reload")) {
+            ImGui.TextUnformatted("This action will discard the selected edits.");
+            if (ImGui.Button("Discard and continue")) {
                 discardAction?.Invoke();
                 discardAction = null;
                 ImGui.CloseCurrentPopup();
@@ -202,16 +233,79 @@ internal sealed partial class WorkshopApplication : IDisposable
             }
             ImGui.EndPopup();
         }
+        EndHistoryFrame();
         ImGui.End();
+    }
+
+    private void DrawWorkshopMenu()
+    {
+        if (!ImGui.BeginMenuBar()) return;
+        if (ImGui.BeginMenu("File")) {
+            if (ImGui.MenuItem("Open/reload repository...")) openRepositoryPopup = true;
+            var canSave = editor == 1 ? rideDocument.Edited is not null : editor == 2 && Document.Edited is not null;
+            if (ImGui.MenuItem("Save source", "", false, canSave)) {
+                if (editor == 1) SaveRide();
+                else Save();
+            }
+            if (ImGui.MenuItem("Reload selected source", "", false, canSave)) {
+                if (editor == 1) RequestDiscard(rideDocument.IsDirty, ReloadRide);
+                else RequestDiscard(Document.IsDirty, Reload);
+            }
+            ImGui.Separator();
+            if (ImGui.MenuItem("Return to menu", "", false, editor != 0)) editor = 0;
+            ImGui.EndMenu();
+        }
+        if (ImGui.BeginMenu("Edit")) {
+            if (ImGui.MenuItem("Undo", "Ctrl+Z", false, undoHistory.Count > 0 || historyPending is not null)) ApplyHistory(false);
+            if (ImGui.MenuItem("Redo", "Ctrl+Y / Ctrl+Shift+Z", false, redoHistory.Count > 0 && historyPending is null)) ApplyHistory(true);
+            ImGui.EndMenu();
+        }
+        if (ImGui.BeginMenu("View")) {
+            var hasPreview = editor == 2 || (editor == 1 && rideDocument.Edited is not null && profileVariant is null);
+            ImGui.BeginDisabled(!hasPreview);
+            if (ImGui.MenuItem("Frame preview")) preview.Frame();
+            if (ImGui.MenuItem("Side view")) preview.SideView();
+            if (ImGui.MenuItem("Along track")) preview.TravelView();
+            ImGui.Separator();
+            if (ImGui.MenuItem("Wireframe", "", wireframe)) wireframe = !wireframe;
+            if (wireframe && !resources.DeviceContext!.SupportsWireframe)
+                ImGui.TextDisabled("Wireframe unavailable on this device");
+            ImGui.Separator();
+            if (ImGui.MenuItem("Temporal anti-aliasing", "", previewTaa)) previewTaa = !previewTaa;
+            ImGui.BeginDisabled(!preview.SsaoSupported);
+            if (ImGui.MenuItem("Ambient occlusion", "", previewSsao)) previewSsao = !previewSsao;
+            ImGui.BeginDisabled(!previewSsao);
+            if (ImGui.MenuItem("Show ambient occlusion", "", previewShowSsao)) previewShowSsao = !previewShowSsao;
+            ImGui.EndDisabled();
+            ImGui.EndDisabled();
+            if (!preview.SsaoSupported) ImGui.TextDisabled("Ambient occlusion unavailable on this device");
+            ImGui.EndDisabled();
+            ImGui.EndMenu();
+        }
+        ImGui.EndMenuBar();
+    }
+
+    private void DrawWorkshopStatus()
+    {
+        ImGui.Separator();
+        var detail = error is null ? status : "Error: " + error;
+        var stats = editor is 1 or 2 && previewReady ? $"Triangles: {triangles}" : "Triangles: --";
+        if (IsDirty) stats += "   |   Unsaved changes";
+        var statsWidth = ImGui.CalcTextSize(stats).X;
+        var available = ImGui.GetContentRegionAvail().X;
+        ImGui.BeginChild("Status message", new Vector2(MathF.Max(1, available - statsWidth - ImGui.GetStyle().ItemSpacing.X), 0), ImGuiChildFlags.None, ImGuiWindowFlags.NoScrollbar);
+        if (error is not null) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.4f, 0.35f, 1f));
+        ImGui.TextUnformatted(detail);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(detail);
+        if (error is not null) ImGui.PopStyleColor();
+        ImGui.EndChild();
+        ImGui.SameLine();
+        ImGui.TextUnformatted(stats);
     }
 
     private void DrawTrackEditor()
     {
         ImGui.BeginChild("Controls", new Vector2(360, 0), ImGuiChildFlags.Borders);
-        ImGui.SetNextItemWidth(-1);
-        ImGui.InputText("##Repository", ref repository, 4096);
-        if (ImGui.Button("Open/reload source")) RequestDiscard(IsDirty, OpenSource);
-        ImGui.Separator();
         var partNames = documents.Select(document => document.IsDirty ? document.Part.Name + " *" : document.Part.Name).ToArray();
         var partChanged = ImGui.Combo("Part", ref partIndex, partNames, partNames.Length);
         if (partChanged) variant = 0;
@@ -237,9 +331,6 @@ internal sealed partial class WorkshopApplication : IDisposable
             Document.Edited = edited with { LowerHandleRatio = lower, UpperHandleRatio = upper };
             rebuild = true;
         }
-        if (ImGui.Button("Save source")) Save();
-        ImGui.SameLine();
-        if (ImGui.Button("Reload")) RequestDiscard(Document.IsDirty, Reload);
         ImGui.EndDisabled();
         ImGui.TextUnformatted(Document.IsDirty ? "Unsaved changes" : "No unsaved changes");
         ImGui.Separator();
@@ -249,19 +340,7 @@ internal sealed partial class WorkshopApplication : IDisposable
             previewReady = false;
         }
         ImGui.TextWrapped("The ride only changes the preview profile (LOD 0). Handle values are shared by all rides.");
-        ImGui.Checkbox("Wireframe", ref wireframe);
-        if (wireframe && !resources.DeviceContext!.SupportsWireframe)
-            ImGui.TextWrapped("Wireframe unavailable on this device; showing shaded mesh.");
-        if (ImGui.Button("Frame")) preview.Frame();
-        ImGui.SameLine();
-        if (ImGui.Button("Side view")) preview.SideView();
         ImGui.TextWrapped("Drag left to orbit; drag right to pan; wheel to zoom.");
-        ImGui.TextUnformatted($"Triangles: {triangles}");
-        ImGui.TextWrapped(status);
-        if (error is not null) {
-            ImGui.Separator();
-            ImGui.TextWrapped("Error: " + error);
-        }
         ImGui.EndChild();
         ImGui.SameLine();
         DrawPreviewPanel();
@@ -280,11 +359,18 @@ internal sealed partial class WorkshopApplication : IDisposable
         error = null;
     }
 
-    // Uses the Ride Editor's in-memory profile, never the build output copy.
-    private TrackRideConfiguration GetPreviewRide(TrackRideConfiguration ride) =>
-        ride.RideType == RctRideType.CorkscrewRollerCoaster && rideDocument.Edited is { } profile
-            ? new CorkscrewRollerCoaster { RailProfile = profile }.Build()
-            : ride;
+    // Uses in-memory profiles, never the build output copies.
+    private TrackRideConfiguration GetPreviewRide(TrackRideConfiguration ride)
+    {
+        var candidates = rideDocuments.Where(item => item.Definition.Rides.Contains(ride.RideType)).ToArray();
+        if (candidates.Length == 0) return ride;
+
+        return TrackPreview.WithTrack(ride, (track, lod) => {
+            var document = candidates.Single(item => item.Definition.AppliesTo?.Invoke(track) ?? true);
+            var profile = document.Edited ?? throw new InvalidDataException($"No editable profile loaded for {document.Definition.Name}.");
+            return document.Definition.Build(track, lod, profile);
+        });
+    }
 
     private delegate TrackMeshData PreviewBuilder(out int triangleCount);
 
@@ -292,11 +378,17 @@ internal sealed partial class WorkshopApplication : IDisposable
     {
         rebuild = false;
         previewReady = false;
+
         try {
             var mesh = build(out triangles);
             preview.Upload(mesh, framePreview);
+
             framePreview = false;
             previewReady = true;
+
+            if (triangles == 0) status = "No geometry for the current preview conditions.";
+            else if (status == "No geometry for the current preview conditions.") status = "Preview rebuilt.";
+
             if (error?.StartsWith("Preview: ", StringComparison.Ordinal) == true) error = null;
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or ArithmeticException) {
@@ -320,16 +412,28 @@ internal sealed partial class WorkshopApplication : IDisposable
         ImGui.EndChild();
     }
 
+    private void RecordPreview(CommandBuffer commandBuffer, uint imageIndex, uint frame)
+    {
+        if (editor is 1 or 2 && previewReady) {
+            var position = Vector2.Max(previewPosition, Vector2.Zero);
+            var size = Vector2.Min(previewSize, new Vector2(resources.SwapchainExtent.Width, resources.SwapchainExtent.Height) - position);
+            var ssao = previewSsao && preview.SsaoSupported;
+            preview.Record(commandBuffer, frame, size, wireframe, editor == 1, ssao, previewTaa, ssao && previewShowSsao);
+        }
+        else preview.InvalidateHistory();
+    }
+
     private void Draw(CommandBuffer commandBuffer, uint frame)
     {
         if (editor is 1 or 2 && previewReady)
-            preview.Draw(commandBuffer, frame, previewPosition, previewSize, wireframe, showGrid: editor == 1);
+            preview.Draw(commandBuffer, frame, previewPosition, previewSize);
     }
 
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
+
         preview.Dispose();
         input.Dispose();
         resources.Dispose();

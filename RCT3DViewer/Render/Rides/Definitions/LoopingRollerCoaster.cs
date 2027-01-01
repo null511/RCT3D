@@ -1,6 +1,6 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
+using RCT3D.Render.Rides.TrackDefinitions;
 using RCT3D.Render.Rides.Tracks.Builders;
 
 namespace RCT3D.Render.Rides.Definitions;
@@ -22,6 +22,6 @@ internal class LoopingRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return SchwarzkopfTrack.Build(track, lod);
+        return JsonTrackDefinitions.Schwarzkopf.Build(track, lod);
     }
 }

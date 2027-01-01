@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "shapes": [{ "type": "polyline", "x": 0, "y": 0, "closed": false, "points": [{ "x": 1.0, "y": 0.25 }, { "x": 0.9, "y": -0.2 }, { "x": -0.9, "y": -0.2 }, { "x": -1.0, "y": 0.25 }], "swatch": "main", "roughness": 220, "metalness": 0 }, { "type": "polyline", "x": 0, "y": 0, "closed": false, "points": [{ "x": -1.02, "y": 0.23 }, { "x": -0.92, "y": -0.22 }, { "x": 0.92, "y": -0.22 }, { "x": 1.02, "y": 0.23 }], "swatch": "main", "roughness": 220, "metalness": 0 }, { "type": "polyline", "x": 0, "y": 0, "closed": false, "points": [{ "x": -1.0, "y": 0.25 }, { "x": -1.02, "y": 0.23 }], "swatch": "main", "roughness": 220, "metalness": 0 }, { "type": "polyline", "x": 0, "y": 0, "closed": false, "points": [{ "x": 1.02, "y": 0.23 }, { "x": 1.0, "y": 0.25 }], "swatch": "main", "roughness": 220, "metalness": 0 }]
+}

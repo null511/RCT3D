@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "shapes": [{ "type": "circle", "x": -0.53, "y": 0, "radius": 0.07, "segments": 5, "swatch": "alternate", "roughness": 100, "metalness": 0, "mirror": true , "lodSegments": [null,4,3]}, { "type": "box", "x": 0, "y": 0.5, "width": 0.48, "height": 0.42, "cornerRadius": 0.04, "swatch": "alternate", "roughness": 100, "metalness": 0 , "lodCornerRadii": [null,0,0]}, { "type": "box", "x": 0, "y": 0.1, "width": 0.4, "height": 0.2, "swatch": "none", "color": "#3C3C3C", "roughness": 80, "metalness": 255, "chainLiftOnly": true , "lodLevels": [0,1]}]
+}

@@ -1,15 +1,11 @@
 using RCT3D.Interop.Models;
 using RCT3D.Render.Rides.Supports;
-using RCT3D.Render.Rides.Tracks;
 using RCT3D.Render.Rides.Tracks.Builders;
 
 namespace RCT3D.Render.Rides.Definitions;
 
 internal sealed class SingleRailRollerCoaster : RideDefinition
 {
-    private static readonly TrackRailSpecularData paintSpecular = new(80, 20);
-
-
     public SingleRailRollerCoaster() : base(RctRideType.SingleRailRollerCoaster)
     {
         SmoothMovement = true;
@@ -22,17 +18,6 @@ internal sealed class SingleRailRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        const float RailCenterY = 0f;
-        const float RailHalfWidth = 0.08f;
-        const float RailHalfHeight = 0.08f;
-
-        var part = new TrackPart();
-
-        part.AppendRailPart.Box(0f, RailCenterY, RailHalfWidth, RailHalfHeight, shape => {
-            shape.Swatch = TrackRailSwatch.Main;
-            shape.Specular = paintSpecular;
-        });
-
-        return part;
+        return JsonTrackDefinitions.SingleRail.Build(track, lod);
     }
 }

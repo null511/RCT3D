@@ -2,7 +2,7 @@
 using RCT3D.Render.Rides.Tracks;
 using System.Numerics;
 
-namespace RCT3D.Render.Rides.Definitions.Shared;
+namespace RCT3D.Render.Rides.TrackDefinitions;
 
 internal static class CarRideTrack
 {

@@ -1,6 +1,6 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
+using RCT3D.Render.Rides.TrackDefinitions;
 using RCT3D.Render.Rides.Tracks.Builders;
 
 namespace RCT3D.Render.Rides.Definitions;
@@ -14,7 +14,7 @@ internal sealed class ClassicWoodenRollerCoaster : RideDefinition
 
         CenterlineHeightOffset = WoodenCoasterTrack.CenterlineHeightOffset;
         InvertedAnchorHeightOffset = -1.0f;
-        CenterlineVerticalOffset = -1.0f;
+        //CenterlineVerticalOffset = -1.0f;
 
         SupportStyle = RideSupportStyle.WoodenTruss;
 
@@ -25,6 +25,6 @@ internal sealed class ClassicWoodenRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return WoodenCoasterTrack.Build(track, lod);
+        return JsonTrackDefinitions.SelectWooden(track).Build(track, lod);
     }
 }

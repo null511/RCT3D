@@ -15,6 +15,7 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
     private bool _disposed;
     private readonly bool ownsPipeline;
     private readonly int imageCount;
+    private readonly string shaderName;
 
     public PipelineLayout PipelineLayout { get; private set; }
     public Pipeline Pipeline { get; private set; }
@@ -23,6 +24,7 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
         DescriptorSetLayout uniformDescriptorSetLayout, int sampledImages)
     {
         _context = context;
+        this.shaderName = shaderName;
         imageCount = sampledImages;
         ownsPipeline = true;
         try {
@@ -44,9 +46,10 @@ internal sealed unsafe class FullscreenPassResources : IDisposable
             throw new ArgumentException("Each fullscreen descriptor set must contain the same nonzero number of image views.", nameof(sampledImageSets));
 
         var sharedPipeline = context.FinalPipeline;
-        if (shaderName != "post/final" || sampledImageSets[0].Length != sharedPipeline.imageCount)
+        if (shaderName != sharedPipeline.shaderName || sampledImageSets[0].Length != sharedPipeline.imageCount)
             throw new InvalidOperationException($"No compatible shared fullscreen pipeline exists for '{shaderName}'.");
 
+        this.shaderName = shaderName;
         imageCount = sharedPipeline.imageCount;
         _descriptorSetLayout = sharedPipeline._descriptorSetLayout;
         PipelineLayout = sharedPipeline.PipelineLayout;

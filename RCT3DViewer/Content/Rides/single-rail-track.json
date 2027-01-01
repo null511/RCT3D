@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "shapes": [{ "type": "box", "x": 0, "y": 0, "width": 0.16, "height": 0.16, "swatch": "main", "roughness": 80, "metalness": 20 }]
+}

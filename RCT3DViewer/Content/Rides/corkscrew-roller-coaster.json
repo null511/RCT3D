@@ -1,9 +1,6 @@
 {
-  "version": 1,
-  "lods": [
-    {
-      "shapes": [
-        {
+  "version": 2,
+  "shapes": [{
           "type": "circle",
           "x": -0.42,
           "y": 0,
@@ -14,8 +11,7 @@
           "metalness": 0,
           "mirror": true,
           "chainLiftOnly": false
-        },
-        {
+        , "lodSegments": [null,4,3]}, {
           "type": "circle",
           "x": 0,
           "y": -0.24,
@@ -26,8 +22,7 @@
           "metalness": 0,
           "mirror": false,
           "chainLiftOnly": false
-        },
-        {
+        , "lodSegments": [null,5,4]}, {
           "type": "box",
           "x": 0,
           "y": -0.04,
@@ -39,77 +34,5 @@
           "metalness": 255,
           "mirror": false,
           "chainLiftOnly": true
-        }
-      ]
-    },
-    {
-      "shapes": [
-        {
-          "type": "circle",
-          "x": -0.42,
-          "y": 0,
-          "radius": 0.08,
-          "segments": 4,
-          "swatch": "alternate",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": true,
-          "chainLiftOnly": false
-        },
-        {
-          "type": "circle",
-          "x": 0,
-          "y": -0.24,
-          "radius": 0.14,
-          "segments": 5,
-          "swatch": "main",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": false,
-          "chainLiftOnly": false
-        },
-        {
-          "type": "box",
-          "x": 0,
-          "y": -0.04,
-          "width": 0.16,
-          "height": 0.08,
-          "swatch": "none",
-          "color": "#1E1E1E",
-          "roughness": 80,
-          "metalness": 255,
-          "mirror": false,
-          "chainLiftOnly": true
-        }
-      ]
-    },
-    {
-      "shapes": [
-        {
-          "type": "circle",
-          "x": -0.42,
-          "y": 0,
-          "radius": 0.08,
-          "segments": 3,
-          "swatch": "alternate",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": true,
-          "chainLiftOnly": false
-        },
-        {
-          "type": "circle",
-          "x": 0,
-          "y": -0.24,
-          "radius": 0.14,
-          "segments": 4,
-          "swatch": "main",
-          "roughness": 100,
-          "metalness": 0,
-          "mirror": false,
-          "chainLiftOnly": false
-        }
-      ]
-    }
-  ]
+        , "lodLevels": [0,1]}]
 }

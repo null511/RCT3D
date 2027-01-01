@@ -7,13 +7,15 @@ internal sealed class RideProfileDocument
     private string? savedText;
     private string? savedState;
 
+    public required EditableTrackDefinition Definition { get; init; }
     public string? SourcePath { get; private set; }
-    public RideRailProfile? Edited { get; private set; }
+    public RideRailProfile? Edited { get; set; }
     public bool IsDirty => Edited is not null && Edited.Serialize() != savedState;
+
 
     public void Load(string repository)
     {
-        var path = Path.Combine(repository, "RCT3DViewer", "Content", "Rides", RideRailProfile.CorkscrewRollerCoasterFileName);
+        var path = Path.Combine(repository, "RCT3DViewer", "Content", "Rides", Definition.FileName);
         var text = File.ReadAllText(path);
         var profile = RideRailProfile.Parse(text);
         SourcePath = path;

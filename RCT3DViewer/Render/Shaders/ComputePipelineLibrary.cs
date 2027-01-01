@@ -36,6 +36,26 @@ internal sealed class ComputePipelineLibrary : IDisposable
         }
     }
 
+    public ComputePipelineLibrary(VulkanDeviceContext context, DescriptorSetLayout uniformLayout, bool workshop)
+    {
+        if (!workshop) throw new ArgumentException("This constructor is for the Workshop preview.", nameof(workshop));
+        try {
+            if (context.SupportsSsao) {
+                Add(context, uniformLayout, "post/ssao_depth", 2, 1);
+                Add(context, uniformLayout, "post/ssao_reduce", 1, 1);
+                Add(context, uniformLayout, "post/ssao_evaluate", 2, 1);
+                Add(context, uniformLayout, "post/ssao_denoise", 1, 1);
+            }
+            Add(context, uniformLayout, "post/workshop_lighting", 5, 1);
+            Add(context, uniformLayout, "post/taa_resolve", 4, 2);
+            Add(context, uniformLayout, "post/tonemap", 1, 1);
+        }
+        catch {
+            Dispose();
+            throw;
+        }
+    }
+
     private void Add(VulkanDeviceContext context, DescriptorSetLayout uniformLayout, string name, int sampledImages, int storageImages, bool comparisonSampler = false)
     {
         var pipeline = new ComputePassResources(context, name, uniformLayout, sampledImages, storageImages, comparisonSampler);

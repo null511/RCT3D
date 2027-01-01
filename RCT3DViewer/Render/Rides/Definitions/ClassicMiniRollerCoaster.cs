@@ -1,5 +1,4 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks.Builders;
 
@@ -23,6 +22,6 @@ internal class ClassicMiniRollerCoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return MiniSteelTrack.Build(track, lod);
+        return JsonTrackDefinitions.MiniSteel.Build(track, lod);
     }
 }

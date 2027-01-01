@@ -1,5 +1,4 @@
 using RCT3D.Interop.Models;
-using RCT3D.Render.Rides.Definitions.Shared;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks.Builders;
 
@@ -20,6 +19,6 @@ internal class Hypercoaster : RideDefinition
 
     protected override TrackPart GetTrackShape(RctTrackElementData track, int lod)
     {
-        return ArrowTubularTrack.Build(track, lod);
+        return JsonTrackDefinitions.ArrowTubular.Build(track, lod);
     }
 }
