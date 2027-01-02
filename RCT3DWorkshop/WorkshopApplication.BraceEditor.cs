@@ -43,19 +43,42 @@ internal sealed partial class WorkshopApplication
         braceDragOrigins.Clear();
         braceDragView = braceMarqueeView = -1;
         braceDragAxis = 0;
-        if (all) {
+        braceSelectedFaces.Clear();
+        if (braceFaceMode) {
+            if (all) for (var i = 0; i < mesh.Triangles.Count; i++) braceSelectedFaces.Add(i);
+            SyncBraceFaceVertices(mesh);
+        }
+        else if (all) {
             for (var i = 0; i < mesh.Vertices.Count; i++) braceSelectedVertices.Add(i);
             braceVertexIndex = Math.Clamp(braceVertexIndex, 0, Math.Max(0, mesh.Vertices.Count - 1));
         }
     }
 
+    private void MirrorBraceMesh(int axis)
+    {
+        if (!CanSelectBraceVertices) return;
+        var mesh = rideDocument.Edited!.Braces!.Meshes[braceMeshIndex];
+        foreach (var point in mesh.Vertices) {
+            if (axis == 0) point.X = -point.X;
+            else if (axis == 1) point.Y = -point.Y;
+            else point.Z = -point.Z;
+        }
+        foreach (var triangle in mesh.Triangles) (triangle.B, triangle.C) = (triangle.C, triangle.B);
+        braceDragOrigins.Clear();
+        braceDragView = braceMarqueeView = -1;
+        braceDragAxis = 0;
+        rebuild = true;
+        status = $"Mirrored mesh across {"XYZ"[axis]} = 0.";
+    }
+
     private void HandleBraceSelectionShortcut()
     {
         var io = ImGui.GetIO();
-        if (io.KeyCtrl && !io.WantTextInput && !ImGui.IsAnyItemActive() && discardAction is null &&
-            !openDiscardPopup && !openRepositoryPopup && !openBraceMeshPopup &&
-            !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel) && ImGui.IsKeyPressed(ImGuiKey.A, false))
-            SetBraceVertexSelection(true);
+        if (io.WantTextInput || ImGui.IsAnyItemActive() || discardAction is not null ||
+            openDiscardPopup || openRepositoryPopup || openBraceMeshPopup ||
+            ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) return;
+        if (io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.A, false)) SetBraceVertexSelection(true);
+        if (!io.KeyCtrl && !io.KeyAlt && !io.KeyShift && ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteBraceFaces();
     }
 
     private void SelectBraceVertex(int index, bool add = false)
@@ -67,12 +90,14 @@ internal sealed partial class WorkshopApplication
 
     private void ResetBraceSelection(BraceMesh? mesh)
     {
+        if (braceSelectedFaces.Count > 0) rebuild = true;
         braceSelectionMesh = mesh;
         braceSelectedVertices.Clear();
+        braceSelectedFaces.Clear();
         braceDragOrigins.Clear();
         braceDragView = braceMarqueeView = -1;
         braceDragAxis = 0;
-        if (mesh is not null && mesh.Vertices.Count > 0) {
+        if (!braceFaceMode && mesh is not null && mesh.Vertices.Count > 0) {
             braceVertexIndex = Math.Clamp(braceVertexIndex, 0, mesh.Vertices.Count - 1);
             braceSelectedVertices.Add(braceVertexIndex);
         }
@@ -80,7 +105,6 @@ internal sealed partial class WorkshopApplication
 
     private void DrawBraceControls(RideRailProfile profile)
     {
-        DrawLodSelector();
         var brace = profile.Braces;
         if (brace is null) {
             if (braceSelectionMesh is not null) ResetBraceSelection(null);
@@ -93,14 +117,15 @@ internal sealed partial class WorkshopApplication
             return;
         }
 
-        ImGui.TextWrapped("Meshes are shared; checkboxes select LOD visibility.");
+        ImGui.SeparatorText("Brace parts");
+        ImGui.TextWrapped("Shared geometry; checkboxes control LOD visibility.");
         if (InputDimension("Brace interval", brace.Interval, 0.01f, 100f, out var interval)) {
             brace.Interval = interval;
             rebuild = true;
         }
 
         braceMeshIndex = Math.Clamp(braceMeshIndex, 0, Math.Max(0, brace.Meshes.Count - 1));
-        ImGui.BeginChild("Brace meshes", new Vector2(0, 75), ImGuiChildFlags.Borders);
+        ImGui.BeginChild("Brace meshes", new Vector2(0, ImGui.GetFrameHeightWithSpacing() * 4), ImGuiChildFlags.Borders);
         for (var i = 0; i < brace.Meshes.Count; i++) {
             var mesh = brace.Meshes[i];
             ImGui.PushID(i);
@@ -163,6 +188,8 @@ internal sealed partial class WorkshopApplication
 
     private void DrawBraceMeshControls(BraceMesh mesh)
     {
+        DrawBraceExtrusionControls();
+        ImGui.SeparatorText("Part properties");
         var name = mesh.Name ?? $"Mesh {braceMeshIndex + 1}";
         if (ImGui.InputText("Part name", ref name, 256)) mesh.Name = string.IsNullOrWhiteSpace(name) ? null : name;
         var smooth = mesh.Smooth;
@@ -171,6 +198,7 @@ internal sealed partial class WorkshopApplication
         if (ImGui.Checkbox("Chain lift only", ref chainLiftOnly)) { mesh.ChainLiftOnly = chainLiftOnly; rebuild = true; }
         var station = mesh.Station;
         if (DrawStationCondition(ref station)) { mesh.Station = station; rebuild = true; }
+        ImGui.SeparatorText("Material");
         var swatch = (int)mesh.Swatch;
         var swatches = new[] { "Main", "Alternate", "Fixed color", "Support" };
         if (ImGui.Combo("Brace color slot", ref swatch, swatches, swatches.Length)) {
@@ -197,13 +225,15 @@ internal sealed partial class WorkshopApplication
         }
 
         braceVertexIndex = Math.Clamp(braceVertexIndex, 0, Math.Max(0, mesh.Vertices.Count - 1));
-        ImGui.TextUnformatted("Vertices (zero-based)");
-        ImGui.BeginChild("Brace vertices", new Vector2(0, 90), ImGuiChildFlags.Borders);
+        ImGui.BeginDisabled(braceFaceMode);
+        ImGui.SeparatorText("Vertices");
+        ImGui.TextDisabled($"{braceSelectedVertices.Count} selected / {mesh.Vertices.Count} total (zero-based)");
+        ImGui.BeginChild("Brace vertices", new Vector2(0, ImGui.GetFrameHeightWithSpacing() * 4), ImGuiChildFlags.Borders);
         for (var i = 0; i < mesh.Vertices.Count; i++) {
             var v = mesh.Vertices[i];
             var active = i == braceVertexIndex && braceSelectedVertices.Contains(i) ? "*" : "";
             if (ImGui.Selectable($"{i}{active}: ({v.X:0.###}, {v.Y:0.###}, {v.Z:0.###})##vertex{i}", braceSelectedVertices.Contains(i)))
-                SelectBraceVertex(i, ImGui.GetIO().KeyShift);
+                SelectBraceVertex(i, ImGui.GetIO().KeyShift || ImGui.GetIO().KeyCtrl);
         }
         ImGui.EndChild();
         if (ImGui.Button("Add vertex")) {
@@ -234,13 +264,16 @@ internal sealed partial class WorkshopApplication
             if (InputDimension("Vertex Z", point.Z, -RailShape.MaximumOffset, RailShape.MaximumOffset, out var z)) { point.Z = z; rebuild = true; }
         }
 
+        ImGui.EndDisabled();
         braceTriangleIndex = Math.Clamp(braceTriangleIndex, 0, Math.Max(0, mesh.Triangles.Count - 1));
-        ImGui.TextUnformatted("Triangles");
-        ImGui.BeginChild("Brace triangles", new Vector2(0, 80), ImGuiChildFlags.Borders);
+        ImGui.SeparatorText("Triangles");
+        ImGui.BeginChild("Brace triangles", new Vector2(0, ImGui.GetFrameHeightWithSpacing() * 3), ImGuiChildFlags.Borders);
         for (var i = 0; i < mesh.Triangles.Count; i++) {
             var triangle = mesh.Triangles[i];
-            if (ImGui.Selectable($"{i}: {triangle.A}, {triangle.B}, {triangle.C}##triangle{i}", braceTriangleIndex == i))
+            if (ImGui.Selectable($"{i}: {triangle.A}, {triangle.B}, {triangle.C}##triangle{i}", braceFaceMode ? braceSelectedFaces.Contains(i) : braceTriangleIndex == i)) {
                 braceTriangleIndex = i;
+                if (braceFaceMode) SelectBraceFace(mesh, i, ImGui.GetIO().KeyShift || ImGui.GetIO().KeyCtrl, ImGui.GetIO().KeyAlt);
+            }
         }
         ImGui.EndChild();
         ImGui.InputInt("A", ref braceA, 1, 1);
@@ -271,6 +304,7 @@ internal sealed partial class WorkshopApplication
         if (ImGui.Button("Remove triangle")) {
             mesh.Triangles.RemoveAt(braceTriangleIndex);
             braceTriangleIndex = Math.Max(0, braceTriangleIndex - 1);
+            if (braceFaceMode) { braceSelectedFaces.Clear(); SyncBraceFaceVertices(mesh); }
             rebuild = true;
         }
         ImGui.EndDisabled();
@@ -298,7 +332,7 @@ internal sealed partial class WorkshopApplication
         DrawBraceView(mesh, 1, size, railProfiles, brace);
         DrawBraceView(mesh, 2, size, railProfiles, brace);
         ImGui.SameLine();
-        ImGui.BeginChild("3D quadrant", size, ImGuiChildFlags.Borders, ImGuiWindowFlags.NoScrollbar);
+        ImGui.BeginChild("3D quadrant", size, ImGuiChildFlags.Borders, ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar);
         ImGui.TextUnformatted("3D preview");
         DrawPreviewPanel();
         ImGui.EndChild();
@@ -335,7 +369,9 @@ internal sealed partial class WorkshopApplication
             ? gizmoOffset.X >= 10 && gizmoOffset.X <= 56 && MathF.Abs(gizmoOffset.Y) <= 6 ? 1
                 : gizmoOffset.Y <= -10 && gizmoOffset.Y >= -56 && MathF.Abs(gizmoOffset.X) <= 6 ? 2 : 0
             : 0;
-        if (mesh is not null && ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+        if (mesh is not null && braceFaceMode && hoveredAxis == 0 && ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            PickBraceFace(mesh, view, Screen, io.MousePos, io.KeyShift || io.KeyCtrl, io.KeyAlt);
+        if (mesh is not null && (!braceFaceMode || hoveredAxis != 0) && ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
             var nearest = HandlePixels * 2;
             var selected = -1;
             for (var i = 0; hoveredAxis == 0 && i < mesh.Vertices.Count; i++) {
@@ -348,7 +384,7 @@ internal sealed partial class WorkshopApplication
             }
             if (hoveredAxis != 0 || selected >= 0) {
                 if (hoveredAxis == 0) {
-                    if (!braceSelectedVertices.Contains(selected)) SelectBraceVertex(selected, io.KeyShift);
+                    if (!braceSelectedVertices.Contains(selected)) SelectBraceVertex(selected, io.KeyShift || io.KeyCtrl);
                     else braceVertexIndex = selected;
                 }
                 braceDragAxis = hoveredAxis;
@@ -360,7 +396,7 @@ internal sealed partial class WorkshopApplication
             else {
                 braceMarqueeView = view;
                 braceMarqueeStart = io.MousePos;
-                braceMarqueeAdd = io.KeyShift;
+                braceMarqueeAdd = io.KeyShift || io.KeyCtrl;
             }
         }
         if (mesh is not null && ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left) && braceDragView == view && io.MouseDelta != Vector2.Zero) {
@@ -427,6 +463,13 @@ internal sealed partial class WorkshopApplication
             foreach (var vertex in vertices) draw.AddCircleFilled(vertex, 3, color);
         }
         if (mesh is not null) {
+            if (braceFaceMode) {
+                foreach (var index in braceSelectedFaces) {
+                    var t = mesh.Triangles[index];
+                    draw.AddTriangleFilled(Screen(mesh.Vertices[t.A].Position), Screen(mesh.Vertices[t.B].Position),
+                        Screen(mesh.Vertices[t.C].Position), ImGui.GetColorU32(new Vector4(1, 0.75f, 0.2f, 0.35f)));
+                }
+            }
             foreach (var t in mesh.Triangles) {
                 if (t.A < 0 || t.B < 0 || t.C < 0 || t.A >= mesh.Vertices.Count || t.B >= mesh.Vertices.Count || t.C >= mesh.Vertices.Count) continue;
                 var color = ImGui.GetColorU32(new Vector4(0.7f, 0.75f, 0.8f, 0.8f));

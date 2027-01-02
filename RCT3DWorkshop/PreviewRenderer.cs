@@ -10,10 +10,12 @@ namespace RCT3D.Workshop;
 
 internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : IDisposable
 {
+    private readonly PreviewPostProcess post = new(resources);
+
     private TerrainGraphicsResources? graphics;
     private TerrainGraphicsResources? grid;
-    private readonly PreviewPostProcess post = new(resources);
     private Matrix4x4 previousViewProjection = Matrix4x4.Identity;
+    private TrackMeshData? pickMesh;
     private uint frameCounter;
     private bool previousWireframe;
     private bool previousGrid;
@@ -30,9 +32,11 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
     public bool SsaoSupported => post.SsaoSupported;
     public void InvalidateHistory() => post.InvalidateHistory();
 
+
     public void Initialize()
     {
         post.Initialize();
+
         graphics = new TerrainGraphicsResources(resources.DeviceContext!, post.RenderPass,
             resources.UniformBuffers.DescriptorSetLayout,
             new MaterialTextureArrayData(1, 1, 1, [255, 255, 255, 255], null, null),
@@ -80,10 +84,14 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
         WaitIdle();
         post.InvalidateHistory();
         graphics!.ClearMesh();
+
+        pickMesh = mesh;
         if (mesh.Indices.Length == 0) return;
+
         graphics.UploadMesh(mesh);
         var minimum = mesh.Vertices[0].Position;
         var maximum = minimum;
+
         foreach (var vertex in mesh.Vertices) {
             minimum = Vector3.Min(minimum, vertex.Position);
             maximum = Vector3.Max(maximum, vertex.Position);
@@ -91,7 +99,47 @@ internal sealed unsafe class PreviewRenderer(VulkanRenderResources resources) : 
 
         meshCenter = (minimum + maximum) * 0.5f;
         radius = Math.Max(1, Vector3.Distance(minimum, maximum) * 0.5f);
+
         if (frame) Frame();
+    }
+
+    public bool GetPickRay(Vector2 pixel, Vector2 size, out Vector3 origin, out Vector3 direction)
+    {
+        origin = direction = Vector3.Zero;
+        if (size.X < 1 || size.Y < 1 || !Matrix4x4.Invert(previousViewProjection, out var inverse)) return false;
+        var ndc = pixel / size * 2 - Vector2.One;
+        var near = Vector4.Transform(new Vector4(ndc, 0, 1), inverse);
+        var far = Vector4.Transform(new Vector4(ndc, 1, 1), inverse);
+        origin = new Vector3(near.X, near.Y, near.Z) / near.W;
+        var end = new Vector3(far.X, far.Y, far.Z) / far.W;
+        direction = Vector3.Normalize(end - origin);
+        return true;
+    }
+
+    public float PickDistance(Vector3 origin, Vector3 direction) => pickMesh is { } mesh
+        ? PickDistance(mesh, origin, direction) : float.PositiveInfinity;
+
+    public static float PickDistance(TrackMeshData mesh, Vector3 origin, Vector3 direction)
+    {
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i + 2 < mesh.Indices.Length; i += 3) {
+            var a = mesh.Vertices[mesh.Indices[i]].Position;
+            var b = mesh.Vertices[mesh.Indices[i + 1]].Position;
+            var c = mesh.Vertices[mesh.Indices[i + 2]].Position;
+            var edge = b - a; var other = c - a;
+            var cross = Vector3.Cross(direction, other);
+            var determinant = Vector3.Dot(edge, cross);
+            if (MathF.Abs(determinant) < 1e-8f) continue;
+            var offset = origin - a;
+            var u = Vector3.Dot(offset, cross) / determinant;
+            if (u < 0 || u > 1) continue;
+            var q = Vector3.Cross(offset, edge);
+            var v = Vector3.Dot(direction, q) / determinant;
+            if (v < 0 || u + v > 1) continue;
+            var distance = Vector3.Dot(other, q) / determinant;
+            if (distance >= 0) nearest = MathF.Min(nearest, distance);
+        }
+        return nearest;
     }
 
     public void Frame()

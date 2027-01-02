@@ -33,9 +33,30 @@ internal sealed partial class WorkshopApplication
     private RailShape? dragOrigin;
     private float dragSign = 1;
 
+
     private void DrawRideEditor()
     {
+        var modes = new[] { "Rails", "Braces" };
+        for (var mode = 0; mode < modes.Length; mode++) {
+            if (mode != 0) ImGui.SameLine();
+            var active = rideEditMode == mode;
+            if (active) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.ButtonActive]);
+            if (ImGui.Button(modes[mode], new Vector2(90, 0)) && !active) {
+                rideEditMode = mode;
+                profileVariant = null;
+                canvasDrag = CanvasDrag.None;
+                ResetHistory();
+                rebuild = true;
+            }
+
+            if (active) ImGui.PopStyleColor();
+        }
+        ImGui.SameLine(0, 24);
+        DrawLodSelector();
+        DrawBraceFaceToolbar();
+        ImGui.Separator();
         ImGui.BeginChild("Ride controls", new Vector2(360, 0), ImGuiChildFlags.Borders);
+        ImGui.SeparatorText("Track Editor");
         var trackOrder = Enumerable.Range(0, rideDocuments.Length)
             .OrderBy(index => rideDocuments[index].Definition.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         var trackNames = trackOrder.Select(index => rideDocuments[index].Definition.Name + (rideDocuments[index].IsDirty ? " *" : "")).ToArray();
@@ -57,11 +78,9 @@ internal sealed partial class WorkshopApplication
             });
         }
         if (rideDocument.Edited is { } profile) {
-            if (rideDocument.SourcePath is { } sourcePath) ImGui.TextWrapped(sourcePath);
-            var modes = new[] { "Rails", "Braces" };
-            if (ImGui.Combo("Edit", ref rideEditMode, modes, modes.Length)) {
-                profileVariant = null;
-                rebuild = true;
+            if (rideDocument.SourcePath is { } sourcePath) {
+                ImGui.TextDisabled("Source definition");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(sourcePath);
             }
             if (rideEditMode == 0)
                 DrawProfileVariantSelector(profile);
@@ -129,22 +148,31 @@ internal sealed partial class WorkshopApplication
         var ride = rides.First(item => item.RideType == definition.PreviewRide);
         var profile = rideDocument.Edited!;
         ride = TrackPreview.WithTrack(ride, (track, lod) => definition.Build(track, lod, profile));
-        if (previewPiece == 0) {
-            RebuildPreview((out count) => TrackPreview.BuildFlat(ride, out count, editLod, previewChainLift, previewStation));
-            return;
-        }
+        RebuildPreview((out count) => HighlightBracePreviewFaces(BuildRidePreviewMesh(ride, out count)));
+    }
+
+    private TrackVariant[] RidePreviewVariants => previewPiece <= TrackPart.All.Length
+        ? TrackPart.All[previewPiece - 1].Variants
+        : TrackTurnPreview.All[previewPiece - TrackPart.All.Length - 1].Variants;
+
+    private TrackMeshData BuildRidePreviewMesh(TrackRideConfiguration ride, out int triangles)
+    {
+        if (previewPiece == 0)
+            return TrackPreview.BuildFlat(ride, out triangles, editLod, previewChainLift, previewStation);
 
         var index = previewPiece - 1;
-        var part = TrackPart.All[index];
-        if (documents[index].Edited is { } shape) {
-            RebuildPreview((out count) => TrackPreview.Build(part, shape, part.Variants[previewVariant],
-                ride, out count, editLod, previewChainLift));
+        if (index >= TrackPart.All.Length) {
+            var turn = TrackTurnPreview.All[index - TrackPart.All.Length];
+            return TrackPreview.BuildTurn(turn, turn.Variants[previewVariant], ride, out triangles, editLod, previewChainLift);
         }
+
+        var part = TrackPart.All[index];
+        var shape = documents[index].Edited ?? throw new InvalidDataException("No track shape loaded for preview.");
+        return TrackPreview.Build(part, shape, part.Variants[previewVariant], ride, out triangles, editLod, previewChainLift);
     }
 
     private void DrawShapeList(RideRailProfile profile)
     {
-        DrawLodSelector();
         var shapes = SelectedProfileShapes(profile);
         ImGui.TextWrapped("Parts are shared; checkboxes select LOD visibility. Hidden parts remain editable on the canvas.");
 
@@ -156,8 +184,9 @@ internal sealed partial class WorkshopApplication
                 ? $", {(item.Closed!.Value ? "closed" : "open")}, {item.Points!.Count} points"
                 : "";
             var flags = (item.Mirror ? ", mirrored" : "") + (item.ChainLiftOnly ? ", chain lift" : "");
+            var name = string.IsNullOrWhiteSpace(item.Name) ? $"{i + 1}. {item.Type}" : item.Name;
             ImGui.PushID(i);
-            if (ImGui.Selectable($"{i + 1}. {item.Type}{details}{flags}##shape", selectedShape == i,
+            if (ImGui.Selectable($"{name}{details}{flags}##shape", selectedShape == i,
                     ImGuiSelectableFlags.None, new Vector2(MathF.Max(1, ImGui.GetContentRegionAvail().X - 135), 0))) {
                 if (selectedShape != i) selectedPoint = 0;
                 selectedShape = i;
@@ -221,13 +250,20 @@ internal sealed partial class WorkshopApplication
 
     private void DrawLodSelector()
     {
-        var names = Enumerable.Range(0, TrackLod.Count).Select(lod => $"LOD {lod}").ToArray();
-        if (ImGui.Combo("Preview LOD", ref editLod, names, names.Length)) {
-            canvasDrag = CanvasDrag.None;
-            braceDragView = braceMarqueeView = -1;
-            braceDragAxis = 0;
-            braceDragOrigins.Clear();
-            rebuild = true;
+        for (var lod = 0; lod < TrackLod.Count; lod++) {
+            if (lod != 0) ImGui.SameLine();
+            var active = editLod == lod;
+            if (active) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.ButtonActive]);
+            if (ImGui.Button($"LOD {lod}", new Vector2(65, 0)) && !active) {
+                editLod = lod;
+                canvasDrag = CanvasDrag.None;
+                braceDragView = braceMarqueeView = -1;
+                braceDragAxis = 0;
+                braceDragOrigins.Clear();
+                rebuild = true;
+            }
+            if (active) ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Preview detail level; part visibility is controlled by its LOD checkboxes.");
         }
     }
 
@@ -298,6 +334,8 @@ internal sealed partial class WorkshopApplication
 
     private void DrawShapeFields(RailShape shape)
     {
+        var name = shape.Name ?? $"{selectedShape + 1}. {shape.Type}";
+        if (ImGui.InputText("Part name", ref name, 256)) shape.Name = string.IsNullOrWhiteSpace(name) ? null : name;
         if (InputDimension("X", shape.X, -RailShape.MaximumOffset, RailShape.MaximumOffset, out var x)) {
             shape.X = x;
             rebuild = true;
@@ -498,14 +536,15 @@ internal sealed partial class WorkshopApplication
 
     private void DrawRidePreviewOptions()
     {
-        var pieceNames = TrackPart.All.Select(part => part.Name).Prepend("Flat").ToArray();
+        var pieceNames = TrackPart.All.Select(part => part.Name)
+            .Concat(TrackTurnPreview.All.Select(turn => turn.Name)).Prepend("Flat").ToArray();
         if (ImGui.Combo("Piece", ref previewPiece, pieceNames, pieceNames.Length)) {
             previewVariant = 0;
             rebuild = true;
             framePreview = true;
         }
         if (previewPiece > 0) {
-            var variantNames = TrackPart.All[previewPiece - 1].Variants.Select(item => item.Name).ToArray();
+            var variantNames = RidePreviewVariants.Select(item => item.Name).ToArray();
             if (ImGui.Combo("Variant", ref previewVariant, variantNames, variantNames.Length)) {
                 rebuild = true;
                 framePreview = true;

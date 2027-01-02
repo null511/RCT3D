@@ -12,6 +12,7 @@ internal sealed partial class WorkshopApplication
             ImGui.OpenPopup("Add Mesh");
             openBraceMeshPopup = false;
         }
+
         if (!ImGui.BeginPopupModal("Add Mesh", ImGuiWindowFlags.AlwaysAutoResize)) return;
 
         ImGui.SetNextItemWidth(300);
@@ -66,6 +67,7 @@ internal sealed partial class WorkshopApplication
     {
         var mesh = new BraceMesh();
         var half = size * 0.5f;
+
         for (var ring = 0; ring < (cone ? 1 : 2); ring++) {
             for (var i = 0; i < edges; i++) {
                 var angle = MathF.Tau * i / edges;
@@ -76,13 +78,17 @@ internal sealed partial class WorkshopApplication
                 });
             }
         }
+
         var bottom = mesh.Vertices.Count;
         mesh.Vertices.Add(new BracePoint { Y = -half.Y });
+
         var top = mesh.Vertices.Count;
         mesh.Vertices.Add(new BracePoint { Y = half.Y });
+
         for (var i = 0; i < edges; i++) {
             var next = (i + 1) % edges;
             mesh.Triangles.Add(new BraceTriangle { A = bottom, B = next, C = i });
+
             if (cone) {
                 mesh.Triangles.Add(new BraceTriangle { A = i, B = next, C = top });
             }
@@ -92,6 +98,7 @@ internal sealed partial class WorkshopApplication
                 mesh.Triangles.Add(new BraceTriangle { A = top, B = edges + i, C = edges + next });
             }
         }
+
         return mesh;
     }
 }

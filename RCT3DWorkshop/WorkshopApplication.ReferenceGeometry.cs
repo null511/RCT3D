@@ -13,7 +13,7 @@ internal sealed partial class WorkshopApplication
     {
         var piece = previewPiece == 0
             ? (previewStation ? RctTrackElementType.MiddleStation : RctTrackElementType.Flat)
-            : TrackPart.All[previewPiece - 1].Variants[previewVariant].Type;
+            : RidePreviewVariants[previewVariant].Type;
         var track = new RctTrackElementData {
             Part = piece,
             RideType = rideDocument.Definition.PreviewRide,

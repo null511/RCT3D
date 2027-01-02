@@ -60,6 +60,7 @@
     "interval": 0.5,
     "meshes": [
       {
+        "name": "rail-tie",
         "vertices": [
           {
             "x": -0.64,

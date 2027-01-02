@@ -9,38 +9,13 @@ internal static class CompactInvertedCoasterTrack
     private static readonly TrackRailSpecularData paintSpecular = new(100, 0);
 
 
-    public static TrackPart Build(RctTrackElementData track, int lod)
+    public static TrackPart BuildStructure(RctTrackElementData track, int lod)
     {
         const float railHalfSeparation = 0.6f;
         const float railCenterY = 0f;
-        const float railRadius = 0.075f;
-
-        const float spineRadius = 0.175f;
-
         var part = new TrackPart {
             BraceInterval = 0.6f,
         };
-        
-        var railQuality = Math.Max(5 - lod, 3);
-        var spineQuality = Math.Max(6 - lod, 4);
-
-        // left
-        part.AppendRailPart.Circle(-railHalfSeparation, railCenterY, railRadius, railQuality, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = paintSpecular;
-        });
-
-        // right
-        part.AppendRailPart.Circle( railHalfSeparation, railCenterY, railRadius, railQuality, shape => {
-            shape.Swatch = TrackRailSwatch.Alternate;
-            shape.Specular = paintSpecular;
-        });
-
-        // center
-        part.AppendRailPart.Circle(0f, railCenterY + 0.40f, spineRadius, spineQuality, shape => {
-            shape.Swatch = TrackRailSwatch.Main;
-            shape.Specular = paintSpecular;
-        });
 
         if (lod < 2) {
             const float braceWidth = railHalfSeparation + 0.08f;

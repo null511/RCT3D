@@ -27,6 +27,7 @@ internal static class JsonTrackDefinitions
     public static readonly JsonTrackDefinition MiniatureRailway = new("miniature-railway-track.json");
     public static readonly JsonTrackDefinition MineTrain = new("mine-train-track.json");
     public static readonly JsonTrackDefinition InvertedRollerCoaster = new("inverted-roller-coaster-track.json", InvertedRollerCoasterTrack.BuildStructure);
+    public static readonly JsonTrackDefinition CompactInverted = new("compact-inverted-coaster-track.json", CompactInvertedCoasterTrack.BuildStructure);
     public static readonly JsonTrackDefinition VirginiaReel = new("virginia-reel-track.json");
     public static readonly JsonTrackDefinition StandUp = new("stand-up-track.json");
     public static readonly JsonTrackDefinition BobsleighTracked = new("bobsleigh-tracked-track.json");

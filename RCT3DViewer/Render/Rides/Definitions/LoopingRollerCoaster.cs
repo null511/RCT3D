@@ -12,7 +12,7 @@ internal class LoopingRollerCoaster : RideDefinition
         SmoothMovement = true;
         CenterlineHeightOffset = SchwarzkopfTrack.CenterlineHeightOffset;
         InvertedAnchorHeightOffset = -1.5f;
-        CenterlineVerticalOffset = -1.0f;
+        //CenterlineVerticalOffset = -1.0f;
 
         SupportStyle = RideSupportStyle.MetalTubes;
         SupportTrackOffset = -0.07f;

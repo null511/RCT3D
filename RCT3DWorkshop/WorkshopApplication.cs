@@ -19,10 +19,10 @@ internal sealed partial class WorkshopApplication : IDisposable
 {
     private readonly IWindow window;
     private readonly VulkanRenderResources resources;
-    private readonly FrameCoordinator frames;
     private readonly ViewerInputController input;
     private readonly PreviewRenderer preview;
     private readonly ILoggerFactory logging;
+
     private readonly TrackRideConfiguration[] rides = TrackRideConfigurations.All
         .Where(ride => ride.DirectMeshBuilder is null)
         .OrderBy(ride => ride.RideType.ToString(), StringComparer.Ordinal)
@@ -53,6 +53,8 @@ internal sealed partial class WorkshopApplication : IDisposable
     private Vector2 previewSize;
     private Action? discardAction;
     private bool closeApproved;
+    private bool bracePreviewClick;
+    private bool bracePreviewDragged;
 
     private TrackPartDocument Document => documents[partIndex];
     private bool IsDirty => rideDocuments.Any(document => document.IsDirty) || documents.Any(document => document.IsDirty);
@@ -66,7 +68,7 @@ internal sealed partial class WorkshopApplication : IDisposable
         options.Title = "RCT3D Workshop";
         window = Window.Create(options);
         resources = new VulkanRenderResources(window) { EnableScenePipelines = false };
-        frames = new FrameCoordinator(window, resources);
+        var frames1 = new FrameCoordinator(window, resources);
         logging = LoggerFactory.Create(builder => builder.AddSerilog());
         input = new ViewerInputController(window, resources, logging.CreateLogger<ViewerInputController>());
         preview = new PreviewRenderer(resources);
@@ -75,8 +77,8 @@ internal sealed partial class WorkshopApplication : IDisposable
             input.Update();
             if (closeApproved) window.Close();
         };
-        window.Render += delta => frames.RenderFrame(delta, PrepareFrame, RecordPreview, () => { }, _ => preview.InvalidateHistory(), Draw);
-        window.FramebufferResize += _ => frames.MarkFramebufferResized();
+        window.Render += delta => frames1.RenderFrame(delta, PrepareFrame, RecordPreview, () => { }, _ => preview.InvalidateHistory(), Draw);
+        window.FramebufferResize += _ => frames1.MarkFramebufferResized();
         window.Closing += () => {
             if (!closeApproved && IsDirty) {
                 window.IsClosing = false;
@@ -95,6 +97,7 @@ internal sealed partial class WorkshopApplication : IDisposable
     {
         resources.Initialize();
         input.Initialize();
+        ApplyWorkshopStyle();
         preview.Initialize();
         OpenSource();
     }
@@ -170,6 +173,7 @@ internal sealed partial class WorkshopApplication : IDisposable
     private void RequestDiscard(bool dirty, Action action)
     {
         if (discardAction is not null) return;
+
         if (!dirty) {
             action();
             return;
@@ -184,30 +188,44 @@ internal sealed partial class WorkshopApplication : IDisposable
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos);
         ImGui.SetNextWindowSize(viewport.Size);
-        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground;
-        if (editor != 0) flags |= ImGuiWindowFlags.MenuBar;
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings;
+        if (editor != 0) flags |= ImGuiWindowFlags.MenuBar | ImGuiWindowFlags.NoBackground;
         ImGui.Begin("Workshop", flags);
         BeginHistoryFrame();
         HandleHistoryShortcuts();
         HandleBraceSelectionShortcut();
         DrawWorkshopMenu();
         var statusHeight = ImGui.GetFrameHeightWithSpacing();
-        ImGui.BeginChild("Workspace", new Vector2(0, -statusHeight), ImGuiChildFlags.None);
+        ImGui.BeginChild("Workspace", new Vector2(0, -statusHeight), ImGuiChildFlags.None, ImGuiWindowFlags.NoBackground);
         if (editor == 0) {
-            ImGui.TextUnformatted("Development tools");
-            if (ImGui.Button("Track Editor", new Vector2(260, 45))) OpenEditor(1);
-            ImGui.TextUnformatted("Track rails and brace meshes (stations not implemented)");
-            if (ImGui.Button("Track Shaper", new Vector2(260, 45))) OpenEditor(2);
-            ImGui.TextUnformatted("Track piece shapes and handle lengths");
-            if (ImGui.Button("Vehicle Editor", new Vector2(260, 45))) editor = 3;
-            ImGui.TextUnformatted("Vehicle seats and lights (not implemented)");
-            ImGui.Separator();
-            if (ImGui.Button("Configuration", new Vector2(260, 45))) {
+            var available = ImGui.GetContentRegionAvail();
+            var panelWidth = MathF.Min(440, available.X);
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (available.X - panelWidth) * 0.5f));
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0, (available.Y - 540) * 0.35f));
+            ImGui.BeginChild("Workshop launch panel", new Vector2(panelWidth, 0), ImGuiChildFlags.Borders);
+            ImGui.TextColored(new Vector4(0.4f, 0.75f, 0.95f, 1), "RCT3D WORKSHOP");
+            ImGui.TextWrapped("Shape tracks, build parts, and inspect production geometry.");
+            ImGui.Spacing();
+            ImGui.SeparatorText("Workspaces");
+            var buttonSize = new Vector2(ImGui.GetContentRegionAvail().X, 44);
+            if (ImGui.Button("Track Editor", buttonSize)) OpenEditor(1);
+            ImGui.TextDisabled("Rail profiles and brace meshes");
+            ImGui.Spacing();
+            if (ImGui.Button("Track Shaper", buttonSize)) OpenEditor(2);
+            ImGui.TextDisabled("Loop and corkscrew handle lengths");
+            ImGui.Spacing();
+            if (ImGui.Button("Vehicle Editor", buttonSize)) editor = 3;
+            ImGui.TextDisabled("Seats and lights - coming later");
+            ImGui.Spacing();
+            ImGui.SeparatorText("Setup");
+            if (ImGui.Button("Configuration", buttonSize)) {
                 configurationRepository = repository;
                 detectedRepository = FindRepository();
                 openRepositoryPopup = true;
             }
+            ImGui.TextDisabled("Repository location and source loading");
             if (IsDirty) ImGui.TextUnformatted("There are unsaved edits.");
+            ImGui.EndChild();
         }
         else if (editor == 1) {
             DrawRideEditor();
@@ -281,6 +299,7 @@ internal sealed partial class WorkshopApplication : IDisposable
     private void DrawWorkshopMenu()
     {
         if (editor == 0 || !ImGui.BeginMenuBar()) return;
+
         if (ImGui.BeginMenu("File")) {
             if (editor is 1 or 2) {
                 var canSave = editor == 1 ? rideDocument.Edited is not null : Document.Edited is not null;
@@ -310,11 +329,25 @@ internal sealed partial class WorkshopApplication : IDisposable
         if (editor is 1 or 2 && ImGui.BeginMenu("Edit")) {
             if (ImGui.MenuItem("Undo", "Ctrl+Z", false, undoHistory.Count > 0 || historyPending is not null)) ApplyHistory(false);
             if (ImGui.MenuItem("Redo", "Ctrl+Y / Ctrl+Shift+Z", false, redoHistory.Count > 0 && historyPending is null)) ApplyHistory(true);
+            if (editor == 1 && rideEditMode == 1 && braceFaceMode) {
+                ImGui.Separator();
+                if (ImGui.MenuItem("Delete Selected Faces", "Delete", false, CanSelectBraceVertices && braceSelectedFaces.Count > 0)) DeleteBraceFaces();
+            }
             ImGui.EndMenu();
         }
         if (editor == 1 && rideEditMode == 1 && ImGui.BeginMenu("Select")) {
             if (ImGui.MenuItem("Select All", "Ctrl+A", false, CanSelectBraceVertices)) SetBraceVertexSelection(true);
             if (ImGui.MenuItem("Select None", "", false, CanSelectBraceVertices)) SetBraceVertexSelection(false);
+            ImGui.EndMenu();
+        }
+        if (editor == 1 && rideEditMode == 1 && ImGui.BeginMenu("Transform")) {
+            if (ImGui.MenuItem("Mirror X", "", false, CanSelectBraceVertices)) MirrorBraceMesh(0);
+            if (ImGui.MenuItem("Mirror Y", "", false, CanSelectBraceVertices)) MirrorBraceMesh(1);
+            if (ImGui.MenuItem("Mirror Z", "", false, CanSelectBraceVertices)) MirrorBraceMesh(2);
+            if (braceFaceMode) {
+                ImGui.Separator();
+                if (ImGui.MenuItem("Extrude Face", "", false, CanSelectBraceVertices && braceSelectedFaces.Count > 0)) ExtrudeBraceFaces();
+            }
             ImGui.EndMenu();
         }
         if (editor is 1 or 2 && ImGui.BeginMenu("View")) {
@@ -463,9 +496,27 @@ internal sealed partial class WorkshopApplication : IDisposable
         ImGui.InvisibleButton("Orbit canvas", previewSize, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         if (ImGui.IsItemHovered() || ImGui.IsItemActive()) {
             var io = ImGui.GetIO();
+            var facePicking = CanSelectBraceVertices && braceFaceMode && previewReady;
+            if (ImGui.IsItemActivated() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                bracePreviewClick = facePicking;
+                bracePreviewDragged = false;
+            }
             var drag = ImGui.IsItemActive() ? io.MouseDelta : Vector2.Zero;
+            if (bracePreviewClick && ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+                if (!bracePreviewDragged && ImGui.IsMouseDragging(ImGuiMouseButton.Left)) {
+                    bracePreviewDragged = true;
+                    drag = ImGui.GetMouseDragDelta(ImGuiMouseButton.Left);
+                }
+                if (!bracePreviewDragged) drag = Vector2.Zero;
+            }
             preview.Navigate(drag, ImGui.IsMouseDown(ImGuiMouseButton.Right), ImGui.IsItemHovered() ? io.MouseWheel : 0);
+            if (bracePreviewClick && ImGui.IsMouseReleased(ImGuiMouseButton.Left)) {
+                if (!bracePreviewDragged && ImGui.IsItemHovered() && facePicking)
+                    PickBracePreviewFace(io.MousePos, io.KeyCtrl || io.KeyShift, io.KeyAlt);
+                bracePreviewClick = false;
+            }
         }
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) bracePreviewClick = false;
         ImGui.EndChild();
     }
 

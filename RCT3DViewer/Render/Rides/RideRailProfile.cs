@@ -33,6 +33,7 @@ internal sealed class RailShape
     public const int MaximumSegments = 32;
     public const int MaximumPoints = 64;
 
+    public string? Name { get; set; }
     public required RailShapeType Type { get; init; }
     public required float X { get; set; }
     public required float Y { get; set; }

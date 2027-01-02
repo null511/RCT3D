@@ -26,6 +26,23 @@ internal static class TrackPreview
         return Build(part.CreateBuilder(tracks[0].Part, shape), tracks, ride, lod, out triangles);
     }
 
+    public static TrackMeshData BuildTurn(TrackTurnPreview turn, TrackVariant variant,
+        TrackRideConfiguration ride, out int triangles, int lod, bool chainLift)
+    {
+        var tracks = CreatePiece(variant, ride.RideType, chainLift);
+        if (turn.Banked) {
+            var roll = variant.RotationEnd == 3 ? (sbyte)1 : (sbyte)-1;
+            for (var i = 0; i < tracks.Length; i++) {
+                tracks[i].RollBegin = roll;
+                tracks[i].RollEnd = roll;
+            }
+        }
+        TrackPieceMeshBuilder builder = turn.Banked
+            ? new BankedCurveTrackPieceBuilder(variant.Type)
+            : new CurveTrackPieceBuilder(variant.Type);
+        return Build(builder, tracks, ride, lod, out triangles);
+    }
+
     public static TrackRideConfiguration WithTrack(TrackRideConfiguration ride, Func<RctTrackElementData, int, RCT3D.Render.Rides.TrackPart> buildTrack)
     {
         var parts = new Dictionary<(RctTrackElementType Type, byte ChainLift, int Lod), RCT3D.Render.Rides.TrackPart>();
